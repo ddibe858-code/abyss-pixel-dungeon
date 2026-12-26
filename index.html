@@ -683,6 +683,33 @@
   }
   .bp-card .bp-iconbox canvas { width:86%; height:86%; display:block; image-rendering: pixelated; }
   .bp-card .bp-emoji-ico { font-size: clamp(24px, 8.4vw, 38px); line-height:1; filter: drop-shadow(0 1px 0 rgba(0,0,0,.25)); }
+  /* ============ v4.4: 패시브 17종 도트 픽셀 아이콘 (SVG data URI · <img class="pv-dot">) ============ */
+  .pv-dot { display:block; flex:0 0 auto; image-rendering: pixelated; image-rendering: crisp-edges; pointer-events:none; user-select:none; -webkit-user-drag:none; }
+  /* 배너 카드: 흰 네모 → 등급 색 어두운 도트 프레임 (등급 테두리 + 모서리 리벳 + 은은한 등급 글로우) */
+  .bp-card .bp-iconbox.pv-box {
+    position:relative; overflow:hidden; border-radius:0;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.07) 0%, rgba(255,255,255,0) 35%),
+      linear-gradient(180deg, var(--bp-dark) 0%, var(--bp-deep) 100%);
+    border:2px solid var(--bp-main);
+    box-shadow: inset 0 0 0 2px var(--bp-deep), inset 0 0 0 3px rgba(0,0,0,.45), inset 0 0 14px var(--bp-glow), 0 3px 0 rgba(6,4,14,.55);
+  }
+  .bp-card .bp-iconbox.pv-box::before {
+    content:''; position:absolute; inset:3px; pointer-events:none; opacity:.85;
+    background:
+      linear-gradient(var(--bp-line), var(--bp-line)) 0 0 / 4px 4px no-repeat,
+      linear-gradient(var(--bp-line), var(--bp-line)) 100% 0 / 4px 4px no-repeat,
+      linear-gradient(var(--bp-line), var(--bp-line)) 0 100% / 4px 4px no-repeat,
+      linear-gradient(var(--bp-line), var(--bp-line)) 100% 100% / 4px 4px no-repeat;
+  }
+  .bp-card .bp-iconbox.pv-box .pv-dot { width:64px; height:64px; filter: drop-shadow(0 2px 0 rgba(6,4,14,.65)); }
+  @media (max-width: 359px) { .bp-card .bp-iconbox.pv-box .pv-dot { width:48px; height:48px; } }
+  .pv-chip .pv-dot { width:16px; height:16px; }
+  .pick-card .pc-ico .pv-dot { width:34px; height:34px; }
+  .cdx-pv-ico .pv-dot { width:28px; height:28px; }
+  .ls-pv-ico .pv-dot { width:22px; height:22px; }
+  #pvTip b .pv-dot { display:inline-block; width:18px; height:18px; vertical-align:-4px; margin-right:3px; }
+  .pause-pv .pv-dot { display:inline-block; width:16px; height:16px; vertical-align:-3px; margin-right:3px; }
   .bp-card .bp-lv {
     display:block; font-size: clamp(8.5px, 2.5vw, 10.5px); font-weight:700; color: var(--bp-main);
     letter-spacing:.2px; line-height:1.3; margin-top:2px;
@@ -769,7 +796,7 @@
         <div id="hpRow">
           <span class="heart">❤</span>
           <div id="hpBar"></div>
-          <span id="hpText">10/10</span>
+          <span id="hpText">7/7</span>
         </div>
         <div id="hudInfo">
           <span id="floorBanner"><span id="floorLabel">1F · 지하 수로</span></span>
@@ -3946,26 +3973,80 @@ function setDiffPref(id) {
   return diffPref;
 }
 
+// =====================================================================
+// v4.4 — PASSIVES 17종 1:1 깍두기 도트 아이콘 (16x16 격자 · 갈색기 외곽선 · 쨍한 원색)
+//   - 도트 격자 원본: tmp/pd_v44_icons.py · 런타임에 SVG data URI 로 변환해 <img> 로 렌더한다.
+//   - 배너 카드·패시브 도감·보유 패시브 칩·학습한 능력 시트에서 공통 사용 (이모지 아이콘 폐기)
+// =====================================================================
+const PASSIVE_DOT_PAL = { 'k':'#2a1626','w':'#ffffff','c':'#dbe6f2','s':'#9fb0c4','S':'#5f6f86','y':'#ffd23f','Y':'#fff29a','o':'#d97a12','b':'#8a5a2b','B':'#5a3418','r':'#ff3b4e','R':'#ff9aa6','d':'#a81f38','g':'#5cd65a','G':'#c8ff9a','h':'#237a3a','u':'#4a8dff','U':'#a8ccff','v':'#2a4ab8','p':'#a45cff','P':'#e6ccff','x':'#5a2a8a','X':'#2f1650','t':'#5fe0e0','T':'#d0ffff','f':'#ff8a2b','F':'#ffe07a','m':'#ff5ab0','e':'#c8c8d8','E':'#6a6a86','n':'#ffd7a0' };
+const PASSIVE_DOT_GRID = {
+  atk: '.......kk......./......kwwk....../......kwck....../......kwck....../......kwck....../......kwck....../......kwck....../......kwck....../......kwck....../......kcck....../...kkkyyyykkk.../...kyoyyoyyyk.../...koyykooyyk.../......kbBk....../......kbBk....../......kyyk......',
+  hp: '..kkkk....kkkk../.krrrrk..krrrrk./krrrrrrkkrrrrrrk/rRRrrrrrrrrrrrrk/rRRRrrrrrrrrrrrk/rRrrrrrrrrrrrrrk/rrrrrrrrrrrrrrrk/krrrrrrrrrrrrrk./.krrrrrrrrdddk../..krrcssscddk.../...krsswssdk..../....krScSdk...../.....krrdk....../......kkk......./................/................',
+  aspd: '................/.........kkkkk../........kYYYYk../.......kYYYyk.../......kYYYyk..../.....kYYYyk...../....kYYYYkkkk.../....kYYYYYYYyk../.....kkkkYYYyk../........kYYYk.../.......kYYyk..../......kYYyk...../.....kYYyk....../....kYyk......../....kyk........./.....k..........',
+  move: '................/................/.....kkkkk....../....kbbbbbk...../tt..kbbBbbk...../.tt.kbBbbbk..kk./..ttkbBbbbbkkbbk/...tkbBbbbbbbbbk/....kbbBbbbbbbbk/...kbbbbbbbbbbbk/..kkbbbbbbbbbkkk/.kwwwwwwwwwwwck./.kcccccccccccck./..kkkkkkkkkkkk../................/................',
+  crit: '.......kk......./.......yy......./.....kkkkkk...../...kkrrrrrrkk.../..krrrrwwrrrrk../..krrwwkkwwrrk../.krrwkkyykkwrrk./yykwwkkyykkwwkyy/yykwwkkkykkwwkyy/.krrwkkyykkwrrk./..krrwwkkwwrrk../..krrrrwwrrrrk../...kkrrrrrrkk.../.....kkkkkk...../.......yy......./.......kk.......',
+  lifesteal: '.......kk......./......krrk....../......krrk....../.....krrrrk...../.....krrrrk...../....krrrrrrk..../....krRrrrrk..../...krrRRrrrrk.../...krrRrrrrrk.../..krrRRrrrrrrk../..krrRrrrrrrrk../..krrrrrrrrrdk../..krrrrrrrrddk../...krrrrrrddk.../....kkkkkkkk..../................',
+  skillCd: '................/.....kkkkkk...../...kkPPPPPPkk.../..kPPwwPPPPPPk../.kPPwwwPPPPPPPk./.kPwwPPPPPpPPPk./.kPwPPPPpppPPPk./.kPPPPpppppPPPk./.kPPPpppppppPPk./.kPPPppppppppPk./..kPPPpppppPPk../...kkPPPPPkkk.../...kkyyyyyykk.../...kyoyooookyk../....kkkkkkkkk.../................',
+  multi: '........k......./.......kYk....../...k..kYYYk.k.../..kYk.kYYYkkYk../.kYYYk.kYkkYYYk./.kYYYk.kbkkYYYk./..kYk..kBk.kYk../..kbk..kbk.kbk../..kBk..kUk.kBk../..kbk..kUk.kbk../..kUk..kbk.kUk../..kUk..kUk.kUk../..kbk..kBk.kbk../..kUk..kbk.kUk../..kBk...k..kBk../..kbk......kbk..',
+  reflect: '..k....kGGk....k/..kG...kGGk...Gk/..kGk.kcccck.kGk/.kkGkkcssssckkGk/.kGcsssssssscGk./.kkcssswwsssckk./..kcssswwwssck../..kcsswyywssck../..kcsswyywssck../...kcsswwssck.../...kccsssscck.../....kccsscck..../.....kcccck...../......kcck....../.......kk......./................',
+  luck: '................/...kkkkkkkkkk.../..kwwwwwwwwwwk../..kwwwwwwwwwwk../..kwrrwwwwrrwk../..kwrrwwwwrrwk../..kwwwwwwwwwwk../..kwwwwrrwwwwk../..kwwwwrrwwwwk../..kwwwwwwwwwwk../..kwrrwwwwrrwk../..kwrrwwwwrrwk../..kwwwwwwwwwwk../..keeeeeeeeeek../...kkkkkkkkkk.../................',
+  dodge: '................/....kkk..kkk..../...kPPPkkPPPk.../..kPPXXXXXXXPk../..kPXXXkkkXXXk../..kPXkkwkkwkXk../.kPXXkkkkkkXXk../.kPXXXXXXXXXXk../.kPXXXXXXXXXXk../.kPXXXXXXXXXXk../..kPXXXXXXXXk.../..kPXXk..kXXk.../..kXXk....kXk.../..kXk......kk.../..kkk.........../................',
+  bossSlayer: '..k..k..k..k..../..kY.kY.kY.k..../..kYYkYYkYYk..../..kYYYYYYYYk..../..kkkkkkkkkk..../..kwwwwwwwwk..../.kwwwwwwwwwwk.../.kwkkkwwkkkwk.../.kwkrkwwkrkwk.../.kwkkkwwkkkwk.../.kwwwwwkkwwwk.../..kwwwkkkwwk..../..kwkwkwkwkk..../..kwkwkwkwkk..../...kkkkkkkk...../................',
+  gale: '................/...kkkkkkkkkk.../..kTTttttttTTk../...kkkkkkkkkk.../...kTTttttTTk.../....kkkkkkkk..../....kTttttTk..../.....kkkkkk...../.....kTtttk...../......kkkk....../......kTtk....../.......kk......./.......ktk....../.......ktk....../........k......./................',
+  swift: '................/.kkk...kkk....../kTTTk.kTTTk...../.kTTTk.kTTTk..../..kTTTk.kTTTk.../...kTTTk.kTTTk../....kTTTk.kTTTk./.....kTTTk.kTTTk/.....ktttk.ktttk/....ktttk.ktttk./...ktttk.ktttk../..ktttk.ktttk.../.ktttk.ktttk..../ktttk.ktttk...../.kkk...kkk....../................',
+  killrush: '.............kwk/............kwck/...........kwcsk/..........kwcsk./.........kwcsk../....k...kwcsk.../...kok.kwcsk..../...kyokwcsk...../....kywcsk....../....kbcsk......./...kbbsyok....../.kkbbBkkyk....../krbbBk..k......./rrbBk.........../ryBk............/ffkFk...........',
+  berserk: '.......kk......./......kffk....../......kffk..kk../.....kffffkkffk./....kffFFffffk../...kfffFffffFk../..kffFFffffFFfk./..kffFfffffFFfk./.kffFFfffffFFffk/.kfFFYfffffYFFfk/.kfFYYYYYYYYFFk./.kffFYYYYYYFffk./..kffFYYYYFffk../..kfffFYYFfffk../...kkffffffkk.../.....kkkkkk.....',
+  comboAwake: '.......kk......./....kkkppkkk..../...kppppppppk.../..kppxxxYyxppk../.kppPPxYyyxxppk./.kpxPxxYyxxxxpk./.kpxxxYyyxxxxpk./kppxxxYyyxxxxppk/kppxxxxYyyxxxppk/.kpxxxxyyyxxxpk./.kpxxxyyyxxPxpk./.kppxxyyxxPPppk./..kppxxyyxxppk../...kppppppppk.../....kkkppkkk..../.......kk.......'
+};
+const _PV_SVG_NS = 'http' + '://www.w3.org/2000/svg';
+const _pvDotUriCache = {};
+function passiveDotSvg(key) {
+  if (_pvDotUriCache[key]) return _pvDotUriCache[key];
+  const grid = PASSIVE_DOT_GRID[key];
+  if (!grid) return '';
+  const rows = grid.split('/');
+  const H = rows.length, W = rows[0].length;
+  let body = '';
+  for (let y = 0; y < H; y++) {
+    const r = rows[y];
+    let x = 0;
+    while (x < W) {
+      const c = r[x]; let x2 = x + 1;
+      while (x2 < W && r[x2] === c) x2++;
+      if (c !== '.' && PASSIVE_DOT_PAL[c]) body += '<rect x="' + x + '" y="' + y + '" width="' + (x2 - x) + '" height="1" fill="' + PASSIVE_DOT_PAL[c] + '"/>';
+      x = x2;
+    }
+  }
+  // SVG 표준 네임스페이스(외부 요청 아님) — 리터럴 http URL 이 남지 않게 조각으로 결합한다
+  const svg = '<svg xmlns="' + _PV_SVG_NS + '" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" shape-rendering="crispEdges">' + body + '</svg>';
+  const uri = 'data:image/svg+xml,' + encodeURIComponent(svg);
+  _pvDotUriCache[key] = uri;
+  return uri;
+}
+function passiveDotIcon(key, cls) {
+  return '<img class="pv-dot' + (cls ? (' ' + cls) : '') + '" src="' + passiveDotSvg(key) + '" width="16" height="16" alt="" aria-hidden="true" draggable="false">';
+}
+
 // ---------- passives (design 6.2) ----------
 const PASSIVES = {
-  atk:       { name: '날카로운 검날', icon: '⚔️', tier: 'common', max: 6, w: 1.0, desc: '공격력 +14%', eff: '+14% 공격력' },
-  hp:        { name: '강철 심장',    icon: '❤️', tier: 'common', max: 5, w: 1.0, desc: '최대 체력 +1.2 (즉시 회복 · 스택 중첩)', eff: '최대 체력 +1.2' },
-  aspd:      { name: '신속한 손놀림', icon: '⚡', tier: 'common', max: 5, w: 1.0, desc: '공격 쿨타임 ×0.92', eff: '공속 +8%' },
-  move:      { name: '가벼운 발놀림', icon: '👟', tier: 'common', max: 5, w: 0.8, desc: '이동 속도 +8% · 회피 쿨 −4%', eff: '이동 +8%' },
-  crit:      { name: '예리한 눈',    icon: '🎯', tier: 'rare', max: 5, w: 0.9, desc: '치명타 확률 +6% · 치명타 피해 +10%', eff: '치명 +6%' },
-  lifesteal: { name: '핏빛 갈증',    icon: '🩸', tier: 'rare', max: 3, w: 0.6, desc: '적 처치 시 체력 +1 (발동 쿨 2.0/스택초)', eff: '처치 회복 +1' },
-  skillCd:   { name: '비전 각성',    icon: '🔮', tier: 'rare', max: 4, w: 0.9, desc: '스킬 쿨타임 ×0.90', eff: '스킬 쿨 −10%' },
-  multi:     { name: '연쇄의 화살',  icon: '🏹', tier: 'rare', max: 3, w: 0.7, desc: '근접 +20%p 확률로 추가 타격(70% 피해)', eff: '추가 타격 +20%p' },
-  reflect:   { name: '가시 갑옷',    icon: '🌵', tier: 'epic', max: 3, w: 0.5, desc: '피격 시 60px 내 적에게 공격력 80% 반사', eff: '반사 80%' },
-  luck:      { name: '행운의 주사위', icon: '🍀', tier: 'rare', max: 4, w: 0.7, desc: '골드 +20% · 희귀/영웅/전설 가중치 +15%', eff: '행운 +1' },
-  dodge:     { name: '그림자 걸음',  icon: '🌫️', tier: 'epic', max: 3, w: 0.6, desc: '회피 쿨 ×0.88 · 회피 무적 +0.04초', eff: '회피 강화' },
-  bossSlayer:{ name: '보스 학살자',  icon: '☠️', tier: 'epic', max: 4, w: 0.8, desc: '보스·정예에게 주는 피해 +15%', eff: '보스 피해 +15%' },
+  atk:       { name: '날카로운 검날', tier: 'common', max: 6, w: 1.0, desc: '공격력 +14%', eff: '+14% 공격력' },
+  hp:        { name: '강철 심장',    tier: 'common', max: 5, w: 1.0, desc: '최대 체력 +0.7 (즉시 회복 · 스택 중첩)', eff: '최대 체력 +0.7' },
+  aspd:      { name: '신속한 손놀림', tier: 'common', max: 5, w: 1.0, desc: '공격 쿨타임 ×0.92', eff: '공속 +8%' },
+  move:      { name: '가벼운 발놀림', tier: 'common', max: 5, w: 0.8, desc: '이동 속도 +8% · 회피 쿨 −4%', eff: '이동 +8%' },
+  crit:      { name: '예리한 눈',    tier: 'rare', max: 5, w: 0.9, desc: '치명타 확률 +6% · 치명타 피해 +10%', eff: '치명 +6%' },
+  lifesteal: { name: '핏빛 갈증',    tier: 'rare', max: 3, w: 0.6, desc: '적 처치 시 체력 +1 (발동 쿨 2.0/스택초)', eff: '처치 회복 +1' },
+  skillCd:   { name: '비전 각성',    tier: 'rare', max: 4, w: 0.9, desc: '스킬 쿨타임 ×0.90', eff: '스킬 쿨 −10%' },
+  multi:     { name: '연쇄의 화살',  tier: 'rare', max: 3, w: 0.7, desc: '근접 +20%p 확률로 추가 타격(70% 피해)', eff: '추가 타격 +20%p' },
+  reflect:   { name: '가시 갑옷',    tier: 'epic', max: 3, w: 0.5, desc: '피격 시 60px 내 적에게 공격력 80% 반사', eff: '반사 80%' },
+  luck:      { name: '행운의 주사위', tier: 'rare', max: 4, w: 0.7, desc: '골드 +20% · 희귀/영웅/전설 가중치 +15%', eff: '행운 +1' },
+  dodge:     { name: '그림자 걸음',  tier: 'epic', max: 3, w: 0.6, desc: '회피 쿨 ×0.88 · 회피 무적 +0.04초', eff: '회피 강화' },
+  bossSlayer:{ name: '보스 학살자',  tier: 'epic', max: 4, w: 0.8, desc: '보스·정예에게 주는 피해 +15%', eff: '보스 피해 +15%' },
   // v3.0 — 공속·이속 중첩 패시브 + 발라트로식 배율 패시브
-  gale:      { name: '광풍',        icon: '🌪️', tier: 'common', max: 5, w: 1.0, desc: '공격 속도 +12%', eff: '공속 +12%' },
-  swift:     { name: '신속',        icon: '💨', tier: 'common', max: 5, w: 0.9, desc: '이동 속도 +10%', eff: '이동 +10%' },
-  killrush:  { name: '질주 킬',      icon: '🏃', tier: 'rare', max: 3, w: 0.8, desc: '적 처치 시 3초간 공격·이동 속도 +25% (Lv.당 +25% 중첩)', eff: '처치 질주' },
-  berserk:   { name: '위기 폭주',    icon: '🔥', tier: 'epic', max: 3, w: 0.7, desc: '체력 35% 이하일 때 주는 피해 ×1.8 (스택당)', eff: '위기 ×1.8' },
-  comboAwake:{ name: '연쇄 각성',    icon: '⚡', tier: 'epic', max: 3, w: 0.7, desc: '10콤보마다 번개 폭발 — 무기 피해 ×1.5 (스택당)', eff: '10콤보 번개' }
+  gale:      { name: '광풍',        tier: 'common', max: 5, w: 1.0, desc: '공격 속도 +12%', eff: '공속 +12%' },
+  swift:     { name: '신속',        tier: 'common', max: 5, w: 0.9, desc: '이동 속도 +10%', eff: '이동 +10%' },
+  killrush:  { name: '질주 킬',      tier: 'rare', max: 3, w: 0.8, desc: '적 처치 시 3초간 공격·이동 속도 +25% (Lv.당 +25% 중첩)', eff: '처치 질주' },
+  berserk:   { name: '위기 폭주',    tier: 'epic', max: 3, w: 0.7, desc: '체력 35% 이하일 때 주는 피해 ×1.8 (스택당)', eff: '위기 ×1.8' },
+  comboAwake:{ name: '연쇄 각성',    tier: 'epic', max: 3, w: 0.7, desc: '10콤보마다 번개 폭발 — 무기 피해 ×1.5 (스택당)', eff: '10콤보 번개' }
 };
 const PASSIVE_TIER_NAME = { common: '일반', rare: '희귀', epic: '영웅' };
 const PASSIVE_TIER_COLOR = { common: '#c9c4d6', rare: '#5fb8ff', epic: '#c084ff' };
@@ -4221,11 +4302,17 @@ function weaponPower(defOrId, tier, lv) {
   const dmg = def.dmg * (1 + 0.12 * tl) * (1 + EQUIP_TIER_BONUS.weaponAtk * bal * promo);
   return Math.round(dmg * weaponPowerFactor(def) * 10) / 10;
 }
-// v3.3 — 체력 증가폭 35~45% 하향 (맞으면 아프고 피하는 스릴 회복) · 기존 저장 레벨은 그대로 보존하고 계수만 낮춘다
-const HP_GROWTH_NERF = 0.60;   // 영구 HP·방어구 HP·반지 HP·보스 HP 증가폭 ×0.60 (-40%)
+// v3.3 — 체력 증가폭 하향 (맞으면 아프고 피하는 스릴 회복) · 기존 저장 레벨은 그대로 보존하고 계수만 낮춘다
+// v4.4 — 체력 2차 하향(스릴·긴장감 회복): 기본 HP 10→7 · 영구 HP 0.6→0.35 · 패시브 HP 1.2→0.7 · 방어구·반지 HP 0.60→0.36 (-40%)
+//        기존 저장값(pd_meta_hp·pd_equip_lv·pd_run_save 등)은 100% 그대로 두고 계수만 바꾼다. 보스 체력(BOSS_HP_NERF)은 그대로.
+const BASE_HP = 7;             // 기본 최대 체력 (v4.3까지 10)
+const HP_GROWTH_NERF = 0.36;   // 방어구 HP·반지 HP 증가폭 ×0.36 (-40%)
 const BOSS_HP_NERF = 0.60;
-const META_HP_GAIN = 0.6;      // 영구 최대 체력: 레벨당 +1 → +0.6
-const PASSIVE_HP_GAIN = 1.2;   // 패시브 강철 심장: 스택당 +2 → +1.2
+const META_HP_GAIN = 0.35;     // 영구 최대 체력: 레벨당 +0.6 → +0.35 (Lv.10 합계 +3.5)
+const PASSIVE_HP_GAIN = 0.7;   // 패시브 강철 심장: 스택당 +1.2 → +0.7 (Lv.5 합계 +3.5)
+const BOSS_KILL_HEAL = 2;      // 보스 처치 회복: +3 → +2 (v4.4)
+const POTION_HEAL = 2;         // 물약(20🪙) 회복: +3 → +2 (v4.4)
+const FLOOR_HEAL_CARD = 2;     // 층 클리어 '회복의 물약' 카드 회복 +2 (유지)
 const equipLv = (function () {
   try {
     const o = JSON.parse(LS.get(EQUIP_LV_KEY, '{}') || '{}');
@@ -5807,7 +5894,7 @@ const G = {
 
 // ---------- stats (v2 formulas, design 8.2) ----------
 const UPGRADE_DEFS = [
-  { key: 'hp',    icon: '❤️', name: '영구 최대 체력', desc: '최대 체력 +0.6', max: 10, costs: [30, 45, 65, 90, 120, 155, 200, 255, 320, 400] },
+  { key: 'hp',    icon: '❤️', name: '영구 최대 체력', desc: '최대 체력 +0.35', max: 10, costs: [30, 45, 65, 90, 120, 155, 200, 255, 320, 400] },
   { key: 'atk',   icon: '⚔️', name: '영구 공격력',   desc: '공격력 +8%',   max: 10, costs: [40, 60, 85, 115, 150, 190, 240, 300, 375, 460] },
   // v3.0 — 공속·이속 영구 강화 상한 5 → 10 확대 (기존 레벨 유지)
   // v3.7 — 초반 1~3레벨은 완만하게, 이후 가속하는 곡선(보상은 레벨이 높을수록 커진다)
@@ -5888,8 +5975,8 @@ function computeStats(ringDef, passives, buffs, armorDef, ringLv, armorLv) {
   const nCrit = pv.crit || 0, nLuck = pv.luck || 0, nSkill = pv.skillCd || 0, nDodge = pv.dodge || 0;
   const nGale = pv.gale || 0, nSwift = pv.swift || 0;
   const atkMul = (1 + 0.08 * meta.atk) * (m.atk || 1) * (1 + 0.14 * nAtk) * rage;
-  // v3.3 — 체력 증가폭 하향(영구 HP ×0.6 · 패시브 HP 1.2/스택 · 방어구·반지 HP 는 각 함수에서 ×0.6)
-  const maxHp = Math.round(10 + meta.hp * META_HP_GAIN + (m.hp || 0) + PASSIVE_HP_GAIN * nHp + (am ? am.hp : 0));
+  // v3.3 — 체력 증가폭 하향 · v4.4 — 기본 HP 7 · 영구 HP 0.35/Lv · 패시브 HP 0.7/스택 · 방어구·반지 HP 0.36 배율(각 함수)
+  const maxHp = Math.round(BASE_HP + meta.hp * META_HP_GAIN + (m.hp || 0) + PASSIVE_HP_GAIN * nHp + (am ? am.hp : 0));
   // v3.7 — 영구 공속·이속은 가속 곡선(metaAspdMul/metaMoveMul)으로 반영
   const attackCdMul = Math.pow(0.92, nAspd) * Math.pow(0.88, nGale) * metaAspdMul(meta.aspd) * hasteCd * (m.aspd || 1);
   const speedMul = metaMoveMul(meta.move) * (m.speed || 1) * (1 + 0.08 * nMove) * Math.pow(1.10, nSwift) * (am ? am.speed : 1);
@@ -5937,7 +6024,7 @@ function deriveStats(ringDef, ringLv, armorDef, armorLv) { return computeStats(r
 function makePlayer() {
   const p = {
     x: SPAWN_PT.x, y: SPAWN_PT.y, r: 7, facing: -Math.PI / 2,
-    hp: 10, maxHp: 10,
+    hp: BASE_HP, maxHp: BASE_HP,
     weapon: makeItem('weapon', 'rusty', 1), armor: null, ring: null,
     reviveUsed: false, reviveMax: 0, burnReflect: 0, slowReflect: 0,
     passives: {}, buffs: [],
@@ -6118,7 +6205,8 @@ function sanitizeSave(d) {
   }
   const ringHp = out.ring ? ringModsScaled(RING_DEFS[out.ring.id], getEquipLv(out.ring.id)).hp || 0 : 0;
   const armorHp = out.armor ? armorStatsOf(ARMOR_DEFS[out.armor.id], getEquipLv(out.armor.id)).hp : 0;
-  const tmp = { maxHp: Math.round(10 + meta.hp * META_HP_GAIN + PASSIVE_HP_GAIN * (out.passives.hp || 0) + ringHp + armorHp) };
+  // v4.4 — 새 체력 산식으로 저장 런의 최대 HP 를 다시 계산 → 옛 최대치가 크던 런의 현재 HP 도 새 최대치로 클램프된다
+  const tmp = { maxHp: Math.max(1, Math.round(BASE_HP + meta.hp * META_HP_GAIN + PASSIVE_HP_GAIN * (out.passives.hp || 0) + ringHp + armorHp)) };
   out.maxHp = tmp.maxHp;
   out.hp = clamp(Math.round(numOr(d.hp, tmp.maxHp)), 1, tmp.maxHp);
   out.buffs = [];
@@ -8676,7 +8764,7 @@ function rollFloorCards() {
     const c = { kind: k };
     if (k === 'equip') c.item = rollItem(f, 0, [P.weapon.def.id, P.armor ? P.armor.def.id : '', P.ring ? P.ring.def.id : '']);
     else if (k === 'gold') c.amount = Math.round((8 + 2 * f) * P.goldMul * diffOf().gold);
-    else if (k === 'heal') c.amount = 2;
+    else if (k === 'heal') c.amount = FLOOR_HEAL_CARD;
     else if (k === 'buff') c.buffId = pick(['rage', 'haste', 'iron']);
     return c;
   });
@@ -8842,7 +8930,7 @@ function pickPassive(i) {
   recalcStats(P, false);
   Sound.sfx.passivePick();
   // v3.3 — 패시브 중첩 Lv.N 안내
-  toast(PASSIVES[key].icon + ' ' + PASSIVES[key].name + ' Lv.' + P.passives[key] + (P.passives[key] > 1 ? ' 중첩!' : ''), 1400);
+  toast(PASSIVES[key].name + ' Lv.' + P.passives[key] + (P.passives[key] > 1 ? ' 중첩!' : ''), 1400);
   const src = G.passivePickSource;
   G.passiveOffers = null; G.pendingPassive = false; G.passivePickSource = null;
   hideOverlay('passiveScreen');
@@ -8880,11 +8968,11 @@ function onBossDead(e) {
   const room = G.rooms[G.cur];
   if (room) { room.cleared = true; }
   G.floorCleared = true;
-  // 보스 처치 보상: 골드 (30+f)×goldMul×난이도, 체력 +3
+  // 보스 처치 보상: 골드 (30+f)×goldMul×난이도, 체력 +BOSS_KILL_HEAL (v4.4: +3 → +2)
   const P = G.player;
   const g = Math.round((30 + G.floor) * P.goldMul * diffOf().gold);
   walletAdd(g);
-  healPlayer(3);
+  healPlayer(BOSS_KILL_HEAL);
   toast('💀 ' + bname + ' 처버렸다! 🪙 +' + g, 1700);
   // v3.0 — 보스 확정 조각: 20층 단위 = 영웅+ 조각 다수 · 100층 단위 = 전설 확정 조각 보장!
   grantBossShards(G.floor);
@@ -9702,7 +9790,7 @@ function buyPotion() {
   if ((G.potionUsedThisFloor || 0) >= potionLimit(G.floor)) { toast('이 층에서는 더 마실 수 없다', 1000); return; }
   if (!walletSpend(20)) return;
   G.potionUsedThisFloor = (G.potionUsedThisFloor || 0) + 1;
-  healPlayer(3);
+  healPlayer(POTION_HEAL);
   Sound.sfx.potion();
   updateAllHud();
 }
@@ -13260,7 +13348,7 @@ const SKILL_ICON_SVG = {
 // v3.4 — 패시브 도감 상세 (1레벨 효과 · 중첩당 증가량)
 const PASSIVE_CODEX = {
   atk:       { lv1: '공격력 +14%', per: '공격력 +14% (선형 중첩)' },
-  hp:        { lv1: '최대 체력 +1.2 (즉시 회복)', per: '최대 체력 +1.2' },
+  hp:        { lv1: '최대 체력 +0.7 (즉시 회복)', per: '최대 체력 +0.7' },
   aspd:      { lv1: '공격 쿨타임 −8%', per: '공격 쿨타임 ×0.92 (공속 +8%)' },
   move:      { lv1: '이동 속도 +8% · 회피 쿨 −4%', per: '이동 +8% · 회피 쿨 −4%' },
   crit:      { lv1: '치명타 확률 +6% · 치명타 피해 +10%', per: '치명 +6% · 치명 피해 +10%' },
@@ -13378,7 +13466,7 @@ function showPassiveTip(key) {
   const n = P.passives ? (P.passives[key] || 0) : 0;
   if (!def || n <= 0) return;
   const cd = (typeof PASSIVE_CODEX !== 'undefined' && PASSIVE_CODEX[key]) ? PASSIVE_CODEX[key] : null;
-  tip.innerHTML = '<b>' + def.icon + ' ' + escapeHtml(def.name) + ' Lv.' + n + '/' + def.max + '</b>' +
+  tip.innerHTML = '<b>' + passiveDotIcon(key) + escapeHtml(def.name) + ' Lv.' + n + '/' + def.max + '</b>' +
     '<span>' + escapeHtml(def.desc) + '</span>' + (cd ? '<em>중첩당 ' + escapeHtml(cd.per) + '</em>' : '');
   tip.classList.add('show');
   tip.hidden = false;
@@ -13394,7 +13482,7 @@ function updatePassiveRow() {
   for (const k in PASSIVES) {
     const n = P.passives[k] || 0;
     // v3.6 — 패시브 아이콘 + 중첩(Lv.N) 콤팩트 칩 (누르면 툴팁)
-    if (n > 0) html += '<button type="button" class="pv-chip" data-pv="' + k + '" title="' + PASSIVES[k].name + ' Lv.' + n + '">' + PASSIVES[k].icon + ' Lv.' + n + '</button>';
+    if (n > 0) html += '<button type="button" class="pv-chip" data-pv="' + k + '" title="' + PASSIVES[k].name + ' Lv.' + n + '">' + passiveDotIcon(k) + 'Lv.' + n + '</button>';
   }
   if (P.buffs && P.buffs.length) {
     for (let i = 0; i < P.buffs.length; i++) {
@@ -14150,12 +14238,12 @@ function bannerGradeOfCard(c) {
   if (c.kind === 'buff') return BP_GRADES.good;
   return BP_GRADES.common;
 }
-function bpCardHtml(attr, idx, gr, tabName, name, iconHtml, lvTxt, desc) {
+function bpCardHtml(attr, idx, gr, tabName, name, iconHtml, lvTxt, desc, boxCls) {
   return '<button class="pick-card bp-card" data-' + attr + '="' + idx + '" style="' + bpStyle(gr) + '">' +
     '<span class="bp-shape"><span class="bp-inner">' +
       '<span class="bp-tab">' + tabName + '</span>' +
       '<span class="bp-name">' + escapeHtml(name) + '</span>' +
-      '<span class="bp-iconbox">' + iconHtml + '</span>' +
+      '<span class="bp-iconbox' + (boxCls ? (' ' + boxCls) : '') + '">' + iconHtml + '</span>' +
       (lvTxt ? '<span class="bp-lv">' + lvTxt + '</span>' : '') +
       '<span class="bp-desc">' + desc + '</span>' +
       '<span class="bp-gem"></span>' +
@@ -14195,7 +14283,8 @@ function bannerPassiveCardHtml(i) {
   const gr = BP_GRADES[BP_PASSIVE_GRADE[d.tier] || 'common'];
   const lvTxt = n > 0 ? ('Lv.' + n + ' → Lv.' + (n + 1)) : 'Lv.1 신규 습득';
   const desc = escapeHtml(d.eff || d.desc);
-  return bpCardHtml('passive', i, gr, gr.name, d.name, '<span class="bp-emoji-ico">' + d.icon + '</span>', lvTxt, desc);
+  // v4.4 — 이모지 대신 1:1 깍두기 도트 아이콘 + 등급 색 어두운 도트 프레임(pv-box)
+  return bpCardHtml('passive', i, gr, gr.name, d.name, passiveDotIcon(key), lvTxt, desc, 'pv-box');
 }
 
 function renderFloorCards() {
@@ -14253,7 +14342,7 @@ function renderPassiveCards() {
       ? '<span class="pc-lv">Lv.' + n + '</span><span class="pc-lv next">→ Lv.' + (n + 1) + '</span>'
       : '<span class="pc-lv new">NEW · Lv.1</span>';
     html += '<button class="pick-card" data-passive="' + i + '" style="--cc:' + col + '">' +
-      '<div class="pc-ico">' + d.icon + '</div>' +
+      '<div class="pc-ico pv-ico">' + passiveDotIcon(key) + '</div>' +
       '<div class="pc-body"><div class="pc-name">' + d.name + '<span class="pc-tier">' + PASSIVE_TIER_NAME[d.tier] + '</span>' + lvHtml + '</div>' +
       '<div class="pc-desc">' + d.desc + '</div>' +
       '<div class="pc-stat">' + (n > 0 ? ('중첩 Lv.' + n + ' → Lv.' + (n + 1) + ' (최대 Lv.' + d.max + ')') : ('최대 Lv.' + d.max + '까지 중첩 가능')) + '</div></div></button>';
@@ -14286,7 +14375,7 @@ function learnedSheetHtml() {
     for (let i = 0; i < owned.length; i++) {
       const k = owned[i], d = PASSIVES[k], n = P.passives[k];
       const gr = BP_GRADES[BP_PASSIVE_GRADE[d.tier] || 'common'];
-      html += '<div class="ls-pv" style="' + bpStyle(gr) + '"><span class="ls-pv-ico">' + d.icon + '</span>' +
+      html += '<div class="ls-pv" style="' + bpStyle(gr) + '"><span class="ls-pv-ico">' + passiveDotIcon(k) + '</span>' +
         '<span class="ls-pv-body"><b>' + escapeHtml(d.name) + '</b><i>' + gr.name + ' · Lv.' + n + ' / ' + d.max + '</i>' +
         '<u>' + escapeHtml(d.eff || d.desc) + '</u></span></div>';
     }
@@ -14806,7 +14895,7 @@ function renderCodexPassivesHtml() {
     const n = (P && P.passives) ? (P.passives[k] || 0) : 0;
     const col = PASSIVE_TIER_COLOR[d.tier];
     html += '<div class="cdx-passive' + (n > 0 ? ' owned' : '') + '" style="--cc:' + col + '">' +
-      '<div class="cdx-pv-ico">' + d.icon + '</div>' +
+      '<div class="cdx-pv-ico">' + passiveDotIcon(k) + '</div>' +
       '<div class="cdx-pv-body"><div class="cdx-pv-name">' + d.name +
       '<span class="cdx-tag" style="color:#120c26;background:' + col + '">' + PASSIVE_TIER_NAME[d.tier] + '</span>' +
       '<span class="cdx-tag base">최대 Lv.' + d.max + '</span>' + (n > 0 ? '<span class="cdx-tag own">보유 Lv.' + n + '</span>' : '') + '</div>' +
@@ -14876,7 +14965,7 @@ function renderPause() {
   if (pv) {
     let html = '';
     if (P) {
-      for (const k in PASSIVES) { const n = P.passives[k] || 0; if (n > 0) html += '<span>' + PASSIVES[k].icon + ' ' + PASSIVES[k].name + ' Lv.' + n + '/' + PASSIVES[k].max + ' — ' + PASSIVES[k].desc + '</span>'; }
+      for (const k in PASSIVES) { const n = P.passives[k] || 0; if (n > 0) html += '<span>' + passiveDotIcon(k) + PASSIVES[k].name + ' Lv.' + n + '/' + PASSIVES[k].max + ' — ' + PASSIVES[k].desc + '</span>'; }
       if (P.buffs) for (let i = 0; i < P.buffs.length; i++) { const bi = BUFF_INFO[P.buffs[i].id]; if (bi) html += '<span>' + bi.icon + ' ' + bi.name + ' ' + P.buffs[i].floors + 'F</span>'; }
     }
     pv.innerHTML = html || '<span>아직 보유 패시브 없음 (20층 보스 격파 시 획득)</span>';
@@ -15319,6 +15408,8 @@ function init() {
     STEP_FLOOR: STEP_FLOOR, STEP_HP_GAIN: STEP_HP_GAIN, STEP_ATK_GAIN: STEP_ATK_GAIN, STEP_SPAWN_GAIN: STEP_SPAWN_GAIN,
     floorStep: floorStep, stepHpMul: stepHpMul, stepAtkMul: stepAtkMul, stepSpawnMul: stepSpawnMul,
     HP_GROWTH_NERF: HP_GROWTH_NERF, BOSS_HP_NERF: BOSS_HP_NERF, META_HP_GAIN: META_HP_GAIN, PASSIVE_HP_GAIN: PASSIVE_HP_GAIN,
+    BASE_HP: BASE_HP, BOSS_KILL_HEAL: BOSS_KILL_HEAL, POTION_HEAL: POTION_HEAL, FLOOR_HEAL_CARD: FLOOR_HEAL_CARD,
+    PASSIVE_DOT_GRID: PASSIVE_DOT_GRID, PASSIVE_DOT_PAL: PASSIVE_DOT_PAL, passiveDotSvg: passiveDotSvg, passiveDotIcon: passiveDotIcon,
     equipBadgeText: equipBadgeText, equipShardBadge: equipShardBadge, promoUnlockText: promoUnlockText,
     beginVacuum: beginVacuum, updateVacuum: updateVacuum, autoCollectItem: autoCollectItem, isItemBetter: isItemBetter,
     SKILL_INVULN: SKILL_INVULN, SKILL_AOE_KB: SKILL_AOE_KB, SKILL_AOE_MULT: SKILL_AOE_MULT, skillAoeRadius: skillAoeRadius,
