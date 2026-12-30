@@ -257,6 +257,9 @@
     overflow:hidden; opacity:0; transition: opacity .18s, transform .18s; pointer-events:none;
   }
   #toast.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  /* v7.7 [#88] HUD 아래 동적 배치 — top 은 v77PlaceToast 가 #hudTop 실제 하단+8px 로 설정, 기준점을 위쪽(top-anchor)으로 전환 */
+  #toast.below-hud { transform:translate(-50%,0) scale(.94); }
+  #toast.below-hud.show { transform:translate(-50%,0) scale(1); }
   #hurtFlash {
     position:absolute; inset:0; z-index:12; pointer-events:none;
     background: radial-gradient(circle at 50% 50%, transparent 42%, rgba(255,40,60,.55) 100%);
@@ -10872,6 +10875,7 @@ function resizeCanvas() {
   if (G.player) snapCam();
   if (typeof joyDraw === 'function') joyDraw();
   if (typeof v571LayoutBossBar === 'function') v571LayoutBossBar();   // v5.7.1 — 화면 크기 변경 시 보스 HP 바 위치 갱신
+  if (typeof v77PlaceToast === 'function') v77PlaceToast(document.getElementById('toast'));   // v7.7 [#88] 리사이즈·레이아웃 변경 시 토스트 재배치
 }
 
 function buildVignette() {
@@ -16394,55 +16398,14 @@ function v5RunSkill(def, lv, A, dir, base, preview) {
       }
     }
     hitCount = list.length;
+    // v7.7 — 심연의 기술 절제판: 6속성 전역 난사(이펙트 34개·파편 261개) 폐지 → 단일 2.5D 심연 균열 + 보라/금 참격 2줄 + 오라 1겹 + 불티 16
+    //   (주인공·몬스터·탄환이 100% 또렷하게 보이도록. 피해·판정·배율·쿨은 100% 그대로)
     const artBase = Object.assign({}, fxBase, { lv: SKILL_LV_MAX, tier: 5, evo: true });
-    const artCols = ['#ff8a3b', '#ffe35c', '#8fe8ff', '#a45cff', '#ffe066', '#a08cff'];
-    // ① 화염 유성우 — 방 곳곳에 대형 화염구 6발 낙하
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.4;
-      const mx = clamp(cx + Math.cos(a) * 82, IN_X0 + 24, IN_X1 - 24), my = clamp(cy + Math.sin(a) * 94, IN_Y0 + 26, IN_Y1 - 24);
-      v5Fx(Object.assign({ type: 'skMeteor', x: mx, y: my, r: 46, seed: seed + 37 + i * 37, t: 0, delay: i * 0.14, dur: 0.95, big: true, shards: true }, artBase));
-    }
-    // ② 연쇄 뇌격 — 12개 낙뢰 기둥이 무작위 위치에 떨어지고 전기 아크로 이어진다
-    const arcPts = [{ x: cx, y: cy }];
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 + ((seed + i * 53) % 7) * 0.09;
-      const rr = 40 + ((seed + i * 29) % 70);
-      const sx = clamp(cx + Math.cos(a) * rr, IN_X0 + 16, IN_X1 - 16), sy = clamp(cy + Math.sin(a) * rr * 0.86, IN_Y0 + 20, IN_Y1 - 16);
-      v5Fx(Object.assign({ type: 'skThunderColumn', x: sx, y: sy + 4, w: 12, h: 190, seed: seed + 101 + i * 19, t: 0, delay: 0.30 + i * 0.055, dur: 0.62 }, artBase));
-      if (i < 4) arcPts.push({ x: sx, y: sy - 10 });
-    }
-    v5Fx(Object.assign({ type: 'skArc', pts: arcPts, seed: seed + 303, t: 0, delay: 0.52, dur: 0.8, w: 4 }, artBase));
-    // ③ 빙하 창벽 — 18개 얼음 송곳이 방 전체에 솟구치고 냉기 파동이 퍼진다
-    for (let i = 0; i < 18; i++) {
-      const gx = clamp(IN_X0 + 24 + (i % 6) * 41 + ((i * 13) % 9), IN_X0 + 14, IN_X1 - 14);
-      const gy = clamp(IN_Y0 + 34 + Math.floor(i / 6) * 86 + ((i * 7) % 11), IN_Y0 + 22, IN_Y1 - 14);
-      v5Fx(Object.assign({ type: 'skFrostSpike', x: gx, y: gy, h: 34, seed: seed + 211 + i * 23, t: 0, delay: 0.50 + Math.floor(i / 6) * 0.06 + (i % 6) * 0.012, dur: 0.74 }, artBase));
-    }
-    v5Fx(Object.assign({ type: 'skFrostWave', x: cx, y: cy, r0: 20, r1: 170, t: 0, delay: 0.58, dur: 0.70 }, artBase));
-    // ④ 심연 검기파 — X자 대형 검기가 방을 가로지른다 (프레임 없음)
-    v5Fx(Object.assign({ type: 'skSwordWave', shape: 'sweep', x: cx, y: cy, dir: 0.62, len: 330, halfW: 24, sweepIdx: 0, seed: seed + 401, t: 0, delay: 0.72, dur: 0.84 }, artBase));
-    v5Fx(Object.assign({ type: 'skSwordWave', shape: 'sweep', x: cx, y: cy, dir: -0.62, len: 330, halfW: 24, sweepIdx: 1, seed: seed + 419, t: 0, delay: 0.84, dur: 0.84 }, artBase));
-    // ⑤ 성광 회전진 — 중앙 대형 마법진 + 빛기둥 4개 + 회전 빛구슬
-    v5Fx(Object.assign({ type: 'skHolyOrb', x: cx, y: cy, rIn: 34, rOut: 128, n: 8, spin: 5.6, a0: 0, seed: seed + 503, t: 0, delay: 0.90, dur: 1.30 }, artBase));
-    v5Fx(Object.assign({ type: 'skHolyCircle', x: cx, y: cy, r: 118, t: 0, delay: 0.92, dur: 1.28, big: true, seed: seed + 13 }, artBase));
-    for (let i = 0; i < 4; i++) {
-      const a = i * (Math.PI / 2) + Math.PI / 4;
-      const px = clamp(cx + Math.cos(a) * 92, IN_X0 + 16, IN_X1 - 16), py = clamp(cy + Math.sin(a) * 82, IN_Y0 + 20, IN_Y1 - 16);
-      v5Fx(Object.assign({ type: 'skLightPillar', x: px, y: py, r: 28, h: 130, t: 0, delay: 1.00 + i * 0.06, dur: 0.84 }, artBase));
-    }
-    // ⑥ 그림자 난무 — 방 곳곳 X자 참격 + 중앙 십자 섬광 + 분신 폭발
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.2;
-      const sx = clamp(cx + Math.cos(a) * 84, IN_X0 + 26, IN_X1 - 26), sy = clamp(cy + Math.sin(a) * 96, IN_Y0 + 24, IN_Y1 - 24);
-      v5Fx(Object.assign({ type: 'skShadowSlash', x: sx, y: sy, dir: a + 0.6, n: 5, seed: seed + 601 + i * 29, t: 0, delay: 1.10 + i * 0.05, dur: 0.58 }, artBase));
-    }
-    v5Fx(Object.assign({ type: 'skShadowBurst', x: cx, y: cy, r: 76, seed: seed + 617, t: 0, delay: 1.24, dur: 0.62 }, artBase));
-    v5Fx(Object.assign({ type: 'skShadowCross', x: cx, y: cy, dir: 0.6, arm: 118, halfW: 14, seed: seed + 629, t: 0, delay: 1.34, dur: 0.66 }, artBase));
-    // 전역 파티클: 6색이 방 전체에 흩날린다
-    for (let k = 0; k < 42; k++) {
-      const px = vrand(IN_X0 + 6, IN_X1 - 6), py = vrand(IN_Y0 + 6, IN_Y1 - 6);
-      v5Pt(px, py, vrand(-34, 34), -vrand(16, 96), vrand(0.5, 1.1), vpick(artCols), vrand(0, 1) < 0.45 ? 3 : 2);
-      if (k < 18) v5Pt(px, py, vrand(-20, 20), vrand(-40, 20), vrand(0.4, 0.8), vpick(artCols), 2);
+    v5Fx(Object.assign({ type: 'skRoomUlt', id: def.id, x: cx, y: cy, dir: dir, seed: seed + 900, t: 0, dur: 1.30, mult: ABYSS_ART_MULT, hitN: hitCount, targets: hitCount, roomW: IN_X1 - IN_X0, roomH: IN_Y1 - IN_Y0 }, artBase));
+    // 불티 16개만 — 방 중앙 균열 주변에서 천천히 상승 (색 3종)
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2 + 0.4, d = 30 + ((k * 13) % 7) * 8;
+      v5Pt(cx + Math.cos(a) * d, cy + 10 + Math.sin(a) * d * 0.45, vrand(-6, 6), -vrand(14, 40), vrand(0.5, 1.0), vpick(['#ffd76a', '#c07bff', '#e8d0ff']), (k % 4 === 0) ? 3 : 2);
     }
     return { hitCount: hitCount, shake: 9, hitstop: 0.05, extra: { art: true, mult: ABYSS_ART_MULT, targets: list.length, hits: hitCount, cd: ABYSS_ART_CD } };
   }
@@ -16878,7 +16841,9 @@ function castEquippedSkill() {
   if (typeof v56OnSkillCast === 'function') v56OnSkillCast(P, def, dir, base);
   if (typeof v71OnSkillCast === 'function') v71OnSkillCast(P);   // v7.1 [#68] 「마력 충전」 — 스킬 사용 후 3초
   addShake(res.shake || (4 + lv * 0.2));
+  if (typeof v77SkillShake === 'function') addShake(v77SkillShake(id, lv));   // v7.7 — 2.5D 폭격 이펙트 통일(짧은 흔들림 강화)
   G.hitstop = Math.max(G.hitstop, Math.min(0.04, res.hitstop || 0.03));
+  if (typeof v77SkillHitstop === 'function') G.hitstop = Math.max(G.hitstop, v77SkillHitstop(id, lv));   // v7.7 — 대표 3종·심연의 기술 0.06~0.09s
   if (G.flashT < 0.05) { G.flashT = 0.05; G.flashDur = 0.05; G.flashCol = def.color; }
   // v5.1 — Lv.20 MAX 전역 광역기: 화면 전체 플래시 + 강한 카메라 흔들림
   if (lv >= SKILL_LV_MAX) {
@@ -21229,6 +21194,7 @@ function drawSkillZones(ctx) {
     const z = zs[i];
     if (z.delay > 0) continue;
     if (z.kind === 'lava') drawSkLavaZone(ctx, z, clamp(z.t / z.dur, 0, 1));
+    else if (z.kind === 'dark' && typeof drawSkDarkZone === 'function') drawSkDarkZone(ctx, z, clamp(z.t / z.dur, 0, 1));   // v7.7 — 흑야 장막 지속 영역
   }
 }
 function drawSkLavaZone(ctx, z, p) {
@@ -21314,6 +21280,8 @@ function drawSkillV5Fx(ctx, e, p) {
   else if (e.type === 'skShadowVolley') drawSkShadowVolley(ctx, e, p);   // v7.2 [C1] 활·표창 — 그림자 화살/표창 연격
   else if (e.type === 'skRoomUlt') drawSkRoomUlt(ctx, e, p);
   else if (e.type === 'skQuake') drawSkQuake(ctx, e, p);
+  else if (e.type === 'skSpin') drawSkSpin(ctx, e, p);               // v7.7 — 누락된 두 스킬 이펙트 디스패치 추가(회전 베기·흑야 장막)
+  else if (e.type === 'skNightveil') drawSkNightveil(ctx, e, p);
   ctx.restore();
 }
 
@@ -21955,6 +21923,7 @@ function skvZigzagBolt(ctx, xa, ya, xb, yb, seed, thick, col, alpha, seg) {
   ctx.restore();
 }
 function drawSkRoomUlt(ctx, e, p) {
+  if (e.id === 'abyss_art' && typeof v77DrawAbyssArtUlt === 'function') { v77DrawAbyssArtUlt(ctx, e, p); return; }   // v7.7 — 심연의 기술 절제판(단일 2.5D 균열)
   const x0 = IN_X0, y0 = IN_Y0, x1 = IN_X1, y1 = IN_Y1, W = x1 - x0, H = y1 - y0;
   const cx = ROOM_MIDX, cy = Math.round((y0 + y1) / 2);   // 240 · 176
   const t = e.t || 0, id = e.id, seed = e.seed || 1;
@@ -24605,7 +24574,7 @@ function v66PickDoor(i) {
   const room = (G.rooms && G.rooms[G.cur]) ? G.rooms[G.cur] : null;
   if (room) { room.cleared = true; const d = roomDoorInDir(room, 'N'); if (d) d.locked = false; }
   if (typeof updateAllHud === 'function') updateAllHud();
-  toast(o.icon + ' ' + o.title + ' 문이 열렸어요 — 북쪽 문으로 직접 걸어가 통과! (그동안 정비 가능)', 2600);
+  toast(o.icon + ' ' + o.title + ' 문이 열렸어요 — 북쪽 문으로 통과!', 2600);   // v7.7 [#88] 1~2줄로 축소
   try { if (Sound && Sound.sfx) Sound.sfx.ui(); } catch (e) { /* ignore */ }
   return true;
 }
@@ -24921,6 +24890,7 @@ function toast(msg, dur) {
   const el = document.getElementById('toast');
   if (!el) return;
   el.textContent = msg;
+  if (typeof v77PlaceToast === 'function') v77PlaceToast(el);   // v7.7 [#88] #hudTop 실제 하단 아래로 동적 배치
   el.classList.add('show');
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(function () { el.classList.remove('show'); }, dur || 1400);
@@ -30232,6 +30202,11 @@ function init() {
     V76_MOB_FRAMES: (typeof V76_MOB_FRAMES !== 'undefined' ? V76_MOB_FRAMES : null), V76_BOSS_FRAMES: (typeof V76_BOSS_FRAMES !== 'undefined' ? V76_BOSS_FRAMES : null), V76_RAID_FRAMES: (typeof V76_RAID_FRAMES !== 'undefined' ? V76_RAID_FRAMES : null),
     V76_FLOAT_KEYS: (typeof V76_FLOAT_KEYS !== 'undefined' ? V76_FLOAT_KEYS : null), V76_FLOAT: (typeof V76_FLOAT !== 'undefined' ? V76_FLOAT : null),
     mqMobFrameOf: (typeof mqMobFrameOf === 'function' ? mqMobFrameOf : null), v76SpawnTreasureMimic: (typeof v76SpawnTreasureMimic === 'function' ? v76SpawnTreasureMimic : null),
+    // v7.7 (#88 + 5구간 맵 + 2.5D 스킬 이펙트) 검증용 훅
+    V77_TIER: (typeof V77_TIER !== 'undefined' ? V77_TIER : null), v77TierOfRoom: (typeof v77TierOfRoom === 'function' ? v77TierOfRoom : null),
+    v77BakeCount: function () { return (typeof _v77Spr !== 'undefined') ? _v77Spr.size : -1; }, v77PlaceToast: (typeof v77PlaceToast === 'function' ? v77PlaceToast : null), v77ToastOverlap: (typeof v77ToastOverlap === 'function' ? v77ToastOverlap : null),
+    v77SkillHitstop: (typeof v77SkillHitstop === 'function' ? v77SkillHitstop : null), v77SkillShake: (typeof v77SkillShake === 'function' ? v77SkillShake : null),
+    buildRoomBg: (typeof buildRoomBg === 'function' ? buildRoomBg : null), buildRoomBackdrop: (typeof buildRoomBackdrop === 'function' ? buildRoomBackdrop : null),
     v76ApplyMeta: (typeof v76ApplyMeta === 'function' ? v76ApplyMeta : null), raidBossFrameOf: (typeof raidBossFrameOf === 'function' ? raidBossFrameOf : null),
     v57SpawnMiniBoss: (typeof v57SpawnMiniBoss === 'function' ? v57SpawnMiniBoss : null), v57OnMiniBossDead: (typeof v57OnMiniBossDead === 'function' ? v57OnMiniBossDead : null),
     v57TraitUpdate: (typeof v57TraitUpdate === 'function' ? v57TraitUpdate : null), v57OnEnemyKilled: (typeof v57OnEnemyKilled === 'function' ? v57OnEnemyKilled : null),
@@ -31286,6 +31261,2301 @@ function v76SpawnTreasureMimic() {
     if (e) { e.st = 'sleep'; e.stT = 0; e.cd = 0.4; e.v76Mimic = true; }
     return e;
   } catch (err) { return null; }
+}
+
+/* =====================================================================
+   v7.7 (#88 + 5구간 맵 + 스킬 이펙트 10종 2.5D) — 신규 파트
+   A) 100층 5구간 맵 전면 차별화 — buildRoomBg / buildRoomBackdrop(확장 영역) 1회 베이크만 교체
+      1구간 1~100F  이끼 낀 지하 수로 / 2구간 101~200F 봉인된 왕릉 / 3구간 201~300F 맹염 용암 요새
+      4구간 301~400F 극빙 수정 궁 / 5구간 401~500F 심연의 옥좌 성당
+      방 크기·문 타일·SPAWN_PT·TORCH_POS·v63 프리셋 충돌 박스 좌표는 1px도 변경하지 않는다(그림만 구간 소품).
+   B) 전체 스킬 10종 + 심연의 기술(abyss_art) 절제판 2.5D 도트 폭격 이펙트
+      — 기존 sk* 이펙트의 e.t·e.p·tier·lv 를 그대로 읽어 그리는 함수만 교체(새 이벤트 타입 0).
+      — 오프스크린 1회 베이크 스프라이트 + drawImage (매 프레임 캔버스 생성 0).
+   C) [#88] 토스트 배너(#toast)를 #hudTop 실제 하단 아래로 동적 배치 (v77PlaceToast)
+   ===================================================================== */
+
+// ---------------------------------------------------------------------
+// A-0) 공용 도트 헬퍼 (기존 게임 전역 이름과 충돌하지 않는 v77 접두사)
+// ---------------------------------------------------------------------
+function v77Mul(seed) { let a = seed >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function v77R(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+function v77RA(c, x, y, w, h, col, a) { const g = c.globalAlpha; c.globalAlpha = g * a; v77R(c, x, y, w, h, col); c.globalAlpha = g; }
+function v77HexA(hex, a) { const n = parseInt(hex.slice(1), 16); return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
+function v77Glow(c, cx, cy, r, hex, a0) {
+  const g = c.createRadialGradient(cx, cy, 0, cx, cy, r);
+  g.addColorStop(0, v77HexA(hex, a0)); g.addColorStop(0.5, v77HexA(hex, a0 * 0.36)); g.addColorStop(1, v77HexA(hex, 0));
+  const p = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter';
+  c.fillStyle = g; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill(); c.globalCompositeOperation = p;
+}
+function v77Blob(c, cx, cy, rx, ry, col) {
+  c.fillStyle = col;
+  for (let dy = -ry; dy <= ry; dy++) { const t = 1 - (dy * dy) / (ry * ry + 0.0001); const hw = Math.round(rx * Math.sqrt(Math.max(0, t))); c.fillRect(Math.round(cx - hw), Math.round(cy + dy), hw * 2 + 1, 1); }
+}
+function v77Clip(c, x, y, w, h, fn) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); fn(); c.restore(); }
+function v77RingPix(c, cx, cy, r, th, col, a) {
+  const g = c.globalAlpha; if (a !== undefined) c.globalAlpha = g * a; c.fillStyle = col;
+  const n = Math.max(32, Math.round(r * 7));
+  for (let i = 0; i < n; i++) { const ang = i / n * Math.PI * 2; const x = Math.round(cx + Math.cos(ang) * r), y = Math.round(cy + Math.sin(ang) * r); c.fillRect(x - (th >> 1), y - (th >> 1), th, th); }
+  c.globalAlpha = g;
+}
+function v77Diamond(c, cx, cy, hw, hh, col) {
+  c.fillStyle = col;
+  for (let dy = -hh; dy <= hh; dy++) { const w = Math.round(hw * (1 - Math.abs(dy) / (hh + 0.001))); c.fillRect(cx - w, cy + dy, w * 2 + 1, 1); }
+}
+function v77OutlineRect(c, x, y, w, h, col) { v77R(c, x, y, w, 1, col); v77R(c, x, y + h - 1, w, 1, col); v77R(c, x, y, 1, h, col); v77R(c, x + w - 1, y, 1, h, col); }
+function v77Flame(c, cx, baseY, o) {
+  o = Object.assign({ w: 6, h: 9, c1: '#ff5a12', c2: '#ff9a2e', c3: '#ffd76a', c4: '#fff4c8' }, o || {});
+  for (let i = 0; i < o.h; i++) {
+    const t = i / (o.h - 1);
+    const w = Math.max(1, Math.round(o.w * (0.25 + 0.75 * Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.62))));
+    const x = cx - Math.round(w / 2), y = baseY - o.h + i;
+    v77R(c, x, y, w, 1, o.c1);
+    if (w >= 3) v77R(c, x + 1, y, w - 2, 1, o.c2);
+    if (t > 0.45 && w >= 3) v77R(c, x + 1, y, Math.max(1, w - 3), 1, o.c3);
+    if (t > 0.72) v77R(c, cx - Math.round(w / 4), y, Math.max(1, Math.round(w / 2)), 1, o.c4);
+  }
+}
+function v77AshField(c, y0, y1, o) {
+  const rng = o.rng, bw = o.bw, bh = o.bh;
+  for (let y = y0, row = Math.round((y - 0) / bh); y < y1; y += bh, row++) {
+    const off = (row & 1) ? (bw >> 1) : 0;
+    for (let x = -off - bw; x < 480 + bw; x += bw) {
+      const v = rng();
+      v77R(c, x, y, bw, bh, v < 0.25 ? o.alt : o.base);
+      v77R(c, x, y, bw, 1, v < 0.5 ? o.hi : o.hiDim);
+      v77R(c, x, y + bh - 1, bw, 1, o.mortar);
+      v77R(c, x, y, 1, bh, o.mortar);
+      if (v < 0.34) v77R(c, x + 2 + ((rng() * (bw - 6)) | 0), y + 2 + ((rng() * (bh - 4)) | 0), 2 + ((rng() * 4) | 0), 1, o.dim);
+      if (v > 0.9) v77R(c, x + 2 + ((rng() * (bw - 5)) | 0), y + 2 + ((rng() * (bh - 4)) | 0), 1, 1, o.speck);
+      if (o.glyph) o.glyph(x, y, bw, bh, rng);
+    }
+  }
+}
+function v77TopFade(c, hex, y0, y1, aTop, aMid) {
+  const g = c.createLinearGradient(0, y0, 0, y1);
+  g.addColorStop(0, v77HexA(hex, aTop)); g.addColorStop(0.5, v77HexA(hex, aMid)); g.addColorStop(1, v77HexA(hex, 0));
+  c.fillStyle = g; c.fillRect(0, y0, 480, y1 - y0);
+}
+function v77InnerShadow(c) {
+  for (let i = 0; i < 7; i++) { c.fillStyle = 'rgba(4,3,10,' + (0.34 - i * 0.045).toFixed(3) + ')'; c.fillRect(16, 16 + i, 448, 1); }
+  for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(4,3,10,' + (0.30 - i * 0.05).toFixed(3) + ')'; c.fillRect(16 + i, 16, 1, 320); }
+  for (let i = 0; i < 5; i++) { c.fillStyle = 'rgba(4,3,10,' + (0.24 - i * 0.05).toFixed(3) + ')'; c.fillRect(463 - i, 16, 1, 320); }
+  for (let i = 0; i < 4; i++) { c.fillStyle = 'rgba(4,3,10,' + (0.20 - i * 0.05).toFixed(3) + ')'; c.fillRect(16, 335 - i, 448, 1); }
+}
+function v77Stairs(c, y0, y1, o) {
+  v77R(c, 220, y0, 40, y1 - y0, o.side);
+  v77R(c, 220, y0, 2, y1 - y0, o.sideHi); v77R(c, 258, y0, 2, y1 - y0, o.sideLo);
+  v77R(c, 224, y0, 32, y1 - y0, o.body);
+  for (let yy = y0, i = 0; yy < y1; yy += 6, i++) {
+    v77R(c, 224, yy, 32, 1, o.hi); v77R(c, 224, yy + 1, 32, 4, i % 2 ? o.body : o.body2); v77R(c, 224, yy + 5, 32, 1, o.lo);
+  }
+  v77R(c, 223, y0, 1, y1 - y0, o.lo); v77R(c, 256, y0, 1, y1 - y0, o.lo);
+}
+
+// ---------------------------------------------------------------------
+// A-1) 구간 설정 (팔레트·안개·횃불색·프리셋 소품 매핑)
+// ---------------------------------------------------------------------
+const V77_TIER = {
+  1: { id: 'sewer', name: '이끼 낀 지하 수로', fog: '#070f0d', torchGlow: '#ffb347', biomeId: 'sewer',
+    flameA: '#ff6a2b', flameB: '#ffb347', flameC: '#fff2a8',
+    pal: { wallLo: '#1a2424', wall: '#2c413e', floorB: '#24332d', floorA: '#1e2a26', mortar: '#101818', hiA: '#2c3f36' },
+    wall: { bw: 16, bh: 8, base: '#2c413e', alt: '#263836', hi: '#4c6a68', hiDim: '#3d5654', mortar: '#0c1413', dim: '#213330', speck: '#5a7a78' },
+    stair: { side: '#22322f', sideHi: '#3a504f', sideLo: '#141d1b', body: '#1b2623', body2: '#182220', hi: '#2e403a', lo: '#0d1513' },
+    hallFog: '#070f0d' },
+  2: { id: 'catacomb', name: '봉인된 왕릉', fog: '#0b0814', torchGlow: '#6fb8ff', biomeId: 'crypt',
+    flameA: '#3a7ac8', flameB: '#9fd0ff', flameC: '#eef8ff',
+    pal: { wallLo: '#1e1930', wall: '#3d3354', floorB: '#241e36', floorA: '#282137', mortar: '#110d1e', hiA: '#332b48' },
+    wall: { bw: 16, bh: 8, base: '#3d3354', alt: '#362d4c', hi: '#5e5088', hiDim: '#4c406e', mortar: '#110d1e', dim: '#30284a', speck: '#7a6aa8' },
+    stair: { side: '#2e2740', sideHi: '#4c4068', sideLo: '#161226', body: '#251f36', body2: '#211c31', hi: '#3d3356', lo: '#110d1e' },
+    hallFog: '#0b0814' },
+  3: { id: 'magma', name: '맹염 용암 요새', fog: '#120806', torchGlow: '#ff8a2b', biomeId: 'magma',
+    flameA: '#e8480c', flameB: '#ff9a2e', flameC: '#fff0b8',
+    pal: { wallLo: '#1c110e', wall: '#34211d', floorB: '#191113', floorA: '#1a1214', mortar: '#0c0606', hiA: '#33232a' },
+    wall: { bw: 20, bh: 9, base: '#34211d', alt: '#2c1c19', hi: '#5e3c32', hiDim: '#4a2f28', mortar: '#0c0606', dim: '#261815', speck: '#8a4a2c' },
+    stair: { side: '#231614', sideHi: '#4a2e27', sideLo: '#0e0706', body: '#1c1210', body2: '#19100e', hi: '#3a2622', lo: '#0a0505' },
+    hallFog: '#120806' },
+  4: { id: 'frost', name: '극빙 수정 궁', fog: '#081220', torchGlow: '#7fd4ff', biomeId: 'frost',
+    flameA: '#3f93c4', flameB: '#8fe0ff', flameC: '#eefaff',
+    pal: { wallLo: '#1b2738', wall: '#2b4666', floorB: '#142639', floorA: '#172c42', mortar: '#0b1524', hiA: '#30567a' },
+    wall: { bw: 20, bh: 10, base: '#2b4666', alt: '#274060', hi: '#5a86ac', hiDim: '#446e92', mortar: '#0b1524', dim: '#203650', speck: '#9fe0ff' },
+    stair: { side: '#1d3046', sideHi: '#3f6485', sideLo: '#0b1524', body: '#162a40', body2: '#14263a', hi: '#3b6488', lo: '#0a1422' },
+    hallFog: '#081220' },
+  5: { id: 'throne', name: '심연의 옥좌 성당', fog: '#07050d', torchGlow: '#a06bff', biomeId: 'temple',
+    flameA: '#7a3ff0', flameB: '#c07bff', flameC: '#fff0c8',
+    pal: { wallLo: '#14111c', wall: '#2c2248', floorB: '#16121e', floorA: '#191522', mortar: '#090612', hiA: '#2c2440' },
+    wall: { bw: 20, bh: 10, base: '#2c2248', alt: '#261d40', hi: '#51427e', hiDim: '#3e3068', mortar: '#090612', dim: '#201838', speck: '#7a66b0' },
+    stair: { side: '#221a3a', sideHi: '#4a3c78', sideLo: '#0a0714', body: '#1a1430', body2: '#171228', hi: '#3a2e58', lo: '#08060f' },
+    hallFog: '#07050d' }
+};
+function v77TierOfRoom(room) {
+  const f = (room && room.floor) ? room.floor : (typeof G !== 'undefined' && G && G.floor ? G.floor : 1);
+  return (typeof v76TierOfFloor === 'function') ? v76TierOfFloor(f) : 1;
+}
+
+// ---------------------------------------------------------------------
+// A-2) 1구간 — 이끼 낀 지하 수로 (1~100F)
+// ---------------------------------------------------------------------
+function v77t1Slabs(c, rng, yStop) {
+  const SL = 32;
+  for (let r = 0, y = 16; y < yStop; r++, y += SL) {
+    const off = (r & 1) ? 16 : 0;
+    for (let x = 16 - 32 - off; x < 470; x += SL) {
+      const sx = x, sy = y;
+      const alt = ((r + Math.round((x + 64) / SL)) & 1) === 0;
+      v77R(c, sx, sy, SL, SL, alt ? '#202d29' : '#1c2723');
+      v77R(c, sx, sy, SL, 1, '#0c1412'); v77R(c, sx, sy, 1, SL, '#0c1412');
+      v77RA(c, sx + 1, sy + 1, 30, 1, '#2e403a', 0.85); v77RA(c, sx + 1, sy + 1, 1, 30, '#2e403a', 0.7);
+      v77RA(c, sx + 1, sy + 30, 30, 1, '#131c19', 0.9); v77RA(c, sx + 30, sy + 1, 1, 30, '#131c19', 0.9);
+      if (rng() < 0.55) {
+        const k = (rng() * 4) | 0, cs = 2 + ((rng() * 3) | 0);
+        const cx0 = (k & 1) ? sx + SL - cs : sx, cy0 = (k & 2) ? sy + SL - cs : sy;
+        for (let i = 0; i < cs; i++) v77R(c, cx0 + ((k & 1) ? 0 : i), cy0 + i, cs - i, 1, '#141e1b');
+      }
+      if (rng() < 0.34) {
+        let px = sx + 4 + ((rng() * 22) | 0), py = sy + 2;
+        const len = 4 + ((rng() * 4) | 0);
+        for (let i = 0; i < len; i++) { v77R(c, px, py, 1, 2, '#0b1211'); py += 2; px += ((rng() * 3) | 0) - 1; if (py > sy + 28) break; }
+      }
+      for (let k = 0; k < 3; k++) { const rx = sx + 2 + ((rng() * 27) | 0), ry = sy + 2 + ((rng() * 27) | 0); if (rng() < 0.5) v77R(c, rx, ry, 1 + (rng() < 0.3 ? 1 : 0), 1, '#2a3a35'); else v77R(c, rx, ry, 1, 1, '#16201d'); }
+      if (rng() < 0.36) {
+        const n = 3 + ((rng() * 4) | 0);
+        for (let k = 0; k < n; k++) { const mw = 2 + ((rng() * 5) | 0), mx = sx + 2 + ((rng() * 26) | 0); v77R(c, mx, sy + 29 + ((rng() < 0.4) ? 0 : 1), mw, 1, rng() < 0.3 ? '#4c7a52' : '#2f4f37'); }
+        if (rng() < 0.35) v77R(c, sx + 4 + ((rng() * 22) | 0), sy + 27, 1, 1, '#6aa86a');
+      }
+      if (rng() < 0.22) { const my = sy + 3 + ((rng() * 24) | 0); v77R(c, sx + 29, my, 2, 2 + ((rng() * 4) | 0), '#2f4f37'); if (rng() < 0.4) v77R(c, sx + 30, my + 1, 1, 2, '#4c7a52'); }
+    }
+  }
+}
+function v77t1Puddle(c, cx, cy, rx, ry) {
+  for (let dy = -ry; dy <= ry; dy++) {
+    const t = 1 - (dy * dy) / (ry * ry + 0.001);
+    const wob = Math.round(Math.sin(dy * 1.7 + cx) * 0.8);
+    const hw = Math.round(rx * Math.sqrt(Math.max(0, t))) + wob;
+    if (hw <= 0) continue;
+    v77R(c, cx - hw, cy + dy, hw * 2, 1, '#11303a');
+    if (dy < -ry + 2) v77R(c, cx - hw + 2, cy + dy, Math.max(2, hw * 2 - 4), 1, '#1c4852');
+    if (dy === ry) v77R(c, cx - hw + 1, cy + dy, hw * 2 - 2, 1, '#1a3a42');
+  }
+  v77R(c, cx - rx + 4, cy - 1, 5, 1, '#4d97a0'); v77R(c, cx + 2, cy + 2, 4, 1, '#3a7a84'); v77R(c, cx - 2, cy - ry + 3, 3, 1, '#4d97a0');
+  v77R(c, cx + rx - 6, cy + 1, 1, 1, '#9fe0e0'); v77R(c, cx - 4, cy + 1, 1, 1, '#9fe0e0');
+}
+function v77t1Grate(c, x, y) {
+  v77R(c, x, y, 32, 16, '#0a1111'); v77R(c, x, y, 32, 1, '#31474a'); v77R(c, x, y + 15, 32, 1, '#31474a'); v77R(c, x, y, 1, 16, '#31474a'); v77R(c, x + 31, y, 1, 16, '#31474a');
+  for (let k = 4; k < 32; k += 5) { v77R(c, x + k, y + 2, 2, 12, '#3d5658'); v77R(c, x + k, y + 2, 1, 12, '#587a7c'); }
+  v77R(c, x + 2, y + 13, 28, 1, '#16323a');
+}
+function v77t1Pillar(c, cx, by, boss) {
+  const k = boss ? 1.22 : 1, H = Math.round(63 * k);
+  v77Blob(c, cx, by - 3, 19, 6, 'rgba(3,8,7,0.55)');
+  v77R(c, cx - 16, by - 8, 32, 8, '#22322f'); v77R(c, cx - 16, by - 14, 32, 6, '#3a504f');
+  v77OutlineRect(c, cx - 17, by - 15, 34, 15, '#0a1211');
+  v77R(c, cx - 16, by - 14, 32, 1, '#52706e'); v77R(c, cx - 16, by - 8, 32, 1, '#141e1c'); v77R(c, cx + 10, by - 8, 6, 8, '#1b2927');
+  // shaft
+  const shTop = by - H + 3;
+  v77R(c, cx - 12, shTop, 24, H - 17, '#2f4342');
+  v77R(c, cx - 12, shTop, 5, H - 17, '#48635f'); v77R(c, cx + 7, shTop, 5, H - 17, '#1d2c2a');
+  v77R(c, cx - 13, shTop, 1, H - 17, '#0a1211'); v77R(c, cx + 12, shTop, 1, H - 17, '#0a1211');
+  for (let yy = shTop + 5; yy < by - 15; yy += 8) v77R(c, cx - 12, yy, 24, 1, '#1a2826');
+  v77R(c, cx + 1, shTop + 8, 1, 5, '#1a2826'); v77R(c, cx + 2, shTop + 13, 3, 1, '#1a2826'); v77R(c, cx + 4, shTop + 14, 1, 4, '#1a2826');
+  v77R(c, cx - 12, shTop + 16, 3, 7, '#33583c'); v77R(c, cx - 11, shTop + 22, 2, 5, '#33583c'); v77R(c, cx - 12, shTop + 19, 2, 2, '#4d7a52');
+  v77R(c, cx + 6, by - 22, 4, 4, '#2f4f37'); v77R(c, cx + 8, by - 20, 1, 1, '#5a8c60');
+  // capital
+  v77R(c, cx - 14, by - H, 28, 3, '#52706e'); v77R(c, cx - 14, by - H + 3, 28, 5, '#304443'); v77R(c, cx - 14, by - H + 8, 28, 1, '#141e1c');
+  v77R(c, cx - 15, by - H - 1, 30, 1, '#0a1211'); v77R(c, cx - 15, by - H, 1, 9, '#0a1211'); v77R(c, cx + 14, by - H, 1, 9, '#0a1211');
+  v77R(c, cx - 14, by - H - 3, 28, 2, '#3e6a48'); v77R(c, cx - 12, by - H - 4, 14, 1, '#4d7a52'); v77R(c, cx + 2, by - H - 4, 8, 1, '#6aa86a');
+  v77R(c, cx - 14, by - H - 1, 3, 1, '#4d7a52'); v77R(c, cx + 8, by - H - 1, 4, 1, '#3e6a48');
+  for (let j = 0; j < 3; j++) { const sx = cx - 11 + j * 9 + ((j * 5) % 3), len = 4 + j * 3; v77R(c, sx, by - H, 1, len, j === 1 ? '#4d7a52' : '#33583c'); v77R(c, sx, by - H + len, 1, 1, '#6aa86a'); }
+  if (boss) { v77R(c, cx - 4, by - H - 10, 8, 6, '#2a4440'); v77R(c, cx - 2, by - H - 9, 4, 4, '#6aa86a'); v77R(c, cx - 1, by - H - 8, 2, 2, '#c8f0b8'); }
+}
+function v77t1Barrel(c, x, y) {
+  v77Blob(c, x, y - 1, 10, 4, 'rgba(3,8,7,0.5)');
+  v77R(c, x - 7, y - 20, 14, 20, '#4a3826'); v77R(c, x - 8, y - 20, 1, 20, '#140d08'); v77R(c, x + 7, y - 20, 1, 20, '#140d08'); v77R(c, x - 7, y - 21, 14, 1, '#140d08');
+  v77R(c, x - 7, y - 19, 3, 18, '#5e4930'); v77R(c, x + 4, y - 19, 3, 18, '#38291a');
+  v77R(c, x - 6, y - 20, 12, 1, '#7a6040');
+  v77R(c, x - 7, y - 16, 14, 2, '#2f2a2a'); v77R(c, x - 7, y - 7, 14, 2, '#2f2a2a'); v77R(c, x - 7, y - 16, 14, 1, '#565056');
+  v77R(c, x - 2, y - 14, 1, 6, '#2c2014'); v77R(c, x + 2, y - 6, 1, 5, '#2c2014');
+  v77R(c, x - 4, y - 20, 3, 2, '#3e6a48');
+}
+function v77t1Crate(c, x, y) {
+  v77Blob(c, x + 10, y + 17, 12, 4, 'rgba(3,8,7,0.5)');
+  v77R(c, x, y, 20, 18, '#4e3c28'); v77OutlineRect(c, x - 1, y - 1, 22, 20, '#140d08');
+  v77R(c, x, y, 20, 2, '#6a5236'); v77R(c, x + 2, y + 3, 16, 2, '#3a2c1c'); v77R(c, x + 2, y + 7, 16, 1, '#3a2c1c');
+  v77R(c, x, y + 8, 20, 2, '#3a2c1c'); v77R(c, x + 9, y + 2, 2, 16, '#3a2c1c');
+  v77R(c, x + 1, y + 1, 1, 16, '#6a5236'); v77R(c, x + 3, y + 11, 5, 2, '#2c2014');
+  v77R(c, x + 2, y + 15, 6, 2, '#3e6a48'); v77R(c, x + 4, y + 15, 2, 1, '#6aa86a');
+}
+function v77t1Arch(c) {
+  const cx = 240, sy = -2, rO = 35, rI = 17;
+  for (let y = sy - rO; y <= 16; y++) {
+    const ow = (y <= sy) ? Math.sqrt(Math.max(0, rO * rO - (sy - y) * (sy - y))) : rO;
+    const iw = (y <= sy) ? ((sy - y) <= rI ? Math.sqrt(Math.max(0, rI * rI - (sy - y) * (sy - y))) : 0) : rI;
+    const L = Math.round(cx - ow), Rr = Math.round(cx + ow), iL = Math.round(cx - iw), iR = Math.round(cx + iw);
+    const joint = ((y + 100) % 7 === 0);
+    if (iR > iL) { v77R(c, iL, y, iR - iL, 1, '#050c0c'); if (iL >= 0) { v77R(c, iL - 1, y, 1, 1, '#3f5857'); v77R(c, iR, y, 1, 1, '#2b3e3c'); } }
+    if (iL - L > 0) {
+      v77R(c, L, y, iL - L, 1, joint ? '#22312f' : '#2c3f3d'); v77R(c, L, y, 1, 1, '#08100f'); v77R(c, L + 1, y, 2, 1, '#3b5452'); v77R(c, iL - 2, y, 2, 1, '#44605e'); v77R(c, iL - 1, y, 1, 1, '#152220');
+      if (iL - L > 12 && ((y + 99) % 9 === 0)) { v77R(c, L + 4, y, iL - L - 8, 1, '#182624'); }
+    }
+    if (Rr - iR > 0) {
+      v77R(c, iR, y, Rr - iR, 1, joint ? '#1f2d2b' : '#273936'); v77R(c, Rr - 1, y, 1, 1, '#08100f'); v77R(c, iR, y, 2, 1, '#3b5452'); v77R(c, Rr - 3, y, 2, 1, '#1a2826');
+    }
+  }
+  for (const bx of [231, 239, 247]) { v77R(c, bx, -13, 2, 27, '#3e5554'); v77R(c, bx, -13, 1, 27, '#62827f'); v77R(c, bx, 10, 2, 2, '#1a2826'); }
+  v77R(c, 230, 4, 19, 2, '#2a3d3c'); v77R(c, 230, 4, 19, 1, '#62827f');
+  v77R(c, 222, 14, 36, 2, '#3c5352'); v77R(c, 222, 16, 36, 2, '#22302f'); v77R(c, 222, 18, 36, 1, 'rgba(4,10,9,0.7)');
+  v77R(c, 227, 14, 4, 1, '#6a8a88'); v77R(c, 249, 16, 3, 1, '#52706e');
+  v77R(c, 200, -42, 80, 4, '#334846'); v77R(c, 200, -38, 80, 2, '#1a2624'); v77R(c, 199, -43, 82, 1, '#08100f');
+  v77R(c, 234, -44, 12, 3, '#4a6664'); v77R(c, 206, -42, 10, 2, '#3e6a48'); v77R(c, 266, -40, 2, 5, '#33583c'); v77R(c, 268, -35, 2, 4, '#2f4f37'); v77R(c, 210, -41, 3, 1, '#6aa86a');
+  v77Glow(c, 240, 6, 15, '#3ad0b0', 0.30);
+}
+function v77t1Bg(c, room, rng) {
+  const P = V77_TIER[1];
+  v77R(c, 0, 0, 480, 352, P.fog);
+  v77AshField(c, 0, 352, Object.assign({ rng: rng }, P.wall));
+  // interior floor
+  v77Clip(c, 16, 16, 448, 320, function () { v77R(c, 0, 16, 480, 320, '#1b2622'); v77t1Slabs(c, v77Mul(4242), 336); });
+  v77t1Puddle(c, 58, 252, 22, 8); v77t1Puddle(c, 176, 58, 20, 7); v77t1Puddle(c, 344, 304, 24, 9); v77t1Puddle(c, 418, 190, 17, 7);
+  v77t1Grate(c, 46, 24); v77t1Grate(c, 402, 314);
+  for (const m of [[30, 150], [452, 110], [64, 322], [430, 66]]) {
+    v77R(c, m[0], m[1] - 3, 1, 3, '#c8c0a0'); v77R(c, m[0] - 1, m[1] - 5, 4, 2, '#8a5a48'); v77R(c, m[0], m[1] - 5, 2, 1, '#c88a70');
+    v77R(c, m[0] + 4, m[1] - 2, 1, 2, '#c8c0a0'); v77R(c, m[0] + 3, m[1] - 4, 3, 2, '#7a4e40');
+  }
+  v77InnerShadow(c);
+  // hanging moss on top wall
+  let mx = 22; const mr = v77Mul(1717);
+  while (mx < 458) {
+    const step = 8 + ((mr() * 14) | 0);
+    if (!(mx > 208 && mx < 272) && Math.abs(mx - 56) > 8 && Math.abs(mx - 424) > 8) {
+      if (mr() < 0.72) {
+        const n = 1 + ((mr() * 3) | 0);
+        for (let k = 0; k < n; k++) {
+          const sx = mx + k * 3 + ((mr() * 2) | 0), len = 4 + ((mr() * 13) | 0), w = mr() < 0.4 ? 2 : 1;
+          v77R(c, sx, 0, w, len, '#2f4f37'); v77R(c, sx, 0, w, 2, '#4c7a52'); if (len > 8) v77R(c, sx, len - 4, 1, 2, '#3e6a48');
+          if (mr() < 0.5) v77R(c, sx + (w - 1), len, 1, 1, '#6aa86a');
+        }
+      }
+    }
+    mx += step;
+  }
+  for (let x = 24; x < 460; x += 12 + ((mr() * 16) | 0)) {
+    if (x > 212 && x < 268) continue;
+    if (mr() < 0.6) { const w = 4 + ((mr() * 9) | 0); v77R(c, x, 336, w, 2, '#2f4f37'); v77R(c, x + 1, 336, Math.max(1, w - 4), 1, '#4c7a52'); }
+  }
+  for (let y = 24; y < 330; y += 18 + ((mr() * 20) | 0)) {
+    if (Math.abs(y - 96) < 12 || Math.abs(y - 264) < 12 || Math.abs(y - 180) < 14) continue;
+    if (mr() < 0.7) { v77R(c, 1, y, 4 + ((mr() * 4) | 0), 3 + ((mr() * 5) | 0), '#2f4f37'); v77R(c, 2, y, 2, 1, '#4c7a52'); v77R(c, 11, y + 2, 2, 10 + ((mr() * 8) | 0), 'rgba(8,20,18,0.35)'); }
+    if (mr() < 0.7) { v77R(c, 470 - ((mr() * 4) | 0), y + 8, 4 + ((mr() * 4) | 0), 3 + ((mr() * 4) | 0), '#2f4f37'); v77R(c, 471, y + 8, 2, 1, '#4c7a52'); v77R(c, 466, y + 3, 2, 8 + ((mr() * 8) | 0), 'rgba(8,20,18,0.35)'); }
+  }
+  // sewer pipe mouths in side walls
+  for (const px of [0, 464]) {
+    const cx = px + 8;
+    for (let dy = -9; dy <= 9; dy++) { const hw = Math.round(Math.sqrt(Math.max(0, 81 - dy * dy))); v77R(c, cx - hw, 180 + dy, hw * 2, 1, '#3c5453'); }
+    for (let dy = -5; dy <= 5; dy++) { const hw = Math.round(Math.sqrt(Math.max(0, 25 - dy * dy))); v77R(c, cx - hw, 180 + dy, hw * 2, 1, '#050c0c'); }
+    v77R(c, cx - 5, 172, 8, 2, '#5c7c7a'); v77R(c, cx - 6, 171, 10, 1, '#0a1211');
+    v77R(c, cx - 5, 187, 2, 4, '#1c4852'); v77R(c, cx - 5, 191, 2, 1, '#4d97a0'); v77R(c, cx - 5, 193, 1, 2, '#9fe0e0');
+  }
+  v77t1Arch(c);
+  v77R(c, 224, 336, 32, 4, '#3c5352'); v77R(c, 224, 340, 32, 1, '#22302f'); v77R(c, 224, 341, 32, 2, 'rgba(4,10,9,0.8)');
+  // corner props
+  v77t1Barrel(c, 44, 316); v77t1Crate(c, 424, 296); v77t1Crate(c, 446, 302);
+  v77PillarsAndPresets(c, room, 1);
+  v77Glow(c, 58, 252, 26, '#3ad0c0', 0.06); v77Glow(c, 344, 304, 28, '#3ad0c0', 0.06);
+  v77TorchBrackets(c, 1);
+}
+
+// ---------------------------------------------------------------------
+// A-3) 2구간 — 봉인된 왕릉 (101~200F)
+// ---------------------------------------------------------------------
+function v77t2WallGlyph(c, x, y, rng) {
+  const g = rng() < 0.5;
+  if (g) { v77R(c, x + 4, y + 2, 5, 1, '#6a5c8a'); v77R(c, x + 6, y + 3, 1, 3, '#6a5c8a'); v77R(c, x + 8, y + 3, 2, 1, '#6a5c8a'); }
+  else { v77R(c, x + 5, y + 2, 4, 4, '#6a5c8a'); v77R(c, x + 6, y + 3, 2, 2, '#3a3150'); v77R(c, x + 5, y + 7, 4, 1, '#6a5c8a'); }
+}
+function v77t2Slabs(c, rng, yStop) {
+  const SL = 32;
+  for (let r = 0, y = 16; y < yStop; r++, y += SL) {
+    const off = (r & 1) ? 16 : 0;
+    for (let x = 16 - 32 - off; x < 470; x += SL) {
+      const sx = x, sy = y, alt = ((r + Math.round((x + 64) / SL)) & 1) === 0;
+      v77R(c, sx, sy, SL, SL, alt ? '#282137' : '#231d31');
+      v77R(c, sx, sy, SL, 1, '#100c1a'); v77R(c, sx, sy, 1, SL, '#100c1a');
+      v77RA(c, sx + 1, sy + 1, 30, 1, '#3a3150', 0.85); v77RA(c, sx + 1, sy + 1, 1, 30, '#3a3150', 0.7);
+      v77RA(c, sx + 1, sy + 30, 30, 1, '#151021', 0.9); v77RA(c, sx + 30, sy + 1, 1, 30, '#151021', 0.9);
+      if (rng() < 0.5) { const k = (rng() * 4) | 0, cs = 2 + ((rng() * 3) | 0); const cx0 = (k & 1) ? sx + SL - cs : sx, cy0 = (k & 2) ? sy + SL - cs : sy; for (let i = 0; i < cs; i++) v77R(c, cx0 + ((k & 1) ? 0 : i), cy0 + i, cs - i, 1, '#171223'); }
+      if (rng() < 0.28) { let px = sx + 4 + ((rng() * 22) | 0), py = sy + 2; const len = 3 + ((rng() * 4) | 0); for (let i = 0; i < len; i++) { v77R(c, px, py, 1, 2, '#0f0b19'); py += 2; px += ((rng() * 3) | 0) - 1; if (py > sy + 28) break; } }
+      for (let k = 0; k < 3; k++) { const rx = sx + 2 + ((rng() * 27) | 0), ry = sy + 2 + ((rng() * 27) | 0); v77R(c, rx, ry, 1 + (rng() < 0.25 ? 1 : 0), 1, rng() < 0.5 ? '#332b48' : '#1a1528'); }
+      if (rng() < 0.14) v77R(c, sx + 3 + ((rng() * 24) | 0), sy + 30, 1, 1, '#a89f88');
+      if (rng() < 0.1) v77R(c, sx + 30, sy + 4 + ((rng() * 22) | 0), 2, 1, '#3e3654');
+    }
+  }
+}
+function v77t2Decor(c) {
+  // perimeter gutter + carved border band + central mosaic aisle (interior only)
+  v77Clip(c, 16, 16, 448, 320, function () {
+    v77R(c, 16, 16, 448, 6, '#0c1826'); v77R(c, 16, 330, 448, 6, '#0c1826'); v77R(c, 16, 16, 6, 320, '#0c1826'); v77R(c, 458, 16, 6, 320, '#0c1826');
+    v77R(c, 16, 22, 448, 1, '#6e6652'); v77R(c, 16, 329, 448, 1, '#6e6652'); v77R(c, 22, 16, 1, 320, '#6e6652'); v77R(c, 457, 16, 1, 320, '#6e6652');
+    const wr = v77Mul(777);
+    for (let i = 0; i < 46; i++) {
+      const side = (wr() * 4) | 0; let x, y;
+      if (side === 0) { x = 20 + wr() * 436; y = 17 + ((wr() * 3) | 0); }
+      else if (side === 1) { x = 20 + wr() * 436; y = 331 + ((wr() * 3) | 0); }
+      else if (side === 2) { x = 17 + ((wr() * 3) | 0); y = 22 + wr() * 314; }
+      else { x = 458 + ((wr() * 3) | 0); y = 22 + wr() * 314; }
+      v77RA(c, x, y, 2 + ((wr() * 3) | 0), 1, wr() < 0.4 ? '#7fc4e8' : '#3f7aa0', 0.55);
+    }
+    const band = function (x, y, w, h) { v77R(c, x, y, w, h, '#2f2744'); };
+    band(23, 23, 434, 9); band(23, 320, 434, 9); band(23, 23, 9, 306); band(455, 23, 9, 306);
+    for (let x = 26; x < 454; x += 8) {
+      v77R(c, x, 25, 4, 1, '#463a62'); v77R(c, x + 1, 28, 2, 2, '#5a4c7e'); v77R(c, x + 4, 29, 2, 1, '#463a62');
+      v77R(c, x + 2, 322, 4, 1, '#463a62'); v77R(c, x + 3, 324, 2, 2, '#5a4c7e'); v77R(c, x + 6, 325, 1, 1, '#463a62');
+    }
+    for (let y = 26; y < 320; y += 8) {
+      v77R(c, 25, y, 1, 4, '#463a62'); v77R(c, 28, y + 1, 2, 2, '#5a4c7e'); v77R(c, 29, y + 4, 2, 1, '#463a62');
+      v77R(c, 452, y, 1, 4, '#463a62'); v77R(c, 450, y + 1, 2, 2, '#5a4c7e'); v77R(c, 449, y + 4, 2, 1, '#463a62');
+    }
+    for (const rc0 of [[27, 27], [453, 27], [27, 325], [453, 325]]) {
+      const cx = rc0[0], cy = rc0[1];
+      v77R(c, cx - 4, cy - 4, 9, 9, '#2a2340'); v77Diamond(c, cx, cy, 4, 4, '#4a3d68'); v77Diamond(c, cx, cy, 2, 2, '#8f8266'); v77R(c, cx - 1, cy - 1, 3, 3, '#c0b48e');
+    }
+    // central mosaic aisle x 208..272
+    const ax0 = 208, ax1 = 272;
+    v77R(c, ax0, 22, ax1 - ax0, 308, '#241e36');
+    for (let y = 24; y < 328; y += 10) {
+      v77R(c, ax0, y, 2, 6, '#8a7f66'); v77R(c, ax0, y + 6, 2, 4, '#3a3150'); v77R(c, ax1 - 2, y, 2, 6, '#8a7f66'); v77R(c, ax1 - 2, y + 6, 2, 4, '#3a3150');
+    }
+    v77R(c, ax0 - 1, 22, 1, 308, '#120e1e'); v77R(c, ax1, 22, 1, 308, '#120e1e');
+    for (let ty = 0, y = 26; y < 314; y += 16, ty++) {
+      for (let tx = 0, x = ax0 + 3; x < ax1 - 18; x += 15, tx++) {
+        const odd = ((tx + ty) & 1) === 1;
+        v77R(c, x, y, 15, 15, odd ? '#282143' : '#232040');
+        v77R(c, x, y, 15, 1, '#161228'); v77R(c, x, y, 1, 15, '#161228');
+        if (((tx * 7 + ty * 3) % 5) === 0) { v77Diamond(c, x + 7, y + 7, 4, 4, '#4a3f6a'); v77R(c, x + 6, y + 6, 3, 3, '#8a7f66'); v77R(c, x + 7, y + 7, 1, 1, '#c8bc96'); }
+        else if (odd) { v77R(c, x + 5, y + 5, 5, 1, '#3a3157'); v77R(c, x + 7, y + 4, 1, 7, '#3a3157'); v77R(c, x + 6, y + 6, 3, 3, '#5a4a7e'); }
+        else { v77Diamond(c, x + 7, y + 7, 3, 3, '#33294e'); v77R(c, x + 6, y + 6, 3, 3, '#3e6178'); v77R(c, x + 7, y + 7, 1, 1, '#6a98b0'); }
+      }
+    }
+    for (const cy of [31, 320]) { v77Diamond(c, 240, cy, 9, 4, '#3a3157'); v77Diamond(c, 240, cy, 5, 2, '#8a7f66'); v77R(c, 239, cy - 1, 3, 3, '#c8bc96'); }
+  });
+}
+function v77t2BonePile(c, x, y) {
+  v77R(c, x, y, 10, 1, '#d8d2be'); v77R(c, x - 1, y + 1, 2, 3, '#d8d2be'); v77R(c, x + 9, y + 1, 2, 3, '#d8d2be');
+  v77R(c, x + 3, y + 3, 8, 1, '#b8b09a'); v77R(c, x + 1, y + 2, 1, 1, '#3a3150'); v77R(c, x + 11, y + 2, 1, 1, '#3a3150');
+  v77R(c, x - 2, y + 4, 13, 1, 'rgba(6,4,14,0.5)');
+  v77R(c, x + 12, y - 3, 7, 6, '#d8d2be'); v77R(c, x + 12, y - 4, 7, 1, '#8f8878'); v77R(c, x + 13, y - 1, 1, 2, '#231d31'); v77R(c, x + 17, y - 1, 1, 2, '#231d31'); v77R(c, x + 14, y + 1, 3, 1, '#8f8878');
+  v77R(c, x + 12, y + 3, 7, 2, 'rgba(6,4,14,0.5)');
+}
+function v77t2Obelisk(c, cx, by, boss) {
+  const k = boss ? 1.22 : 1;
+  v77Blob(c, cx, by - 3, 19, 6, 'rgba(5,3,12,0.55)');
+  v77R(c, cx - 16, by - 6, 32, 6, '#2c2440'); v77R(c, cx - 16, by - 10, 32, 4, '#463a62');
+  v77OutlineRect(c, cx - 17, by - 11, 34, 11, '#110d1e');
+  v77R(c, cx - 16, by - 10, 32, 1, '#5f5088'); v77R(c, cx - 16, by - 6, 32, 1, '#171228'); v77R(c, cx + 10, by - 6, 6, 6, '#221c33');
+  v77R(c, cx - 13, by - 16, 26, 4, '#514470'); v77R(c, cx - 13, by - 12, 26, 2, '#382f52');
+  v77OutlineRect(c, cx - 14, by - 17, 28, 5, '#110d1e'); v77R(c, cx - 13, by - 16, 26, 1, '#6e5f9a');
+  for (let yy = by - 16; yy >= by - 62; yy--) {
+    const t = (by - 16 - yy) / 46, hw = Math.round(10 - 5 * t);
+    v77R(c, cx - hw, yy, hw, 1, '#4b3f6a'); v77R(c, cx, yy, hw, 1, '#2f2748');
+    v77R(c, cx - hw - 1, yy, 1, 1, '#110d1e'); v77R(c, cx + hw, yy, 1, 1, '#110d1e');
+    if (t > 0.15) v77R(c, cx - hw, yy, 1, 1, '#6a5a96');
+    if (((yy + 100) % 11) === 0) v77R(c, cx - hw, yy, hw * 2, 1, '#211a36');
+  }
+  for (let yy = by - 63; yy >= by - 70; yy--) { const t = (by - 63 - yy) / 7, hw = Math.round(5 - 5 * t); if (hw <= 0) { v77R(c, cx, yy, 1, 1, '#8a78b8'); continue; } v77R(c, cx - hw, yy, hw, 1, '#6a5a96'); v77R(c, cx, yy, hw, 1, '#3c3160'); v77R(c, cx - hw - 1, yy, 1, 1, '#110d1e'); v77R(c, cx + hw, yy, 1, 1, '#110d1e'); }
+  const runes = [[cx - 3, by - 56, 'diamond'], [cx - 3, by - 45, 'bar'], [cx - 3, by - 34, 'diamond'], [cx - 3, by - 24, 'bar']];
+  for (const r of runes) {
+    if (r[2] === 'diamond') { v77Diamond(c, r[0] + 3, r[1] + 3, 3, 3, '#9fd0ff'); v77R(c, r[0] + 2, r[1] + 2, 3, 3, '#e8f6ff'); }
+    else { v77R(c, r[0], r[1] + 1, 6, 1, '#9fd0ff'); v77R(c, r[0] + 1, r[1], 1, 4, '#9fd0ff'); v77R(c, r[0] + 4, r[1], 1, 4, '#9fd0ff'); v77R(c, r[0] + 2, r[1] + 1, 2, 1, '#e8f6ff'); }
+  }
+  v77R(c, cx - 1, by - 69, 2, 2, '#d8f2ff');
+  v77R(c, cx + 9, by - 58, 14, 1, '#3a3450'); v77R(c, cx + 22, by - 58, 1, 4, '#3a3450');
+  v77R(c, cx + 20, by - 54, 5, 7, '#1a1428'); v77R(c, cx + 21, by - 52, 3, 4, '#9fd0ff'); v77R(c, cx + 22, by - 51, 1, 2, '#eef8ff'); v77R(c, cx + 20, by - 54, 5, 1, '#5a5480');
+  v77R(c, cx + 22, by - 47, 1, 2, '#5a5480');
+  if (boss) { v77R(c, cx - 9, by - 78, 18, 3, '#c9a04a'); v77R(c, cx - 6, by - 82, 3, 4, '#d8b45a'); v77R(c, cx - 1, by - 84, 3, 6, '#ffe08a'); v77R(c, cx + 4, by - 82, 3, 4, '#d8b45a'); }
+  void k;
+}
+function v77t2Niche(c, cx, cy, horiz) {
+  if (horiz) {
+    v77R(c, cx - 9, cy - 6, 18, 13, '#5a4c7e'); v77R(c, cx - 8, cy - 5, 16, 11, '#0d0918');
+    v77R(c, cx - 8, cy + 6, 16, 1, '#3a3150'); v77R(c, cx - 7, cy - 6, 14, 1, '#0d0918');
+    v77R(c, cx - 4, cy - 3, 8, 6, '#d8d2be'); v77R(c, cx - 3, cy - 4, 6, 1, '#eee8d4'); v77R(c, cx - 3, cy - 1, 2, 2, '#231d31'); v77R(c, cx + 1, cy - 1, 2, 2, '#231d31'); v77R(c, cx - 1, cy + 1, 2, 1, '#8f8878'); v77R(c, cx - 2, cy + 3, 4, 2, '#cfc8b0');
+  } else {
+    v77R(c, cx - 6, cy - 9, 13, 18, '#5a4c7e'); v77R(c, cx - 5, cy - 8, 11, 16, '#0d0918');
+    v77R(c, cx + 6, cy - 8, 1, 16, '#3a3150');
+    v77R(c, cx - 3, cy - 4, 7, 6, '#d8d2be'); v77R(c, cx - 2, cy - 5, 6, 1, '#eee8d4'); v77R(c, cx - 2, cy - 2, 2, 2, '#231d31'); v77R(c, cx + 1, cy - 2, 2, 2, '#231d31'); v77R(c, cx, cy, 2, 1, '#8f8878'); v77R(c, cx - 1, cy + 2, 4, 2, '#cfc8b0');
+  }
+}
+function v77t2Chain(c, x, y0, len) {
+  for (let i = 0; i < len; i += 3) {
+    const w = (i % 6 === 0) ? 3 : 1;
+    v77R(c, x, y0 + i, w, 3, (i % 6 === 0) ? '#8a84a2' : '#4a4460');
+    v77R(c, x, y0 + i, 1, 1, '#c8c2de');
+  }
+  v77R(c, x - 1, y0 + len, 4, 2, '#4a4460'); v77R(c, x, y0 + len + 2, 2, 2, '#8a84a2');
+}
+function v77t2Arch(c) {
+  for (const s of [-1, 1]) {
+    const inner = 240 + s * 13, outerBase = 240 + s * 40, outerTop = 240 + s * 34;
+    for (let yy = -44; yy <= 14; yy++) {
+      const t = (yy + 44) / 58;
+      const o = Math.round(outerTop + (outerBase - outerTop) * t), i = inner;
+      const x0 = Math.min(o, i), w = Math.abs(o - i);
+      v77R(c, x0, yy, w, 1, s < 0 ? '#4a3e66' : '#3f3460');
+      v77R(c, s < 0 ? x0 : x0 + w - 2, yy, 2, 1, s < 0 ? '#65568a' : '#2c2444');
+      v77R(c, s < 0 ? x0 + w - 1 : x0, yy, 1, 1, '#120e20');
+      v77R(c, s < 0 ? x0 : x0 + w - 1, yy, 1, 1, '#120e20');
+    }
+    for (const yb of [-40, -14, 2]) { v77R(c, 240 + s * 24 - 12, yb, 24, 2, '#2a2240'); v77R(c, 240 + s * 24 - 12, yb, 24, 1, '#6a5a92'); }
+    for (let yy = -36; yy < 0; yy += 9) v77t2WallGlyph(c, 240 + s * 24 - 9, yy, v77Mul(s * 31 + yy * 7));
+    v77R(c, 240 + s * 22 - 10, -10, 20, 10, '#3a3154');
+  }
+  v77R(c, 204, -50, 72, 7, '#463a62'); v77R(c, 204, -50, 72, 1, '#6e5f9a'); v77R(c, 204, -44, 72, 1, '#120e20'); v77OutlineRect(c, 203, -51, 74, 8, '#120e20');
+  for (let k = 0; k < 22; k++) {
+    const fy = Math.round(Math.sin((k / 22) * Math.PI) * 5);
+    v77R(c, 232 - k, -47 - fy + 2, 2, 1 + (k > 12 ? 1 : 0), '#b09050'); v77R(c, 248 + k, -47 - fy + 2, 2, 1 + (k > 12 ? 1 : 0), '#b09050');
+    if (k % 4 === 0) { v77R(c, 232 - k, -46 - fy + 2, 2, 1, '#7a6238'); v77R(c, 248 + k, -46 - fy + 2, 2, 1, '#7a6238'); }
+  }
+  v77R(c, 234, -49, 12, 5, '#d8b060'); v77R(c, 235, -48, 10, 3, '#ffe08a'); v77R(c, 238, -47, 4, 2, '#fff6d0');
+  v77R(c, 226, -38, 28, 52, '#060c14');
+  v77R(c, 228, -30, 24, 44, '#2a2440'); v77R(c, 228, -30, 24, 1, '#4a3e66'); v77R(c, 228, -30, 1, 44, '#4a3e66');
+  v77R(c, 239, -29, 2, 42, '#9fd0ff'); v77R(c, 239, -29, 1, 42, '#eef8ff');
+  v77R(c, 232, -18, 5, 1, '#9fd0ff'); v77R(c, 243, -8, 5, 1, '#9fd0ff');
+  v77R(c, 220, 14, 40, 2, '#6a5a92'); v77R(c, 220, 16, 40, 2, '#3a3154'); v77R(c, 220, 18, 40, 1, 'rgba(5,3,12,0.75)');
+  v77Glow(c, 240, -8, 26, '#7fc4ff', 0.20);
+}
+function v77t2Bg(c, room, rng) {
+  const P = V77_TIER[2];
+  v77R(c, 0, 0, 480, 352, P.fog);
+  v77AshField(c, 0, 352, Object.assign({ rng: rng, glyph: function (x, y, bw, bh, r) { if (r() < 0.18) v77t2WallGlyph(c, x, y, r); } }, P.wall));
+  v77Clip(c, 16, 16, 448, 320, function () { v77R(c, 0, 16, 480, 320, '#231d31'); v77t2Slabs(c, v77Mul(5150), 336); });
+  v77t2Decor(c);
+  v77t2BonePile(c, 40, 280); v77t2BonePile(c, 420, 70); v77t2BonePile(c, 396, 318);
+  v77InnerShadow(c);
+  v77t2Niche(c, 120, 8, true); v77t2Niche(c, 360, 8, true);
+  v77t2Niche(c, 8, 180, false); v77t2Niche(c, 472, 180, false);
+  const gr = v77Mul(2020);
+  for (let x = 24; x < 456; x += 14) {
+    if ((x > 104 && x < 136) || (x > 344 && x < 376) || (x > 196 && x < 286) || Math.abs(x - 56) < 9 || Math.abs(x - 424) < 9) continue;
+    if (gr() < 0.8) { v77R(c, x, 2, 2, 5, '#6a5c8a'); v77R(c, x - 1, 1, 4, 2, '#8a7aa8'); v77R(c, x + 4, 4, 2, 1, '#6a5c8a'); if (gr() < 0.25) v77R(c, x + 6, 3, 2, 2, '#b09050'); }
+  }
+  v77t2Chain(c, 19, 44, 16); v77t2Chain(c, 21, 136, 22); v77t2Chain(c, 18, 230, 14); v77t2Chain(c, 20, 296, 18);
+  v77t2Chain(c, 458, 52, 18); v77t2Chain(c, 460, 142, 14); v77t2Chain(c, 457, 226, 22); v77t2Chain(c, 459, 300, 16);
+  v77t2Arch(c);
+  v77R(c, 224, 336, 32, 4, '#6a5a92'); v77R(c, 224, 340, 32, 1, '#3a3154'); v77R(c, 224, 341, 32, 2, 'rgba(5,3,12,0.8)');
+  v77PillarsAndPresets(c, room, 2);
+  v77TorchBrackets(c, 2);
+}
+
+// ---------------------------------------------------------------------
+// A-4) 3구간 — 맹염 용암 요새 (201~300F)
+// ---------------------------------------------------------------------
+function v77t3Slabs(c, rng, yStop) {
+  const ROW = 24, PW = 32;
+  for (let r = 0, y = 16; y < yStop; r++, y += ROW) {
+    const off = (r & 1) ? 16 : 0;
+    for (let x = 16 - 32 - off; x < 470; x += PW) {
+      const sx = x, sy = y, alt = ((r + Math.round((x + 64) / PW)) & 1) === 0;
+      v77R(c, sx, sy, PW, ROW, alt ? '#1d1417' : '#1a1214');
+      v77R(c, sx, sy, PW, 1, '#0a0506'); v77R(c, sx, sy, 1, ROW, '#0a0506');
+      const cut = 3;
+      for (let i = 0; i < cut; i++) { v77R(c, sx, sy + i, cut - i, 1, '#0a0506'); v77R(c, sx + PW - (cut - i), sy + i, cut - i, 1, '#0a0506'); v77R(c, sx, sy + ROW - 1 - i, cut - i, 1, '#0a0506'); v77R(c, sx + PW - (cut - i), sy + ROW - 1 - i, cut - i, 1, '#0a0506'); }
+      v77RA(c, sx + cut, sy + 1, PW - cut * 2, 1, '#33232a', 0.9); v77RA(c, sx + 1, sy + cut, 1, ROW - cut * 2, '#2b1e23', 0.85);
+      v77RA(c, sx + cut, sy + ROW - 2, PW - cut * 2, 1, '#110b0d', 0.9); v77RA(c, sx + PW - 2, sy + cut, 1, ROW - cut * 2, '#120c0e', 0.9);
+      if (rng() < 0.4) { const bx = sx + 5 + ((rng() * 16) | 0), by = sy + 5 + ((rng() * 10) | 0); v77RA(c, bx, by, 4 + ((rng() * 5) | 0), 2 + ((rng() * 2) | 0), '#100a0c', 0.7); }
+      if (rng() < 0.22) { let px = sx + 6 + ((rng() * 16) | 0), py = sy + 4; for (let i = 0; i < 4; i++) { v77R(c, px, py, 1, 2, '#0a0506'); py += 2; px += ((rng() * 3) | 0) - 1; } }
+      for (let k = 0; k < 2; k++) if (rng() < 0.5) v77R(c, sx + 4 + ((rng() * 24) | 0), sy + 4 + ((rng() * 16) | 0), 1, 1, rng() < 0.15 ? '#c85a1a' : '#2c1e22');
+      if (rng() < 0.16) { const rx = sx + 8 + ((rng() * 14) | 0), ry = sy + 8 + ((rng() * 8) | 0); v77R(c, rx, ry, 2, 2, '#3a2c30'); v77R(c, rx, ry, 1, 1, '#5a464c'); }
+    }
+  }
+}
+function v77t3Cracks(c) {
+  const cracks = [
+    [[22, 30], [40, 36], [44, 30], [58, 40], [66, 36], [82, 46]],
+    [[20, 200], [34, 208], [40, 202], [52, 216], [60, 214]],
+    [[24, 300], [40, 310], [58, 306], [70, 316], [76, 312]],
+    [[396, 26], [412, 34], [430, 30], [444, 40], [458, 36]],
+    [[404, 210], [420, 204], [432, 214], [446, 208], [460, 220]],
+    [[390, 300], [406, 308], [422, 302], [438, 312], [452, 306]],
+    [[100, 22], [116, 26], [128, 22], [140, 28]],
+    [[330, 22], [346, 26], [360, 22], [372, 28]],
+    [[24, 116], [38, 124], [52, 120], [62, 130]]
+  ];
+  const cr = v77Mul(606);
+  v77Clip(c, 16, 16, 448, 320, function () {
+    for (const line of cracks) {
+      for (let i = 0; i < line.length - 1; i++) {
+        const a = line[i], b = line[i + 1];
+        const n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+        for (let k = 0; k <= n; k++) {
+          const x = Math.round(a[0] + (b[0] - a[0]) * k / n + (cr() < 0.2 ? 1 : 0)), y = Math.round(a[1] + (b[1] - a[1]) * k / n + (cr() < 0.2 ? -1 : 0));
+          v77R(c, x - 1, y - 1, 3, 3, '#7a2408'); v77R(c, x, y, 1, 1, '#ff7a1a'); if (cr() < 0.3) v77R(c, x, y, 1, 1, '#ffe08a');
+        }
+      }
+      const m = line[(line.length / 2) | 0]; v77Glow(c, m[0], m[1], 20, '#ff7a1a', 0.22);
+    }
+    for (const v of [[40, 258], [440, 160], [436, 262], [44, 70]]) {
+      v77Blob(c, v[0], v[1], 7, 4, '#0a0506'); v77Blob(c, v[0], v[1], 5, 2, '#8a2a0c'); v77R(c, v[0] - 3, v[1], 5, 1, '#ff7a1a'); v77R(c, v[0], v[1], 2, 1, '#ffe08a');
+      v77Glow(c, v[0], v[1], 18, '#ff7a1a', 0.20);
+    }
+  });
+}
+function v77t3LavaFall(c, x, y0, y1) {
+  const w = 12, x0 = x;
+  v77R(c, x0, y0 - 4, w, 3, '#3a1408');
+  for (let y = y0; y <= y1; y++) {
+    v77R(c, x0 + 1, y, w - 2, 1, '#d8480c');
+    for (let s = 0; s < 3; s++) {
+      const ox = 2 + ((s * 4 + Math.round(Math.sin((y + s * 7) * 0.28) * 1.6) + 8) % (w - 4));
+      v77R(c, x0 + ox, y, 2, 1, (s === 1) ? '#ffc04a' : '#ff8a2b');
+      if ((y + s * 3) % 9 === 0) v77R(c, x0 + ox, y, 1, 1, '#ffe9a0');
+    }
+  }
+  v77R(c, x0 - 1, y1, w + 2, 2, '#ff8a2b'); v77R(c, x0 + 1, y1, w - 2, 1, '#ffd76a'); v77R(c, x0, y1 + 2, w, 2, '#a8300c');
+  v77Glow(c, x0 + w / 2, (y0 + y1) / 2, 26, '#ff7a1a', 0.22); v77Glow(c, x0 + w / 2, y1, 16, '#ffb347', 0.26);
+}
+function v77t3Pillar(c, cx, by, boss) {
+  const k = boss ? 1.2 : 1, H = Math.round(68 * k);
+  v77Blob(c, cx, by - 3, 19, 6, 'rgba(8,3,2,0.6)');
+  v77R(c, cx - 16, by - 8, 32, 8, '#231614'); v77R(c, cx - 16, by - 12, 32, 4, '#3a2622');
+  v77OutlineRect(c, cx - 17, by - 13, 34, 13, '#0a0505');
+  v77R(c, cx - 16, by - 12, 32, 1, '#5a3b33'); v77R(c, cx - 16, by - 8, 32, 1, '#0f0908');
+  v77R(c, cx - 16, by - 6, 32, 2, '#463c46'); v77R(c, cx - 16, by - 6, 32, 1, '#6e626e');
+  for (let kx = cx - 13; kx < cx + 14; kx += 6) v77R(c, kx, by - 5, 1, 1, '#a89ea8');
+  v77R(c, cx - 10, by - H + 14, 20, H - 26, '#2a1a18');
+  v77R(c, cx - 10, by - H + 14, 4, H - 26, '#3f2924'); v77R(c, cx + 6, by - H + 14, 4, H - 26, '#1a0f0e');
+  v77R(c, cx - 11, by - H + 14, 1, H - 26, '#0a0505'); v77R(c, cx + 10, by - H + 14, 1, H - 26, '#0a0505');
+  for (const yb of [by - 44, by - 26]) { v77R(c, cx - 10, yb, 20, 2, '#463c46'); v77R(c, cx - 10, yb, 20, 1, '#6e626e'); for (let kx = cx - 8; kx < cx + 9; kx += 5) v77R(c, kx, yb + 1, 1, 1, '#a89ea8'); }
+  let px = cx - 1, py = by - 14;
+  for (let i = 0; i < 36; i++) { v77R(c, px, py, 2, 1, i % 5 === 0 ? '#ffe08a' : '#ff7a1a'); v77R(c, px - 1, py, 1, 1, '#7a2408'); py--; px += (i % 4 === 0) ? 1 : (i % 4 === 2 ? -1 : 0); if (px > cx + 2) px = cx + 2; if (px < cx - 3) px = cx - 3; }
+  v77R(c, cx - 13, by - H, 26, 3, '#5c525c'); v77R(c, cx - 13, by - H, 26, 1, '#8a7f8a');
+  for (let i = 0; i < 14; i++) { const hw = Math.round(13 - i * 0.5); v77R(c, cx - hw, by - H + 3 + i, hw, 1, '#3b3138'); v77R(c, cx, by - H + 3 + i, hw, 1, '#1c1416'); if (i > 2) v77R(c, cx - hw, by - H + 3 + i, 1, 1, '#6e626e'); }
+  v77R(c, cx - 14, by - H + 15, 28, 1, '#0a0505'); v77R(c, cx - 9, by - H - 1, 18, 2, '#ff7a1a'); v77R(c, cx - 4, by - H - 2, 8, 1, '#ffe08a');
+  v77Flame(c, cx, by - H, { w: 12, h: 17, c1: '#e8480c', c2: '#ff9a2e', c3: '#ffd76a', c4: '#fff0b8' });
+  v77Flame(c, cx - 5, by - H, { w: 5, h: 9, c1: '#e8480c', c2: '#ff8a2b', c3: '#ffc04a', c4: '#ffe9a0' });
+  v77Flame(c, cx + 5, by - H, { w: 5, h: 10, c1: '#e8480c', c2: '#ff8a2b', c3: '#ffc04a', c4: '#ffe9a0' });
+  if (boss) { v77R(c, cx - 14, by - H - 6, 28, 2, '#463c46'); v77R(c, cx - 14, by - H - 6, 28, 1, '#8a7f8a'); }
+}
+function v77t3Anvil(c, x, y) {
+  v77Blob(c, x + 12, y + 13, 13, 3, 'rgba(8,3,2,0.55)');
+  v77R(c, x + 2, y, 20, 4, '#3f363f'); v77R(c, x + 2, y, 20, 1, '#6e626e'); v77R(c, x, y + 1, 4, 2, '#3f363f'); v77R(c, x, y + 1, 4, 1, '#6e626e');
+  v77R(c, x + 8, y + 4, 8, 4, '#2a232a'); v77R(c, x + 5, y + 8, 14, 3, '#3a323a'); v77R(c, x + 4, y + 11, 16, 3, '#221b22'); v77R(c, x + 6, y + 8, 12, 1, '#5a505a');
+  v77R(c, x + 20, y + 2, 2, 1, '#ff7a1a');
+}
+function v77t3Arch(c) {
+  const cx = 240;
+  for (const s of [-1, 1]) {
+    const x0 = s < 0 ? 206 : 256, x1 = s < 0 ? 224 : 274;
+    v77R(c, x0, -20, x1 - x0, 36, s < 0 ? '#31201d' : '#281916');
+    v77R(c, s < 0 ? x0 : x1 - 2, -20, 2, 36, s < 0 ? '#4e322b' : '#1a0f0e');
+    v77R(c, s < 0 ? x1 - 1 : x0, -20, 1, 36, '#0a0505');
+    for (let yy = -20; yy < 16; yy += 8) { v77R(c, x0, yy, x1 - x0, 1, '#150c0b'); v77R(c, x0, yy + 1, x1 - x0, 1, '#452c26'); if (yy % 16 === 4) v77R(c, x0 + 3, yy + 3, 2, 1, '#ff7a1a'); }
+  }
+  const lv = [[-14, 206, 274], [-22, 212, 268], [-30, 220, 260], [-38, 228, 252], [-46, 234, 246]];
+  for (const l of lv) {
+    const yy = l[0], a = l[1], b = l[2];
+    v77R(c, a, yy, b - a, 8, '#31201d'); v77R(c, a, yy, b - a, 2, '#4e322b'); v77R(c, a, yy, 2, 8, '#422a24'); v77R(c, b - 2, yy, 2, 8, '#1c1110'); v77R(c, a, yy + 7, b - a, 1, '#0a0505');
+  }
+  v77R(c, 210, -30, 10, 8, '#281916'); v77R(c, 260, -30, 10, 8, '#281916'); v77R(c, 226, -46, 8, 8, '#3c2723'); v77R(c, 246, -46, 8, 8, '#3c2723');
+  for (const s2 of [[210, -36], [262, -36], [216, -28], [258, -28], [222, -22], [250, -22]]) { v77R(c, s2[0], s2[1], 8, 1, '#150c0b'); v77R(c, s2[0], s2[1] + 1, 8, 1, '#4a2f28'); }
+  { let hx = 236, hy = -44; for (let i = 0; i < 30; i++) { v77R(c, hx, hy, 2, 1, i % 6 === 0 ? '#ffd76a' : '#ff7a1a'); hy++; hx += (i % 5 === 0) ? 1 : (i % 5 === 2 ? -1 : 0); } }
+  for (const tt of [[226, 5, 9], [233, 4, 5], [243, 4, 6], [249, 5, 10], [238, 4, 4]]) { v77R(c, tt[0], -4, tt[1], tt[2], '#31201d'); v77R(c, tt[0], -4, 1, tt[2], '#4e322b'); v77R(c, tt[0], tt[2] - 4, tt[1], 1, '#1a0f0e'); v77R(c, tt[0] + 1, tt[2] - 4, 1, 1, '#ff7a1a'); }
+  const g = c.createLinearGradient(0, -8, 0, 16); g.addColorStop(0, '#1c0603'); g.addColorStop(0.55, '#5c1606'); g.addColorStop(1, '#b8380c');
+  c.fillStyle = g; c.fillRect(225, -6, 30, 22);
+  for (let i = 0; i < 12; i++) { const ex = 227 + ((i * 37) % 26), ey = 8 - ((i * 13) % 14); v77RA(c, ex, ey, 1 + (i % 2), 1 + (i % 2), i % 3 ? '#ff8a2b' : '#ffd76a', 0.7); }
+  for (const bx of [231, 239, 247]) { v77R(c, bx, -4, 2, 12 - (bx === 239 ? 4 : 0), '#3a3038'); v77R(c, bx, -4, 1, 10, '#6e626e'); v77R(c, bx, 8 - (bx === 239 ? 4 : 0), 2, 2, '#ffb347'); }
+  v77R(c, 222, 14, 36, 2, '#4e322b'); v77R(c, 224, 15, 32, 1, '#ff8a2b'); v77R(c, 222, 16, 36, 2, '#231614'); v77R(c, 222, 18, 36, 1, 'rgba(8,3,2,0.8)');
+  v77Glow(c, cx, 8, 30, '#ff7a1a', 0.28);
+}
+function v77t3Bg(c, room, rng) {
+  const P = V77_TIER[3];
+  v77R(c, 0, 0, 480, 352, P.fog);
+  v77AshField(c, 0, 352, Object.assign({ rng: rng }, P.wall));
+  const vr = v77Mul(3131);
+  for (let y = 0; y < 352; y += 9) for (let x = 0; x < 480; x += 10) { if (vr() < 0.07) { v77RA(c, x, y + 8, 3 + ((vr() * 8) | 0), 1, '#ff6a1a', 0.75); if (vr() < 0.3) v77RA(c, x + 2, y + 8, 2, 1, '#ffd76a', 0.9); } }
+  v77Clip(c, 16, 16, 448, 320, function () { v77R(c, 0, 16, 480, 320, '#191113'); v77t3Slabs(c, v77Mul(6060), 336); });
+  v77t3Cracks(c);
+  v77InnerShadow(c);
+  v77t3LavaFall(c, 0, 112, 150); v77t3LavaFall(c, 468, 112, 150); v77t3LavaFall(c, 0, 210, 246); v77t3LavaFall(c, 468, 210, 246);
+  for (const gx of [96, 150, 330, 384]) { v77R(c, gx, 12, 10, 2, '#3a1408'); v77R(c, gx + 1, 12, 8, 1, '#ff7a1a'); v77R(c, gx + 3, 12, 3, 1, '#ffe08a'); v77Glow(c, gx + 5, 13, 16, '#ff7a1a', 0.18); }
+  v77t3Arch(c);
+  v77R(c, 224, 336, 32, 4, '#4e322b'); v77R(c, 224, 338, 32, 1, '#ff8a2b'); v77R(c, 224, 339, 32, 1, '#231614'); v77R(c, 224, 340, 32, 3, 'rgba(8,3,2,0.85)');
+  v77t3Anvil(c, 420, 306);
+  v77PillarsAndPresets(c, room, 3);
+  v77TorchBrackets(c, 3);
+}
+
+// ---------------------------------------------------------------------
+// A-5) 4구간 — 극빙 수정 궁 (301~400F)
+// ---------------------------------------------------------------------
+function v77t4Slabs(c, rng, yStop) {
+  const PH = 16, PW = 32;
+  for (let r = 0, y = 16; y < yStop; r++, y += PH) {
+    const off = (r & 1) ? 16 : 0;
+    for (let x = 16 - 32 - off; x < 470; x += PW) {
+      const sx = x, sy = y, alt = ((r + Math.round((x + 64) / PW)) & 1) === 0;
+      const deep = rng() < 0.14;
+      v77R(c, sx, sy, PW, PH, deep ? '#1e3a55' : (alt ? '#172c42' : '#142639'));
+      v77R(c, sx, sy, PW, 1, '#0a1422'); v77R(c, sx, sy, 1, PH, '#0a1422');
+      v77RA(c, sx + 1, sy + 1, 8 + ((rng() * 14) | 0), 1, '#3b6488', 0.9); v77RA(c, sx + 1, sy + 1, 1, PH - 2, '#30567a', 0.6);
+      v77RA(c, sx + 1, sy + PH - 2, PW - 2, 1, '#0d1a2c', 0.95); v77RA(c, sx + PW - 2, sy + 1, 1, PH - 2, '#0d1a2c', 0.9);
+      if (rng() < 0.3) { const cs = 2 + ((rng() * 2) | 0); for (let i = 0; i < cs; i++) v77R(c, sx + PW - cs + i, sy + PH - cs + i - 1, cs - i + 1, 1, '#0c1828'); }
+      if (deep) { v77RA(c, sx + 6, sy + 3, 12, 1, '#bfe8ff', 0.30); v77RA(c, sx + 4, sy + 7, 16, 1, '#9fd4f5', 0.20); v77RA(c, sx + 8, sy + 11, 8, 1, '#dff4ff', 0.25); }
+      if (rng() < 0.16) {
+        let px = sx + 2 + ((rng() * 26) | 0), py = sy + 1; const len = 3 + ((rng() * 5) | 0); const dir = rng() < 0.5 ? 1 : -1;
+        for (let i = 0; i < len; i++) { v77R(c, px, py, 1, 2, '#4fb8f0'); if (rng() < 0.4) v77R(c, px + dir, py + 1, 1, 1, '#9fe0ff'); py += 2; px += dir * (rng() < 0.5 ? 1 : 0); if (py > sy + PH - 2) break; }
+        v77R(c, px, py - 1, 1, 1, '#e6f8ff');
+      }
+      if (rng() < 0.08) { const kx = sx + 3 + ((rng() * 25) | 0), ky = sy + 3 + ((rng() * 10) | 0); v77R(c, kx, ky, 1, 1, '#eefaff'); v77RA(c, kx - 1, ky, 3, 1, '#bfe8ff', 0.5); v77RA(c, kx, ky - 1, 1, 3, '#bfe8ff', 0.5); }
+    }
+  }
+}
+function v77SnowPile(c, cx, cy, rx, ry) {
+  v77Blob(c, cx, cy + 1, rx, ry, '#3f6486'); v77Blob(c, cx, cy, rx - 1, ry - 1, '#8fb4d4');
+  v77Blob(c, cx - 1, cy - 1, rx - 3, Math.max(1, ry - 2), '#c2dcf2'); v77Blob(c, cx - 2, cy - Math.max(1, ry - 2), rx - 5, 1, '#eef8ff');
+  if (rx > 7) { v77R(c, cx + 2, cy + Math.max(0, ry - 3), 3, 1, '#e6f3ff'); v77R(c, cx - rx + 2, cy + 1, 2, 1, '#5f86aa'); }
+}
+function v77Icicle(c, x, y, len, w) {
+  for (let i = 0; i < len; i++) {
+    const t = i / len;
+    const ww = Math.max(1, Math.round(w * (1 - t * 0.85)));
+    v77R(c, x - Math.floor(ww / 2), y + i, ww, 1, i < len * 0.4 ? '#cfefff' : (i < len * 0.75 ? '#9fd4f0' : '#5f9cc4'));
+    if (ww >= 2 && i < len * 0.5) v77R(c, x - Math.floor(ww / 2), y + i, 1, 1, '#ffffff');
+  }
+  v77R(c, x, y + len, 1, 1, '#cfefff');
+}
+function v77CrystalSpire(c, ax, ay, by, hwB, lit, mid, sh, out, sparkle) {
+  const H = Math.max(1, by - ay);
+  for (let yy = ay; yy <= by; yy++) {
+    const t = (yy - ay) / H;
+    const hw = Math.max(0, Math.round(hwB * Math.pow(t, 1.28)));
+    if (hw <= 0) { v77R(c, ax, yy, 1, 1, lit); continue; }
+    v77R(c, ax - hw, yy, hw, 1, lit); v77R(c, ax, yy, hw, 1, sh);
+    v77R(c, ax - hw - 1, yy, 1, 1, out); v77R(c, ax + hw, yy, 1, 1, out);
+    if (hw >= 4 && (yy % 7 === 0)) v77R(c, ax - 1, yy, 1, 1, mid);
+  }
+  if (sparkle) { v77R(c, ax - 1, ay + Math.round(H * 0.32), 1, 2, '#ffffff'); v77R(c, ax + 1, ay + Math.round(H * 0.55), 1, 2, '#eefaff'); v77R(c, ax - 2, ay + Math.round(H * 0.7), 1, 1, '#ffffff'); }
+}
+function v77t4Crystal(c, cx, by, boss) {
+  v77Blob(c, cx, by - 3, 20, 6, 'rgba(3,8,16,0.55)');
+  v77Blob(c, cx, by - 2, 18, 5, '#5f86aa'); v77Blob(c, cx, by - 3, 16, 4, '#c2dcf2'); v77Blob(c, cx - 2, by - 6, 10, 2, '#eef8ff');
+  v77CrystalSpire(c, cx + 13, by - 44, by - 6, 5, '#5fb4e0', '#bfeaff', '#2f6a94', '#0c2438', true);
+  v77CrystalSpire(c, cx - 12, by - 38, by - 6, 5, '#7fd4ff', '#d9f6ff', '#3a86b8', '#0c2438', true);
+  v77CrystalSpire(c, cx, by - (boss ? 82 : 68), by - 4, 10, '#a8e6ff', '#eefaff', '#3f93c4', '#0b2236', true);
+  v77R(c, cx, by - (boss ? 80 : 66), 1, (boss ? 64 : 54), '#e6f8ff'); v77R(c, cx - 3, by - 40, 1, 28, '#d9f6ff');
+  v77CrystalSpire(c, cx - 17, by - 18, by - 4, 3, '#7fd4ff', '#bfeaff', '#2f6a94', '#0c2438', false);
+  if (boss) { v77CrystalSpire(c, cx + 6, by - 70, by - 40, 4, '#7fd4ff', '#eefaff', '#3f93c4', '#0b2236', false); }
+  v77R(c, cx + 16, by - 6, 4, 3, '#8fd4f5'); v77R(c, cx + 16, by - 6, 4, 1, '#e6f8ff'); v77R(c, cx - 19, by - 5, 4, 2, '#8fd4f5');
+}
+function v77t4IceStatue(c, cx, by) {
+  v77Blob(c, cx, by - 1, 13, 4, 'rgba(3,8,16,0.55)');
+  v77R(c, cx - 10, by - 6, 20, 6, '#33587c'); v77R(c, cx - 10, by - 6, 20, 1, '#bfe8ff'); v77R(c, cx + 5, by - 5, 5, 5, '#1f3b5c');
+  v77OutlineRect(c, cx - 11, by - 7, 22, 7, '#0b2236'); v77R(c, cx - 10, by - 7, 20, 1, '#e6f8ff');
+  v77R(c, cx - 5, by - 15, 10, 9, '#4878a2'); v77R(c, cx - 5, by - 15, 3, 9, '#86b6d8'); v77R(c, cx + 2, by - 15, 3, 9, '#2a4f78');
+  v77R(c, cx - 1, by - 14, 1, 8, '#1f3b5c');
+  v77R(c, cx - 6, by - 20, 12, 6, '#5a8cb4'); v77R(c, cx - 6, by - 20, 4, 6, '#8fbcd8'); v77R(c, cx + 3, by - 20, 3, 6, '#2f5580'); v77R(c, cx - 1, by - 19, 2, 4, '#cfefff');
+  v77R(c, cx - 6, by - 26, 12, 6, '#5184ae'); v77R(c, cx - 6, by - 26, 4, 6, '#8fbcd8'); v77R(c, cx + 3, by - 26, 3, 6, '#2a4f78');
+  v77R(c, cx - 10, by - 28, 20, 4, '#6396be'); v77R(c, cx - 10, by - 28, 20, 1, '#dff4ff'); v77R(c, cx - 10, by - 25, 20, 1, '#2a4f78'); v77R(c, cx - 10, by - 28, 1, 4, '#0b2236'); v77R(c, cx + 9, by - 28, 1, 4, '#0b2236');
+  v77R(c, cx - 5, by - 36, 10, 8, '#6396be'); v77R(c, cx - 5, by - 36, 3, 8, '#9cc6e2'); v77R(c, cx + 3, by - 36, 2, 8, '#345c86');
+  v77R(c, cx - 1, by - 41, 2, 5, '#86b6d8'); v77R(c, cx - 1, by - 41, 1, 5, '#dff4ff');
+  v77R(c, cx - 5, by - 32, 10, 2, '#12283f'); v77R(c, cx - 3, by - 32, 2, 1, '#7fd4ff'); v77R(c, cx + 2, by - 32, 2, 1, '#7fd4ff');
+  v77R(c, cx - 5, by - 37, 10, 1, '#e6f8ff');
+  v77R(c, cx - 1, by - 20, 3, 16, '#9cc6e2'); v77R(c, cx - 1, by - 20, 1, 16, '#eefaff'); v77R(c, cx + 1, by - 20, 1, 16, '#4f7fa8');
+  v77R(c, cx - 5, by - 21, 11, 2, '#3b5f84'); v77R(c, cx - 1, by - 24, 3, 4, '#3b5f84'); v77R(c, cx, by - 4, 1, 2, '#eefaff');
+  v77Icicle(c, cx - 8, by - 24, 6, 2); v77Icicle(c, cx + 7, by - 24, 5, 2); v77Icicle(c, cx + 3, by - 20, 4, 2);
+  v77R(c, cx - 10, by - 29, 8, 1, '#eef8ff'); v77R(c, cx - 5, by - 37, 7, 1, '#eef8ff');
+}
+function v77t4Arch(c) {
+  const cx = 240, sy = -4, rO = 34, rI = 17;
+  for (let y = sy - rO; y <= 16; y++) {
+    const ow = (y <= sy) ? Math.sqrt(Math.max(0, rO * rO - (sy - y) * (sy - y))) : rO;
+    const iw = (y <= sy) ? ((sy - y) <= rI ? Math.sqrt(Math.max(0, rI * rI - (sy - y) * (sy - y))) : 0) : rI;
+    const L = Math.round(cx - ow), Rr = Math.round(cx + ow), iL = Math.round(cx - iw), iR = Math.round(cx + iw);
+    const joint = ((y + 100) % 8 === 0);
+    if (iR > iL) { v77R(c, iL, y, iR - iL, 1, '#061424'); v77R(c, iL - 1, y, 1, 1, '#7fd4ff'); v77R(c, iR, y, 1, 1, '#4fa0d0'); }
+    if (iL - L > 0) {
+      v77R(c, L, y, iL - L, 1, joint ? '#1e3350' : '#33587a'); v77R(c, L, y, 1, 1, '#0a1a2c'); v77R(c, L + 1, y, 2, 1, '#5f9cc4'); v77R(c, iL - 2, y, 2, 1, '#bfe8ff'); v77R(c, iL - 1, y, 1, 1, '#2f6a94');
+      if (iL - L > 10 && ((y + 40) % 7 === 0)) v77R(c, L + 3, y, 2, 1, '#dff4ff');
+    }
+    if (Rr - iR > 0) {
+      v77R(c, iR, y, Rr - iR, 1, joint ? '#1a2e48' : '#2b4c6e'); v77R(c, Rr - 1, y, 1, 1, '#0a1a2c'); v77R(c, iR, y, 2, 1, '#bfe8ff'); v77R(c, Rr - 3, y, 2, 1, '#1e3350');
+    }
+  }
+  v77Icicle(c, 232, -14, 8, 3); v77Icicle(c, 240, -17, 6, 3); v77Icicle(c, 248, -14, 9, 3); v77Icicle(c, 236, -12, 4, 2); v77Icicle(c, 244, -12, 5, 2);
+  const g = c.createLinearGradient(0, -16, 0, 14); g.addColorStop(0, 'rgba(60,140,200,0.30)'); g.addColorStop(1, 'rgba(8,22,40,0)');
+  c.fillStyle = g; c.fillRect(226, -16, 28, 30);
+  v77Blob(c, 240, -38, 26, 5, '#5f86aa'); v77Blob(c, 240, -39, 24, 4, '#c2dcf2'); v77Blob(c, 238, -41, 16, 2, '#eef8ff');
+  v77CrystalSpire(c, 240, -64, -36, 5, '#bfeaff', '#eefaff', '#4fa0d0', '#0b2236', true);
+  v77CrystalSpire(c, 228, -54, -36, 3, '#a8e6ff', '#eefaff', '#3f93c4', '#0b2236', false);
+  v77CrystalSpire(c, 252, -54, -36, 3, '#a8e6ff', '#eefaff', '#3f93c4', '#0b2236', false);
+  v77R(c, 222, 14, 36, 3, '#8fb4d4'); v77R(c, 222, 14, 36, 1, '#eef8ff'); v77R(c, 222, 17, 36, 2, '#2b4c6e'); v77R(c, 222, 19, 36, 1, 'rgba(4,10,20,0.75)');
+  v77Glow(c, 240, -4, 30, '#7fd4ff', 0.22);
+}
+function v77t4Bg(c, room, rng) {
+  const P = V77_TIER[4];
+  v77R(c, 0, 0, 480, 352, P.fog);
+  v77AshField(c, 0, 352, Object.assign({ rng: rng }, P.wall));
+  const fr = v77Mul(4141);
+  for (let y = 0; y < 352; y += 10) for (let x = 0; x < 480; x += 16) { if (fr() < 0.1) { v77R(c, x, y + 4, 5, 1, 'rgba(160,220,255,0.35)'); v77R(c, x + 2, y + 3, 1, 3, 'rgba(160,220,255,0.3)'); } }
+  v77Clip(c, 16, 16, 448, 320, function () { v77R(c, 0, 16, 480, 320, '#142639'); v77t4Slabs(c, v77Mul(7070), 336); });
+  v77InnerShadow(c);
+  v77SnowPile(c, 34, 32, 17, 8); v77SnowPile(c, 446, 32, 17, 8); v77SnowPile(c, 34, 322, 17, 8); v77SnowPile(c, 446, 322, 17, 8);
+  v77SnowPile(c, 84, 22, 10, 4); v77SnowPile(c, 396, 22, 10, 4); v77SnowPile(c, 70, 332, 9, 4); v77SnowPile(c, 410, 332, 9, 4);
+  const ir = v77Mul(4040);
+  for (let x = 66; x < 416; x += 6 + ((ir() * 9) | 0)) {
+    if (x > 210 && x < 270) continue; if (Math.abs(x - 56) < 12 || Math.abs(x - 424) < 12) continue;
+    const len = 4 + ((ir() * 11) | 0); v77Icicle(c, x, 15, len, 2 + (ir() < 0.35 ? 1 : 0));
+  }
+  for (let x = 322; x < 350; x += 2) {
+    const hh = 9 + ((x * 5) % 6);
+    v77R(c, x, 0, 2, hh, '#4c86b4'); v77R(c, x, 0, 1, hh, '#bfe8ff');
+    if (((x - 322) / 2) % 3 === 0) v77R(c, x, 2, 2, hh - 4, '#8fd0f5');
+    v77R(c, x, hh - 1, 2, 2, '#9fd4f2'); v77R(c, x + (x % 3 ? 1 : 0), hh + 1, 1, 2 + ((x * 7) % 4), '#cfefff');
+  }
+  v77R(c, 320, 0, 32, 2, '#e6f8ff'); v77R(c, 322, 10, 12, 1, '#ffffff'); v77R(c, 336, 8, 8, 1, '#ffffff'); v77R(c, 325, 14, 22, 1, '#3f7aa8');
+  for (const s2 of [[16, 140, 1], [464, 140, -1], [16, 220, 1], [464, 220, -1]]) {
+    const sx = s2[0], sy2 = s2[1], dir = s2[2];
+    for (let k = 0; k < 3; k++) { const by = sy2 + k * 5; v77R(c, dir > 0 ? 12 : 460, by - 4, 6, 2, '#7fd4ff'); v77R(c, dir > 0 ? 12 : 460, by - 3, 6, 1, '#e6f8ff'); v77R(c, dir > 0 ? 10 : 464, by - 2, 4, 1, '#3f93c4'); }
+  }
+  v77t4Arch(c);
+  v77R(c, 224, 336, 32, 4, '#8fb4d4'); v77R(c, 224, 336, 32, 1, '#eef8ff'); v77R(c, 224, 340, 32, 1, '#2b4c6e'); v77R(c, 224, 341, 32, 2, 'rgba(4,10,20,0.8)');
+  v77t4IceStatue(c, 44, 296); v77t4IceStatue(c, 436, 84);
+  v77PillarsAndPresets(c, room, 4);
+  v77TorchBrackets(c, 4);
+}
+
+// ---------------------------------------------------------------------
+// A-6) 5구간 — 심연의 옥좌 성당 (401~500F)
+// ---------------------------------------------------------------------
+function v77t5Slabs(c, rng, yStop) {
+  const TS = 16;
+  for (let r = 0, y = 16; y < yStop; r++, y += TS) {
+    for (let x = 16 - 32; x < 470; x += TS) {
+      const sx = x, sy = y, alt = ((r + Math.round(x / TS)) & 1) === 0;
+      v77R(c, sx, sy, TS, TS, alt ? '#191522' : '#16121e');
+      v77R(c, sx, sy, TS, 1, '#08060f'); v77R(c, sx, sy, 1, TS, '#08060f');
+      v77RA(c, sx + 1, sy + 1, TS - 2, 1, '#2c2440', 0.55); v77RA(c, sx + 1, sy + 1, 1, TS - 2, '#2c2440', 0.4);
+      if (rng() < 0.10) { const kx = sx + 4 + ((rng() * 8) | 0), ky = sy + 4 + ((rng() * 8) | 0); v77RA(c, kx, ky, 2, 1, '#4a3d6c', 0.8); v77RA(c, kx, ky + 1, 1, 1, '#3a3058', 0.7); }
+      if (rng() < 0.16) { let px = sx + 4 + ((rng() * 8) | 0), py = sy + 2; for (let i = 0; i < 3; i++) { v77R(c, px, py, 1, 2, '#0a0712'); py += 3; px += ((rng() * 3) | 0) - 1; } }
+      if (rng() < 0.06) v77RA(c, sx + 3 + ((rng() * 9) | 0), sy + 3 + ((rng() * 9) | 0), 1, 1, '#8a7a5a', 0.5);
+    }
+  }
+}
+function v77t5Decor(c) {
+  v77Clip(c, 16, 16, 448, 320, function () {
+    const cr = v77Mul(5151);
+    for (let i = 0; i < 26; i++) {
+      let x, y, dx = 0, dy = 0;
+      const side = i % 4;
+      if (side === 0) { x = 22 + cr() * 430; y = 19; dy = 1; } else if (side === 1) { x = 22 + cr() * 430; y = 332; dy = -1; }
+      else if (side === 2) { x = 19; y = 24 + cr() * 300; dx = 1; } else { x = 461; y = 24 + cr() * 300; dx = -1; }
+      const len = 6 + ((cr() * 12) | 0);
+      for (let k = 0; k < len; k++) {
+        if (Math.abs(x - 240) < 22 && (y < 36 || y > 318)) continue;
+        v77R(c, x, y, 1, 1, '#6a3cc0'); if (k % 4 === 0) v77R(c, x, y, 1, 1, '#c07bff');
+        if (cr() < 0.5) { if (dx) x += dx; else y += dy; } else { if (dx) y += cr() < 0.5 ? 1 : -1; else x += cr() < 0.5 ? 1 : -1; }
+      }
+    }
+    for (const cc of [[26, 26, 1, 1], [454, 26, -1, 1], [26, 326, 1, -1], [454, 326, -1, -1]]) {
+      const cx = cc[0], cy = cc[1], sx = cc[2], sy = cc[3];
+      for (let k = 0; k < 26; k++) { v77R(c, cx + sx * k, cy, 1, 1, k % 6 === 4 ? '#7a5c28' : '#b8964a'); v77R(c, cx, cy + sy * k, 1, 1, k % 6 === 4 ? '#7a5c28' : '#b8964a'); }
+      v77R(c, cx + sx * 4, cy + sy * 4, 3, 3, '#d8b45a'); v77R(c, cx + sx * 8, cy + sy * 8, 2, 2, '#b8964a'); v77R(c, cx + sx * 13, cy + sy * 2, 2, 2, '#8a6a2a');
+      v77R(c, cx + sx * 2, cy + sy * 13, 2, 2, '#8a6a2a'); v77R(c, cx + sx * 18, cy + sy * 4, 4, 1, '#b8964a'); v77R(c, cx + sx * 4, cy + sy * 18, 1, 4, '#b8964a');
+    }
+    for (let x = 64; x <= 416; x++) { if (x >= 218 && x <= 262) continue; if (x % 8 < 5) v77RA(c, x, 44, 1, 1, '#8a6a2a', 0.85); if (x % 8 < 5) v77RA(c, x, 308, 1, 1, '#8a6a2a', 0.85); }
+    for (let y = 44; y <= 308; y++) { if (y % 8 < 5) { v77RA(c, 64, y, 1, 1, '#8a6a2a', 0.85); v77RA(c, 416, y, 1, 1, '#8a6a2a', 0.85); } }
+    for (const cc of [[64, 44], [416, 44], [64, 308], [416, 308]]) { v77R(c, cc[0] - 2, cc[1] - 2, 5, 5, '#b8964a'); v77R(c, cc[0] - 1, cc[1] - 1, 3, 3, '#17131f'); v77R(c, cc[0], cc[1], 1, 1, '#ffe08a'); }
+    const cy = 176;
+    v77RingPix(c, 240, cy, 58, 2, '#6b552a', 0.9); v77RingPix(c, 240, cy, 52, 1, '#8a6a2a', 0.7); v77RingPix(c, 240, cy, 50, 2, '#4a2f7a', 0.9); v77RingPix(c, 240, cy, 26, 1, '#3a2468', 0.85);
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4 + Math.PI / 8; const rx = Math.round(240 + Math.cos(a) * 54), ry = Math.round(cy + Math.sin(a) * 54);
+      v77Diamond(c, rx, ry, 3, 3, k % 2 ? '#8a6a2a' : '#6a45c0'); v77R(c, rx - 1, ry - 1, 2, 2, k % 2 ? '#d8b45a' : '#c07bff');
+    }
+    v77Diamond(c, 240, cy, 14, 14, '#33255a'); v77Diamond(c, 240, cy, 9, 9, '#1e1734'); v77Diamond(c, 240, cy, 5, 5, '#8a6a2a'); v77R(c, 238, cy - 1, 5, 3, '#d8b45a'); v77R(c, 240, cy, 1, 1, '#1a1330');
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; v77R(c, 240 + Math.round(Math.cos(a) * 16) - 1, cy + Math.round(Math.sin(a) * 16) - 1, 3, 3, '#8a5cff'); }
+    const cx0 = 224, cx1 = 256;
+    v77R(c, cx0, 16, 32, 320, '#5e1527');
+    v77R(c, cx0, 16, 2, 320, '#0f0a18'); v77R(c, cx1 - 2, 16, 2, 320, '#0f0a18');
+    v77R(c, cx0 + 2, 16, 2, 320, '#b08a3a'); v77R(c, cx1 - 4, 16, 2, 320, '#b08a3a');
+    for (let y = 16; y < 336; y += 6) { v77R(c, cx0 + 2, y, 2, 3, '#d8b45a'); v77R(c, cx1 - 4, y + 3, 2, 3, '#8a6a2a'); }
+    for (let y = 16; y < 336; y += 4) v77RA(c, cx0 + 4, y, 24, 1, '#3d0e1a', 0.45);
+    for (let y = 30; y < 328; y += 24) {
+      if (Math.abs(y - 176) < 66) continue;
+      v77Diamond(c, 240, y, 8, 8, '#7a1e33'); v77Diamond(c, 240, y, 4, 4, '#4a1020'); v77R(c, 239, y - 1, 3, 3, '#c9a04a');
+      v77R(c, cx0 + 7, y - 9, 2, 2, '#b08a3a'); v77R(c, cx1 - 9, y - 9, 2, 2, '#b08a3a'); v77R(c, cx0 + 7, y + 7, 2, 2, '#b08a3a'); v77R(c, cx1 - 9, y + 7, 2, 2, '#b08a3a');
+    }
+    v77RingPix(c, 240, cy, 58, 2, '#8a6a2a', 0.55); v77RingPix(c, 240, cy, 50, 1, '#6a45c0', 0.55);
+  });
+}
+function v77t5Monolith(c, cx, by, boss) {
+  v77Blob(c, cx, by - 3, 20, 6, 'rgba(3,2,8,0.6)');
+  v77R(c, cx - 16, by - 4, 32, 4, '#221a3a'); v77R(c, cx - 16, by - 8, 32, 4, '#3f3266');
+  v77OutlineRect(c, cx - 17, by - 9, 34, 9, '#0a0714');
+  v77R(c, cx - 16, by - 8, 32, 1, '#c9a04a'); v77R(c, cx - 16, by - 4, 32, 1, '#120d22');
+  v77R(c, cx - 13, by - 14, 26, 4, '#4a3c74'); v77R(c, cx - 13, by - 10, 26, 2, '#332a54'); v77OutlineRect(c, cx - 14, by - 15, 28, 5, '#0a0714');
+  v77R(c, cx - 13, by - 14, 26, 1, '#c9a04a');
+  v77R(c, cx - 12, by - 34, 3, 20, '#2c2350'); v77R(c, cx + 9, by - 34, 3, 20, '#1a1434'); v77R(c, cx - 13, by - 34, 1, 20, '#0a0714'); v77R(c, cx + 12, by - 34, 1, 20, '#0a0714');
+  v77R(c, cx - 12, by - 34, 3, 1, '#5a4a8c'); v77R(c, cx + 9, by - 34, 3, 1, '#3a3060');
+  v77R(c, cx - 9, by - 56, 18, 42, '#241c42'); v77R(c, cx - 9, by - 56, 5, 42, '#372c64'); v77R(c, cx + 5, by - 56, 4, 42, '#17112c');
+  v77R(c, cx - 10, by - 56, 1, 42, '#0a0714'); v77R(c, cx + 9, by - 56, 1, 42, '#0a0714');
+  v77R(c, cx - 9, by - 30, 18, 2, '#c9a04a'); v77R(c, cx - 9, by - 28, 18, 1, '#7a5c28'); v77R(c, cx - 1, by - 30, 3, 2, '#ff5f8a');
+  v77R(c, cx - 9, by - 50, 18, 1, '#4a3c74');
+  const topH = boss ? 86 : 72;
+  v77CrystalSpire(c, cx, by - topH, by - 56, 5, '#43376e', '#c07bff', '#1c1640', '#0a0714', false);
+  v77CrystalSpire(c, cx - 8, by - 64, by - 56, 3, '#372c64', '#8a5cff', '#17112c', '#0a0714', false);
+  v77CrystalSpire(c, cx + 8, by - 64, by - 56, 3, '#332a5c', '#8a5cff', '#151029', '#0a0714', false);
+  for (const ry of [by - 46, by - 38, by - 22, by - 16]) {
+    v77R(c, cx - 3, ry, 6, 1, '#c07bff'); v77R(c, cx - 1, ry - 1, 2, 3, '#e8d0ff'); if (ry % 2) { v77R(c, cx - 3, ry, 2, 2, '#8a5cff'); v77R(c, cx + 1, ry, 2, 2, '#8a5cff'); }
+  }
+  const ky = by - (boss ? 104 : 90);
+  for (let dy = -11; dy <= 11; dy++) {
+    const hw = Math.round(7 * (1 - Math.abs(dy) / 11));
+    if (hw <= 0) continue;
+    v77R(c, cx - hw, ky + dy, hw, 1, '#e8b8ff'); v77R(c, cx, ky + dy, hw, 1, '#7a3ff0');
+    v77R(c, cx - hw, ky + dy, 2, 1, '#f6e0ff'); v77R(c, cx + hw - 2, ky + dy, 2, 1, '#4a1fa8');
+    v77R(c, cx - hw - 1, ky + dy, 1, 1, '#1a0c3a'); v77R(c, cx + hw, ky + dy, 1, 1, '#1a0c3a');
+  }
+  v77R(c, cx - 2, ky - 6, 4, 4, '#ffe08a'); v77R(c, cx - 1, ky - 2, 2, 5, '#ffe08a'); v77R(c, cx - 4, ky - 8, 2, 2, '#ffffff'); v77R(c, cx + 1, ky + 5, 2, 2, '#c07bff');
+  for (let yy = ky + 12; yy < by - topH; yy++) { v77RA(c, cx - 2, yy, 4, 1, '#8a5cff', 0.22); v77RA(c, cx - 1, yy, 2, 1, '#b07bff', 0.22); }
+  v77R(c, cx - 11, ky - 2, 2, 2, '#ffe08a'); v77R(c, cx + 10, ky + 4, 2, 2, '#ffe08a'); v77R(c, cx + 5, ky - 10, 1, 1, '#c07bff'); v77R(c, cx - 8, ky + 8, 1, 1, '#c07bff');
+  if (boss) { v77R(c, cx - 11, by - 62, 22, 3, '#c9a04a'); v77R(c, cx - 6, by - 68, 3, 6, '#ffe08a'); v77R(c, cx - 1, by - 72, 3, 10, '#ffe08a'); v77R(c, cx + 4, by - 68, 3, 6, '#ffe08a'); }
+}
+function v77t5Brazier(c, cx, baseY) {
+  v77R(c, cx - 7, baseY - 4, 14, 4, '#3a2f5c'); v77R(c, cx - 7, baseY - 4, 14, 1, '#c9a04a'); v77R(c, cx - 3, baseY, 6, 2, '#221a3a'); v77R(c, cx - 5, baseY - 5, 10, 1, '#6a45c0');
+  v77Flame(c, cx, baseY - 5, { w: 8, h: 11, c1: '#8a3cff', c2: '#c07bff', c3: '#ffd76a', c4: '#fff0c8' });
+  v77Flame(c, cx, baseY - 5, { w: 4, h: 7, c1: '#c07bff', c2: '#e8c0ff', c3: '#ffe08a', c4: '#fff6e0' });
+}
+function v77t5Arch(c) {
+  const cx = 240, yBase = 14, ySpring = -10, apex = -54, halfBase = 42;
+  for (let y = apex; y <= yBase; y++) {
+    let hw;
+    if (y >= ySpring) hw = halfBase;
+    else { const t = (ySpring - y) / (ySpring - apex); hw = Math.round(halfBase * Math.sqrt(Math.max(0, 1 - Math.pow(t, 1.85)))); }
+    if (hw <= 0) { v77R(c, cx, y, 1, 1, '#c9a04a'); continue; }
+    let iw = 0;
+    const iApex = -26, iSpring = 2, iHalf = 16;
+    if (y >= iSpring) iw = iHalf;
+    else if (y >= iApex) { const t = (iSpring - y) / (iSpring - iApex); iw = Math.round(iHalf * Math.sqrt(Math.max(0, 1 - Math.pow(t, 1.8)))); }
+    const L = cx - hw, Rr = cx + hw;
+    if (iw > 0) {
+      v77R(c, L, y, (cx - iw) - L, 1, '#2a2148'); v77R(c, cx + iw, y, Rr - (cx + iw), 1, '#1c1636');
+      v77R(c, L, y, 2, 1, '#4a3c78'); v77R(c, Rr - 2, y, 2, 1, '#120e24'); v77R(c, L - 1, y, 1, 1, '#0a0714'); v77R(c, Rr, y, 1, 1, '#0a0714');
+      v77R(c, cx - iw - 2, y, 2, 1, '#c9a04a'); v77R(c, cx + iw, y, 2, 1, '#8a6a2a');
+      v77R(c, cx - iw, y, iw * 2, 1, '#150a2c');
+    } else {
+      v77R(c, L, y, Rr - L, 1, '#2a2148'); v77R(c, L, y, 2, 1, '#4a3c78'); v77R(c, Rr - 2, y, 2, 1, '#120e24');
+      v77R(c, L - 1, y, 1, 1, '#0a0714'); v77R(c, Rr, y, 1, 1, '#0a0714');
+      if (hw > 2 && (y % 5 === 0)) v77R(c, L + 3, y, 2, 2, '#c9a04a');
+    }
+    if (iw > 0) { v77R(c, cx - iw - 2, y, 2, 1, '#c9a04a'); v77R(c, cx + iw, y, 2, 1, '#8a6a2a'); }
+  }
+  v77Clip(c, cx - 16, -27, 32, 42, function () {
+    const g = c.createRadialGradient(cx, 2, 1, cx, 2, 30);
+    g.addColorStop(0, '#c9a0ff'); g.addColorStop(0.28, '#8a4cff'); g.addColorStop(0.6, '#4a1fa8'); g.addColorStop(1, '#160a2e');
+    c.fillStyle = g; c.fillRect(cx - 18, -28, 36, 44);
+    for (let k = 0; k < 4; k++) { const rr = 4 + k * 4; v77RingPix(c, cx, 2, rr, 1, k % 2 ? '#e8d0ff' : '#ffd76a', 0.55 - k * 0.08); }
+    v77R(c, cx - 1, 1, 3, 3, '#fff6e0');
+    const mr = v77Mul(55); for (let i = 0; i < 8; i++) v77RA(c, cx - 14 + mr() * 28, -24 + mr() * 36, 1 + (i % 2), 1 + (i % 2), i % 2 ? '#ffd76a' : '#e0b0ff', 0.8);
+  });
+  v77R(c, cx - 9, -58, 18, 4, '#c9a04a'); v77R(c, cx - 9, -55, 18, 1, '#7a5c28'); v77R(c, cx - 9, -58, 18, 1, '#ffe08a');
+  for (const oh of [[-9, 5], [-4, 7], [0, 9], [4, 7], [9, 5]]) { const ox = oh[0], hh = oh[1]; v77R(c, cx + ox - 1, -58 - hh, 3, hh, '#d8b45a'); v77R(c, cx + ox - 1, -58 - hh, 1, hh, '#ffe08a'); v77R(c, cx + ox - 1, -59 - hh, 3, 2, '#ffe08a'); }
+  v77R(c, cx - 1, -62, 3, 3, '#ff5f8a'); v77R(c, cx, -61, 1, 1, '#ffd0dc'); v77R(c, cx - 5, -60, 2, 2, '#7fd4ff'); v77R(c, cx + 4, -60, 2, 2, '#7fd4ff');
+  for (const s of [-1, 1]) {
+    const px = cx + s * 34;
+    v77R(c, px - 4, -8, 8, 24, '#2a2148'); v77R(c, px - 4, -8, 2, 24, '#4a3c78'); v77R(c, px + 2, -8, 2, 24, '#151029'); v77R(c, px - 5, -8, 1, 24, '#0a0714'); v77R(c, px + 4, -8, 1, 24, '#0a0714');
+    v77R(c, px - 5, -10, 10, 2, '#c9a04a'); v77R(c, px - 5, 15, 10, 2, '#8a6a2a');
+    v77R(c, px - 3, -16, 6, 6, '#3a2f5c'); v77R(c, px - 2, -17, 4, 2, '#c9a04a');
+    v77Flame(c, px, -17, { w: 5, h: 7, c1: '#8a3cff', c2: '#c07bff', c3: '#ffd76a', c4: '#fff0c8' });
+    v77Glow(c, px, -20, 16, '#b07bff', 0.30);
+  }
+  for (const st of [[14, 214, 266, '#3f3266'], [17, 212, 268, '#332a54'], [20, 210, 270, '#281f44']]) {
+    const yy = st[0], a = st[1], b = st[2], col = st[3];
+    v77R(c, a, yy, b - a, 3, col); v77R(c, a, yy, b - a, 1, '#c9a04a'); v77R(c, a, yy + 2, b - a, 1, '#120d22');
+    v77R(c, a - 1, yy, 1, 3, '#0a0714'); v77R(c, b, yy, 1, 3, '#0a0714');
+  }
+  v77R(c, 228, 14, 24, 3, '#7a1e33'); v77R(c, 228, 14, 2, 3, '#c9a04a'); v77R(c, 250, 14, 2, 3, '#c9a04a');
+  v77R(c, 228, 17, 24, 3, '#5e1527'); v77R(c, 228, 20, 24, 2, '#4a1020');
+  v77Glow(c, cx, -4, 50, '#9a5cff', 0.30); v77Glow(c, cx, 6, 26, '#ffd76a', 0.14);
+}
+function v77t5Bg(c, room, rng) {
+  const P = V77_TIER[5];
+  v77R(c, 0, 0, 480, 352, P.fog);
+  v77AshField(c, 0, 352, Object.assign({ rng: rng }, P.wall));
+  for (let x = 24; x < 456; x += 24) { if ((x > 108 && x < 132) || (x > 348 && x < 372) || (x > 190 && x < 290) || Math.abs(x - 56) < 9 || Math.abs(x - 424) < 9) continue; for (let k = 0; k < 6; k++) { const hw = 8 - Math.abs(k - 6); v77R(c, x + 12 - hw, 1 + k, hw * 2, 1, '#3f3266'); } v77R(c, x + 4, 8, 1, 7, '#3f3266'); v77R(c, x + 20, 8, 1, 7, '#3f3266'); v77R(c, x + 12, 8, 1, 7, '#2a2148'); }
+  v77Clip(c, 16, 16, 448, 320, function () { v77R(c, 0, 16, 480, 320, '#17131f'); v77t5Slabs(c, v77Mul(9090), 336); });
+  v77t5Decor(c);
+  v77InnerShadow(c);
+  for (let x = 100; x < 380; x++) { if (Math.abs(x - 240) < 44) continue; v77RA(c, x, 13, 1, 1, '#c9a04a', 0.9); v77RA(c, x, 14, 1, 1, '#7a5c28', 0.9); }
+  for (let y = 30; y < 330; y++) { v77RA(c, 13, y, 1, 1, '#c9a04a', 0.75); v77RA(c, 466, y, 1, 1, '#c9a04a', 0.75); }
+  for (let x = 30; x < 450; x++) { if (Math.abs(x - 240) < 22) continue; v77RA(c, x, 338, 1, 1, '#8a6a2a', 0.85); }
+  for (const nx of [120, 360]) {
+    for (let k = 0; k < 14; k++) { const t = k / 13; const hw = k < 5 ? Math.round(8 * Math.sqrt(t)) : 8; v77R(c, nx - hw, 2 + k, hw * 2, 1, '#0b0816'); v77R(c, nx - hw - 1, 2 + k, 1, 1, '#4a3c78'); v77R(c, nx + hw, 2 + k, 1, 1, '#4a3c78'); }
+    v77Flame(c, nx, 16, { w: 5, h: 8, c1: '#8a3cff', c2: '#c07bff', c3: '#ffd76a', c4: '#fff0c8' });
+    v77R(c, nx - 10, 1, 20, 1, '#c9a04a');
+  }
+  for (const bx of [156, 318]) {
+    v77R(c, bx, 2, 12, 14, '#7a1e33'); v77R(c, bx, 2, 12, 1, '#c9a04a'); v77R(c, bx, 2, 1, 14, '#a8374c'); v77R(c, bx + 11, 2, 1, 14, '#4a1020');
+    v77R(c, bx + 3, 12, 2, 3, '#7a1e33'); v77R(c, bx + 8, 12, 2, 3, '#7a1e33');
+    v77R(c, bx + 4, 5, 4, 4, '#d8b45a'); v77R(c, bx + 5, 6, 2, 2, '#7a1e33'); v77R(c, bx + 3, 10, 6, 1, '#c9a04a');
+    v77R(c, bx - 1, 1, 14, 2, '#3a2e58');
+  }
+  for (const y of [40, 130, 210, 300]) { v77R(c, 1, y, 12, 2, '#3a2e58'); v77R(c, 1, y + 2, 12, 1, '#c9a04a'); v77R(c, 467, y, 12, 2, '#3a2e58'); v77R(c, 467, y + 2, 12, 1, '#c9a04a'); }
+  v77t5Arch(c);
+  v77R(c, 224, 336, 32, 3, '#3f3266'); v77R(c, 224, 336, 32, 1, '#c9a04a'); v77R(c, 224, 339, 32, 2, '#120d22'); v77R(c, 224, 341, 32, 2, 'rgba(4,3,10,0.8)');
+  v77t5Brazier(c, 44, 318); v77t5Brazier(c, 436, 318);
+  v77PillarsAndPresets(c, room, 5);
+  v77TorchBrackets(c, 5);
+}
+
+// ---------------------------------------------------------------------
+// A-7) 프리셋 고체(기둥·바위·벽) · 지대(용암·독·빙판·가시) · 횃불 받침
+//     — room.solids / room.zones 좌표를 그대로 사용 (충돌 박스 1px도 변경 없음)
+// ---------------------------------------------------------------------
+function v77t1Rock(c, x, y) {
+  v77Blob(c, x + 16, y + 28, 17, 5, 'rgba(3,8,7,0.5)');
+  v77Blob(c, x + 16, y + 18, 15, 12, '#2f4342'); v77Blob(c, x + 13, y + 14, 10, 7, '#48635f'); v77Blob(c, x + 10, y + 12, 4, 2, '#6a8a88');
+  v77R(c, x + 6, y + 22, 14, 2, '#1a2826'); v77R(c, x + 20, y + 16, 3, 4, '#1d2c2a');
+  v77R(c, x + 8, y + 15, 5, 2, '#33583c'); v77R(c, x + 9, y + 14, 3, 1, '#4d7a52'); v77R(c, x + 21, y + 24, 4, 2, '#2f4f37');
+  v77R(c, x + 22, y + 25, 1, 1, '#6aa86a');
+}
+function v77t2Rock(c, x, y) {
+  v77Blob(c, x + 16, y + 28, 17, 5, 'rgba(5,3,12,0.5)');
+  v77R(c, x + 2, y + 10, 28, 14, '#463a62'); v77R(c, x + 2, y + 10, 28, 2, '#6e5f9a'); v77R(c, x + 4, y + 24, 24, 5, '#2c2440');
+  v77R(c, x + 8, y + 14, 16, 10, '#2a2340'); v77R(c, x + 10, y + 16, 3, 4, '#8a7f66'); v77R(c, x + 19, y + 16, 3, 4, '#8a7f66');
+  v77OutlineRect(c, x + 1, y + 9, 30, 21, '#110d1e');
+  v77R(c, x + 13, y + 20, 6, 1, '#5a4c7e'); v77R(c, x + 12, y + 8, 7, 2, '#d8d2be'); v77R(c, x + 13, y + 7, 5, 1, '#eee8d4');
+  v77R(c, x + 25, y + 4, 4, 3, '#9fd0ff');
+}
+function v77t3Rock(c, x, y) {
+  v77Blob(c, x + 16, y + 28, 17, 5, 'rgba(8,3,2,0.55)');
+  v77Blob(c, x + 15, y + 19, 14, 11, '#2a1a1a'); v77Blob(c, x + 12, y + 15, 9, 6, '#3f2924'); v77Blob(c, x + 22, y + 22, 6, 5, '#1a0f0e');
+  v77R(c, x + 9, y + 12, 6, 2, '#6e626e'); v77R(c, x + 11, y + 13, 2, 1, '#a89ea8');
+  let px = x + 16, py = y + 14; for (let i = 0; i < 14; i++) { v77R(c, px, py, 2, 1, i % 5 === 0 ? '#ffe08a' : '#ff7a1a'); v77R(c, px - 1, py, 1, 1, '#7a2408'); py++; px += (i % 3 === 0) ? 1 : (i % 3 === 1 ? -1 : 0); }
+  v77R(c, x + 6, y + 24, 20, 2, '#0a0505');
+}
+function v77t4Rock(c, x, y, boss) {
+  v77Blob(c, x + 16, y + 28, 17, 5, 'rgba(3,8,16,0.5)');
+  v77Blob(c, x + 16, y + 22, 15, 9, '#2b4666'); v77Blob(c, x + 14, y + 18, 11, 7, '#4a7aa8'); v77Blob(c, x + 12, y + 15, 5, 2, '#bfe8ff');
+  v77CrystalSpire(c, x + 10, y + 6, y + 22, 4, '#8fd4f5', '#eefaff', '#3f93c4', '#0c2438', true);
+  v77CrystalSpire(c, x + 22, y + 10, y + 24, 3, '#7fd4ff', '#d9f6ff', '#3a86b8', '#0c2438', false);
+  if (boss) { v77CrystalSpire(c, x + 16, y + 2, y + 20, 4, '#a8e6ff', '#eefaff', '#4fa0d0', '#0b2236', true); }
+  v77Blob(c, x + 12, y + 26, 8, 2, '#eef8ff');
+}
+function v77t5Rock(c, x, y) {
+  v77Blob(c, x + 16, y + 28, 17, 5, 'rgba(3,2,8,0.55)');
+  v77Blob(c, x + 16, y + 20, 14, 10, '#241c42'); v77Blob(c, x + 13, y + 16, 9, 6, '#372c64'); v77Blob(c, x + 22, y + 24, 6, 4, '#17112c');
+  v77R(c, x + 8, y + 20, 6, 1, '#c9a04a'); v77R(c, x + 20, y + 14, 1, 6, '#c07bff'); v77R(c, x + 18, y + 16, 5, 1, '#c07bff');
+  v77Diamond(c, x + 11, y + 10, 4, 6, '#e8b8ff'); v77R(c, x + 11, y + 8, 1, 4, '#7a3ff0');
+  v77R(c, x + 6, y + 25, 20, 1, '#0a0714');
+}
+function v77WallBlock(c, s, tier, rng) {
+  const P = V77_TIER[tier], W = P.wall;
+  const tx0 = Math.round(s.x / 16), tx1 = Math.round((s.x + s.w) / 16) - 1;
+  const ty0 = Math.round(s.y / 16), ty1 = Math.round((s.y + s.h) / 16) - 1;
+  v77R(c, s.x, s.y + s.h, s.w, 4, 'rgba(4,2,10,0.42)');
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+    const px = tx * 16, py = ty * 16;
+    v77R(c, px, py, 16, 16, ((tx + ty) & 1) ? W.alt : W.base);
+    v77R(c, px, py, 16, 1, W.hi); v77R(c, px, py + 15, 16, 1, W.mortar); v77R(c, px, py, 1, 16, W.mortar);
+  }
+  v77R(c, s.x, s.y, s.w, 3, W.hi); v77R(c, s.x, s.y + 3, s.w, 1, W.mortar);
+  v77R(c, s.x + s.w - 3, s.y, 3, s.h, W.alt); v77R(c, s.x, s.y + s.h - 2, s.w, 2, W.mortar);
+  v77OutlineRect(c, s.x, s.y, s.w, s.h, 'rgba(8,5,16,0.9)');
+  if (tier === 4) { v77SnowPile(c, s.x + 10, s.y - 1, 8, 3); v77SnowPile(c, s.x + s.w - 10, s.y - 1, 7, 3); }
+  if (tier === 3) { for (let k = 0; k < s.w - 12; k += 14) v77R(c, s.x + 4 + k, s.y + 6 + ((k / 14) % 2) * 8, 6, 1, '#ff7a1a'); }
+  if (tier === 5) { for (let k = 2; k < s.w - 4; k += 8) { v77R(c, s.x + k, s.y + 2, 1, 1, '#c9a04a'); } }
+  if (tier === 2) { for (let k = 4; k < s.w - 10; k += 16) for (let j = 6; j < s.h - 10; j += 16) v77t2WallGlyph(c, s.x + k, s.y + j, rng); }
+  if (tier === 1) { for (let k = 4; k < s.w - 8; k += 12) v77R(c, s.x + k, s.y + 4 + ((k * 7) % Math.max(4, s.h - 10)), 5, 1, '#2f4f37'); }
+}
+function v77Coffin(c, cx, cy, tier) {
+  const pal = [null, { body: '#435c58', hi: '#5f8078', inner: '#2a3d3a', carve: '#8fb8a8', accent: '#6aa86a' }, { body: '#514670', hi: '#6e6294', inner: '#332b4e', carve: '#b0a6c8', accent: '#9fd0ff' }, { body: '#3c2b27', hi: '#5c4038', inner: '#231614', carve: '#8a5a4a', accent: '#ff7a1a' }, { body: '#33587a', hi: '#5f8cb0', inner: '#1f3a56', carve: '#bfe8ff', accent: '#bfe8ff' }, { body: '#33294e', hi: '#51407a', inner: '#1e1733', carve: '#c9a04a', accent: '#c9a04a' }][tier] || { body: '#5a536e', hi: '#7a7290', inner: '#3a3450', carve: '#d8d2c0', accent: '#c084ff' };
+  const x = Math.round(cx - 10), y = Math.round(cy - 14);
+  c.fillStyle = '#0d0a16'; c.fillRect(x - 1, y - 1, 22, 30);
+  c.fillStyle = pal.body; c.fillRect(x, y, 20, 28);
+  c.fillStyle = pal.hi; c.fillRect(x, y, 20, 3);
+  c.fillStyle = pal.inner; c.fillRect(x + 2, y + 5, 16, 18);
+  c.fillStyle = pal.hi; c.fillRect(x + 4, y + 7, 12, 2);
+  c.fillStyle = pal.carve; c.fillRect(x + 8, y + 10, 4, 4);
+  c.fillStyle = pal.inner; c.fillRect(x + 9, y + 11, 1, 1); c.fillRect(x + 11, y + 11, 1, 1);
+  c.fillStyle = pal.carve; c.fillRect(x + 6, y + 15, 8, 1); c.fillRect(x + 6, y + 17, 8, 1);
+  c.fillStyle = pal.accent; c.fillRect(x + 9, y + 20, 2, 2);
+  c.fillStyle = pal.hi; c.fillRect(x + 19, y, 1, 28); c.fillRect(x, y + 27, 20, 1);
+}
+function v77PillarsAndPresets(c, room, tier) {
+  if (!room) return;
+  const solids = room.solids || [];
+  for (let i = 0; i < solids.length; i++) {
+    const s = solids[i];
+    if (s.kind === 'coffin') { v77Coffin(c, s.x, s.y, tier); continue; }
+    if (s.w === undefined || s.h === undefined) continue;
+    if (s.kind === 'pillar' || s.kind === 'bossPillar') {
+      const cx = Math.round(s.x + s.w / 2), by = s.y + s.h, boss = s.kind === 'bossPillar';
+      if (tier === 1) v77t1Pillar(c, cx, by, boss);
+      else if (tier === 2) v77t2Obelisk(c, cx, by, boss);
+      else if (tier === 3) v77t3Pillar(c, cx, by, boss);
+      else if (tier === 4) v77t4Crystal(c, cx, by, boss);
+      else v77t5Monolith(c, cx, by, boss);
+    } else if (s.kind === 'rock') {
+      if (tier === 1) v77t1Rock(c, s.x, s.y);
+      else if (tier === 2) v77t2Rock(c, s.x, s.y);
+      else if (tier === 3) v77t3Rock(c, s.x, s.y);
+      else if (tier === 4) v77t4Rock(c, s.x, s.y, false);
+      else v77t5Rock(c, s.x, s.y);
+    } else if (s.kind === 'wall') {
+      v77WallBlock(c, s, tier, v77Mul(0x77 + i * 13));
+    }
+  }
+  const zones = room.zones || [];
+  for (let i = 0; i < zones.length; i++) {
+    const z = zones[i];
+    if (z.kind === 'lava') v63DrawLavaPool(c, z);
+    else if (z.kind === 'ice') v63DrawIcePatch(c, z);
+    else if (z.kind === 'poison') v63DrawPoisonPool(c, z);
+    else if (z.kind === 'spike') v63DrawSpikePlate(c, z);
+  }
+}
+function v77TorchBrackets(c, tier) {
+  const P = V77_TIER[tier];
+  for (let i = 0; i < TORCH_POS.length; i++) {
+    const t = TORCH_POS[i];
+    if (tier === 1) {
+      v77R(c, t.x - 4, t.y - 3, 8, 6, '#0a0714'); v77R(c, t.x - 3, t.y - 2, 6, 4, '#3a3358'); v77R(c, t.x - 3, t.y - 2, 6, 1, '#5c5480'); v77R(c, t.x - 1, t.y - 1, 2, 2, '#6b5a3a');
+    } else if (tier === 2) {
+      v77R(c, t.x - 4, t.y - 3, 8, 6, '#0a0714'); v77R(c, t.x - 3, t.y - 2, 6, 4, '#3a3456'); v77R(c, t.x - 3, t.y - 2, 6, 1, '#6a6290');
+      v77R(c, t.x - 2, t.y - 8, 4, 1, '#1a1428'); v77R(c, t.x - 2, t.y - 8, 1, 5, '#4a4468'); v77R(c, t.x + 1, t.y - 8, 1, 5, '#4a4468');
+      v77R(c, t.x - 1, t.y - 7, 2, 3, '#153a66');
+    } else if (tier === 3) {
+      const wall = (t.x === 8 || t.x === 472);
+      if (wall) { v77R(c, t.x - 5, t.y - 2, 10, 4, '#3a3038'); v77R(c, t.x - 5, t.y - 2, 10, 1, '#8a7f8a'); v77R(c, t.x - 3, t.y + 2, 6, 2, '#1c1416'); v77R(c, t.x - 4, t.y - 3, 8, 1, '#5a2a12'); }
+      else { v77R(c, t.x - 7, t.y - 1, 14, 5, '#3a3038'); v77R(c, t.x - 7, t.y - 1, 14, 1, '#8a7f8a'); v77R(c, t.x - 4, t.y + 4, 8, 2, '#1c1416'); v77R(c, t.x - 6, t.y - 2, 12, 1, '#6a2a12'); }
+    } else if (tier === 4) {
+      v77R(c, t.x - 4, t.y - 3, 8, 5, '#3f6485'); v77R(c, t.x - 4, t.y - 3, 8, 1, '#bfe8ff'); v77R(c, t.x - 2, t.y - 1, 4, 3, '#1d4a70'); v77R(c, t.x - 1, t.y + 2, 2, 2, '#5fa8d8');
+      v77R(c, t.x - 5, t.y - 4, 10, 1, '#0a1a2c');
+    } else {
+      v77R(c, t.x - 4, t.y - 3, 8, 2, '#c9a04a'); v77R(c, t.x - 4, t.y - 3, 8, 1, '#ffe08a'); v77R(c, t.x - 3, t.y - 1, 6, 3, '#3a2f5c'); v77R(c, t.x - 4, t.y + 2, 8, 1, '#221a3a');
+    }
+  }
+}
+
+// ---------------------------------------------------------------------
+// A-8) 확장 배경(위 벽·아래 바닥/계단·좌우 벽) — 같은 구간 팔레트로 이어 그린다
+// ---------------------------------------------------------------------
+function v77UpperExt(c, padT, tier) {
+  const P = V77_TIER[tier];
+  const rng = v77Mul(0x77b0 + tier * 977 + padT * 131);
+  // 위쪽으로 이어지는 구간 벽돌
+  v77AshField(c, -padT, 0, Object.assign({ rng: rng }, P.wall));
+  // 위로 갈수록 어두워지는 천장 그늘
+  const fadeH = Math.min(padT, 110);
+  const g = c.createLinearGradient(0, -padT, 0, -padT + fadeH);
+  g.addColorStop(0, v77HexA(P.fog, 0.92)); g.addColorStop(0.55, v77HexA(P.fog, 0.42)); g.addColorStop(1, v77HexA(P.fog, 0));
+  c.fillStyle = g; c.fillRect(0, -padT, 480, fadeH);
+  // 좌우 버팀벽
+  if (padT >= 36) {
+    for (const px of [8, 456]) {
+      v77R(c, px - 1, -padT, 18, padT, P.pal.wallLo); v77R(c, px, -padT, 16, padT, P.pal.wall);
+      v77R(c, px, -padT, 2, padT, P.wall.hi); v77R(c, px + 12, -padT, 3, padT, P.pal.wallLo);
+      for (let yy = -padT + 14; yy < -10; yy += 18) v77R(c, px, yy, 16, 1, P.pal.mortar);
+      v77R(c, px - 2, -7, 20, 4, P.wall.hi); v77R(c, px - 2, -3, 20, 1, P.pal.mortar);
+    }
+  }
+  // 구간 문 아치 윗부분 (room 좌표계 — y<0 부분만 이 캔버스에 보인다)
+  if (tier === 1) v77t1Arch(c);
+  else if (tier === 2) v77t2Arch(c);
+  else if (tier === 3) v77t3Arch(c);
+  else if (tier === 4) v77t4Arch(c);
+  else v77t5Arch(c);
+}
+function v77LowerExt(c, padB, tier) {
+  const P = V77_TIER[tier];
+  const rng = v77Mul(0x77b1 + tier * 733 + padB * 59);
+  const yEnd = 352 + padB;
+  // 좌우 벽줄 이어 그리기
+  for (let y = 352; y < yEnd; y += 16) {
+    v77R(c, 0, y, 16, 16, P.pal.wall); v77R(c, 464, y, 16, 16, P.pal.wall);
+    v77R(c, 0, y + 7, 16, 1, P.pal.mortar); v77R(c, 464, y + 7, 16, 1, P.pal.mortar);
+    v77R(c, 0, y + 15, 16, 1, P.pal.mortar); v77R(c, 464, y + 15, 16, 1, P.pal.mortar);
+    v77R(c, 0, y, 16, 1, P.wall.hi); v77R(c, 464, y, 16, 1, P.wall.hi);
+  }
+  // 방 아래로 이어지는 바닥
+  v77Clip(c, 16, 352, 448, padB, function () {
+    if (tier === 1) { v77R(c, 0, 352, 480, padB, '#1b2622'); v77t1Slabs(c, v77Mul(4242), yEnd); }
+    else if (tier === 2) { v77R(c, 0, 352, 480, padB, '#231d31'); v77t2Slabs(c, v77Mul(5150), yEnd); }
+    else if (tier === 3) { v77R(c, 0, 352, 480, padB, '#191113'); v77t3Slabs(c, v77Mul(6060), yEnd); }
+    else if (tier === 4) { v77R(c, 0, 352, 480, padB, '#142639'); v77t4Slabs(c, v77Mul(7070), yEnd); }
+    else { v77R(c, 0, 352, 480, padB, '#17131f'); v77t5Slabs(c, v77Mul(9090), yEnd); }
+  });
+  // 방 아래 벽 바로 밑 접지 그림자
+  const sh = c.createLinearGradient(0, 352, 0, 368);
+  sh.addColorStop(0, 'rgba(5,3,12,0.72)'); sh.addColorStop(0.45, 'rgba(5,3,12,0.30)'); sh.addColorStop(1, 'rgba(5,3,12,0)');
+  c.fillStyle = sh; c.fillRect(16, 352, 448, 16);
+  // 남쪽 문에서 이어지는 계단
+  v77Stairs(c, 352, Math.min(yEnd, 404), P.stair);
+  if (tier === 5) { for (let y = 352; y < Math.min(yEnd, 404); y++) { v77R(c, 225, y, 30, 1, '#4a1020'); v77R(c, 224, y, 1, 1, '#8a6a2a'); v77R(c, 255, y, 1, 1, '#8a6a2a'); } }
+  if (tier === 3) v77R(c, 232, 352, 16, 1, '#ff7a1a');
+  // 아래로 갈수록 안개에 잠기듯 어두워짐
+  const fadeStart = Math.max(352, yEnd - Math.max(40, padB * 0.62));
+  const fg = c.createLinearGradient(0, fadeStart, 0, yEnd);
+  fg.addColorStop(0, v77HexA(P.fog, 0)); fg.addColorStop(1, v77HexA(P.fog, 0.72));
+  c.fillStyle = fg; c.fillRect(0, fadeStart, 480, yEnd - fadeStart);
+}
+
+// ---------------------------------------------------------------------
+// A-9) buildRoomBg / buildRoomBackdrop 교체 (기존 함수명 그대로 — 마지막 선언이 이긴다)
+//      · ensureRoomBg / ensureRoomBackdrop / 토치 글로우 베이크 / 확장 캐시 로직은 기존 그대로 재사용
+// ---------------------------------------------------------------------
+function buildRoomBg(room) {
+  const cv = document.createElement('canvas'); cv.width = ROOM_PW; cv.height = ROOM_PH;
+  const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+  const tier = v77TierOfRoom(room);
+  room.v77Tier = tier;
+  const rng = v77Mul(((room.seed || 1) ^ 0x7a71c3) >>> 0);
+  if (tier === 1) v77t1Bg(c, room, rng);
+  else if (tier === 2) v77t2Bg(c, room, rng);
+  else if (tier === 3) v77t3Bg(c, room, rng);
+  else if (tier === 4) v77t4Bg(c, room, rng);
+  else v77t5Bg(c, room, rng);
+  // 외곽 얇은 테두리
+  c.fillStyle = '#07050f'; c.fillRect(0, 0, ROOM_PW, 1); c.fillRect(0, ROOM_PH - 1, ROOM_PW, 1); c.fillRect(0, 0, 1, ROOM_PH); c.fillRect(ROOM_PW - 1, 0, 1, ROOM_PH);
+  // 토치 목록 (기존 8좌표 그대로 · 구간별 불빛 색)
+  const P = V77_TIER[tier];
+  const torches = [];
+  for (let i = 0; i < TORCH_POS.length; i++) {
+    const t = TORCH_POS[i];
+    torches.push({ x: t.x, y: t.y, ph: i * 1.7, glowCol: P.torchGlow, biome: P.biomeId });
+  }
+  room.torches = torches;
+  return cv;
+}
+
+function buildRoomBackdrop(room, padT, padB, padX) {
+  padX = padX || 0;
+  if (!room.bg) room.bg = buildRoomBg(room);
+  if (padT <= 0 && padB <= 0 && padX <= 0) {
+    if (!room._v75GlowBaked && SPR && SPR.glow) { room._v75GlowBaked = v75BakeTorchGlow(room.bg.getContext('2d'), room.torches || [], 0, 0); }
+    return { canvas: room.bg, torches: [] };
+  }
+  const tier = room.v77Tier || v77TierOfRoom(room);
+  const P = V77_TIER[tier];
+  const W = ROOM_PW + padX * 2;
+  const H = padT + ROOM_PH + padB;
+  const rng = mulberry32(((room.seed || 1) ^ 0x51ed270b) >>> 0);
+  const ext = document.createElement('canvas'); ext.width = W; ext.height = H;
+  const c = ext.getContext('2d'); c.imageSmoothingEnabled = false;
+  c.fillStyle = P.fog; c.fillRect(0, 0, W, H);
+  if (padX > 0) drawSideExt(c, padX, H, { fog: P.fog }, P.pal, rng);
+  c.save(); c.translate(padX, padT);
+  const upperTorches = [];
+  if (padT > 0) {
+    v77UpperExt(c, padT, tier);
+    if (padT >= 40) {
+      const ty = -Math.round(padT * 0.5);
+      const txList = [52, 428];
+      for (let i = 0; i < txList.length; i++) {
+        const tx = txList[i];
+        c.save();
+        // 위쪽 벽면 토치 받침 (구간 스타일)
+        v77R(c, tx - 4, ty - 3, 8, 6, '#0a0714');
+        v77R(c, tx - 3, ty - 2, 6, 4, tier === 1 ? '#3a3358' : (tier === 2 ? '#3a3456' : (tier === 3 ? '#3a3038' : (tier === 4 ? '#3f6485' : '#3a2f5c'))));
+        v77R(c, tx - 3, ty - 2, 6, 1, P.wall.hi);
+        v77R(c, tx - 1, ty - 1, 2, 2, tier === 5 ? '#c9a04a' : '#6b5a3a');
+        c.restore();
+        upperTorches.push({ x: tx, y: ty, ph: i * 2.1 + 0.7, glowCol: P.torchGlow, biome: P.biomeId });
+      }
+    }
+  }
+  if (padB > 0) v77LowerExt(c, padB, tier);
+  c.restore();
+  c.drawImage(room.bg, padX, padT);
+  if (!room._v75GlowBaked) {
+    const allT = (room._torchBase || room.torches || []).concat(upperTorches);
+    room._v75GlowBaked = v75BakeTorchGlow(c, allT, padX, padT);
+  }
+  return { canvas: ext, torches: upperTorches };
+}
+
+// 구간별 횃불 불꽃 색 (drawTorches 교체 — 글로우/깜빡임 로직은 기존과 동일)
+function drawTorches(ctx, room) {
+  if (!room.torches) return;
+  const tier = room.v77Tier || v77TierOfRoom(room);
+  const P = V77_TIER[tier] || V77_TIER[1];
+  const baked = !!room._v75GlowBaked;
+  for (let i = 0; i < room.torches.length; i++) {
+    const t = room.torches[i];
+    const fl = Math.sin(G.t * 13 + t.ph) * 0.5 + Math.sin(G.t * 23 + t.ph * 2) * 0.5;
+    const glow = SPR.glowFor ? SPR.glowFor(t.glowCol) : SPR.glow;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    if (!baked) {
+      ctx.globalAlpha = 0.5 + fl * 0.1;
+      ctx.drawImage(glow, Math.round(t.x - 48), Math.round(t.y - 48));
+    }
+    ctx.globalAlpha = 0.20 + fl * 0.07;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(v58Glow136Of(glow, t.glowCol || '#ffb347'), Math.round(t.x - 68), Math.round(t.y - 68), 136, 136);
+    ctx.restore();
+    const fx = Math.round(t.x), fy = Math.round(t.y - 4);
+    ctx.fillStyle = P.flameA;
+    ctx.fillRect(fx - 2, fy - 3 + (fl > 0.3 ? -1 : 0), 4, 5);
+    ctx.fillStyle = P.flameB;
+    ctx.fillRect(fx - 1, fy - 4 + (fl > 0 ? -1 : 0), 2, 4);
+    ctx.fillStyle = P.flameC;
+    ctx.fillRect(fx - 1, fy - 1, 1, 2);
+    if (fl > 0.55) { ctx.fillStyle = P.flameB; ctx.fillRect(fx + (fl > 0.8 ? 1 : -2), fy - 7, 1, 2); }
+  }
+}
+
+// 구간별 대기 입자 (spore / soulDust / ember / snow / voidMote) — 기존 drawAmbient 교체
+function drawAmbient(ctx, room) {
+  if (!room) return;
+  const tier = room.v77Tier || v77TierOfRoom(room);
+  const t = G.t;
+  const n = tier === 4 ? 16 : 13;
+  ctx.save();
+  for (let i = 0; i < n; i++) {
+    const bx = (i * 97.13 + i * 31 + 11) % ROOM_PW;
+    let x, y, a, size, col;
+    if (tier === 1) {           // 초록 포자
+      x = bx + Math.sin(t * 0.7 + i * 1.3) * 10;
+      y = ROOM_PH - ((t * (8 + (i % 3) * 5) + i * 61) % (ROOM_PH + 20)) + Math.sin(t * 1.4 + i) * 5;
+      a = 0.30 + 0.26 * Math.sin(t * 1.8 + i * 0.7); size = (i % 4 === 0) ? 2 : 1;
+      col = i % 2 ? '#9be07a' : '#d0ffb0';
+    } else if (tier === 2) {    // 푸른 영혼 먼지
+      x = bx + Math.sin(t * 0.5 + i) * 12 + t * 2;
+      y = (i * 41 + Math.sin(t * 0.8 + i * 1.7) * 14) % ROOM_PH;
+      a = 0.24 + 0.2 * Math.sin(t * 1.5 + i); size = (i % 5 === 0) ? 2 : 1;
+      col = i % 2 ? '#9fd0ff' : '#dfeaff';
+    } else if (tier === 3) {    // 오르는 불티
+      x = bx + Math.sin(t * 0.9 + i) * 6;
+      y = ROOM_PH - ((t * (18 + (i % 5) * 7) + i * 53) % (ROOM_PH + 20));
+      a = 0.4 + 0.3 * Math.sin(t * 3 + i); size = (i % 3 === 0) ? 2 : 1;
+      col = i % 2 ? '#ff9a3c' : '#ffd15c';
+    } else if (tier === 4) {    // 눈송이
+      x = bx + t * (8 + (i % 4) * 4) + Math.sin(t * 1.1 + i) * 8;
+      y = (t * (12 + (i % 4) * 5) + i * 47) % ROOM_PH;
+      a = 0.35 + 0.3 * Math.sin(t * 2 + i); size = (i % 4 === 0) ? 2 : 1;
+      col = i % 2 ? '#eefaff' : '#bfeaff';
+    } else {                    // 보라·금 공허 입자
+      x = bx + Math.sin(t * 0.6 + i * 0.9) * 14;
+      y = (i * 47 + Math.sin(t * 1.1 + i) * 16 + ROOM_PH) % ROOM_PH;
+      a = 0.26 + 0.24 * Math.sin(t * 1.9 + i); size = (i % 4 === 0) ? 2 : 1;
+      col = i % 3 === 0 ? '#ffd76a' : (i % 3 === 1 ? '#c07bff' : '#8a5cff');
+    }
+    if (a <= 0.07) continue;
+    x = ((x % ROOM_PW) + ROOM_PW) % ROOM_PW;
+    ctx.globalAlpha = Math.min(0.55, a);
+    ctx.fillStyle = col;
+    ctx.fillRect(Math.round(x), Math.round(y), size, size);
+  }
+  ctx.restore();
+}
+
+// =====================================================================
+// B) 전체 스킬 10종 + 심연의 기술 절제판 — 2.5D 도트 폭격 이펙트
+//    · 오프스크린 1회 베이크 스프라이트(Map 캐시 상한) + drawImage — 매 프레임 캔버스 생성 0
+//    · 새 이벤트 타입 없음 — 기존 e.t / p / tier / lv / evo / color / core 를 그대로 읽는다
+// =====================================================================
+const V77_SPR_MAX = 300;
+const _v77Spr = new Map();
+function v77Bake(key, w, h, fn) {
+  let cv = _v77Spr.get(key);
+  if (cv) return cv;
+  cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil(w)); cv.height = Math.max(1, Math.ceil(h));
+  const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+  try { fn(c, cv.width, cv.height); } catch (e) { /* ignore */ }
+  if (_v77Spr.size >= V77_SPR_MAX) { const k0 = _v77Spr.keys().next().value; _v77Spr.delete(k0); }
+  _v77Spr.set(key, cv);
+  return cv;
+}
+const V77_FX_PAL = {
+  shadow: { d: '#2a1660', m: '#7a4bff', l: '#c9b0ff', c: '#ffffff' },
+  violet: { d: '#2a1650', m: '#8a4cff', l: '#d0a0ff', c: '#f0c8ff' },
+  gold:   { d: '#6a4a12', m: '#ffd15c', l: '#fff2a8', c: '#ffffff' },
+  red:    { d: '#7a1a14', m: '#ff5a4a', l: '#ffb0a0', c: '#fff2e0' },
+  ice:    { d: '#1f4f80', m: '#5fc0f0', l: '#c8f6ff', c: '#ffffff' },
+  thunder:{ d: '#6a5a10', m: '#ffe35c', l: '#fff3a0', c: '#ffffff' },
+  orange: { d: '#7a2412', m: '#ff7a2e', l: '#ffd15c', c: '#fff2a8' },
+  dark:   { d: '#2a1450', m: '#a45cff', l: '#e6ccff', c: '#f6e8ff' }
+};
+const V77_ARC_NB = 12;
+function v77HexRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+// 16px 블록 계단식 초승달 참격 아크 — 방향 12등분 사전 베이크(픽셀 회전 없음)
+function v77ArcCv(palKey, bucket) {
+  return v77Bake('arc|' + palKey + '|' + bucket, 96, 96, function (c) {
+    const pal = V77_FX_PAL[palKey] || V77_FX_PAL.shadow;
+    const cx = 47.5, cy = 47.5, R = 36, flat = 0.74, span = 1.04, thick = 15;
+    const ang = bucket * (Math.PI * 2 / V77_ARC_NB);
+    const cd = v77HexRgb(pal.d), cm = v77HexRgb(pal.m), cl = v77HexRgb(pal.l), cc = v77HexRgb(pal.c);
+    const img = c.createImageData(96, 96); const data = img.data;
+    for (let y = 0; y < 96; y++) {
+      for (let x = 0; x < 96; x++) {
+        const dx = x - cx, dy = (y - cy) / flat;
+        const r = Math.sqrt(dx * dx + dy * dy);
+        let rel = Math.atan2(dy, dx) - ang;
+        while (rel > Math.PI) rel -= Math.PI * 2; while (rel < -Math.PI) rel += Math.PI * 2;
+        if (rel < -span || rel > span) continue;
+        const s = (rel + span) / (2 * span);
+        const taper = Math.pow(Math.sin(Math.PI * s), 0.62);
+        const halfT = thick * 0.5 * taper;
+        if (halfT < 0.7) continue;
+        const d = Math.abs(r - R);
+        if (d > halfT) continue;
+        const u = d / halfT;
+        const col = u < 0.18 ? cc : (u < 0.46 ? cl : (u < 0.76 ? cm : cd));
+        const o = (y * 96 + x) * 4;
+        data[o] = col[0]; data[o + 1] = col[1]; data[o + 2] = col[2]; data[o + 3] = 255;
+      }
+    }
+    c.putImageData(img, 0, 0);
+  });
+}
+function v77ArcSprite(ctx, cx, cy, ang, scale, alpha, palKey) {
+  if (!(alpha > 0.01)) return;
+  let b = Math.round(ang / (Math.PI * 2 / V77_ARC_NB)) % V77_ARC_NB; if (b < 0) b += V77_ARC_NB;
+  const cv = v77ArcCv(palKey, b);
+  const sc = Math.max(1, Math.round(scale || 1));
+  const w = 96 * sc;
+  ctx.save(); ctx.globalAlpha *= Math.min(1, alpha); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(cv, Math.round(cx - w / 2), Math.round(cy - w / 2), w, w);
+  ctx.restore();
+}
+// 2.5D 타원 충격파 링(flat 0.5) — 반지름 4px 격자 · 두께 3/5/7 사전 베이크
+function v77RingCv(palKey, rx, thick) {
+  const pal = V77_FX_PAL[palKey] || V77_FX_PAL.shadow;
+  const W = rx * 2 + 4, H = rx + 8;
+  return v77Bake('ring|' + palKey + '|' + rx + '|' + thick, W, H, function (c) {
+    const cx = W / 2, cy = H / 2, flat = 0.5;
+    const cd = v77HexRgb(pal.d), cm = v77HexRgb(pal.m), cl = v77HexRgb(pal.l), cc = v77HexRgb(pal.c);
+    const img = c.createImageData(W, H); const data = img.data;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const dx = x + 0.5 - cx, dy = (y + 0.5 - cy) / flat;
+        const r = Math.sqrt(dx * dx + dy * dy);
+        const d = Math.abs(r - rx);
+        if (d > thick * 0.5) continue;
+        const u = d / (thick * 0.5);
+        const col = u < 0.20 ? cc : (u < 0.50 ? cl : (u < 0.80 ? cm : cd));
+        const o = (y * W + x) * 4;
+        data[o] = col[0]; data[o + 1] = col[1]; data[o + 2] = col[2]; data[o + 3] = 255;
+      }
+    }
+    c.putImageData(img, 0, 0);
+  });
+}
+function v77RingSprite(ctx, cx, cy, rx, thick, alpha, palKey) {
+  if (!(alpha > 0.01) || !(rx > 3)) return;
+  const rxq = Math.max(8, Math.round(rx / 4) * 4);
+  const tq = thick >= 6 ? 7 : (thick >= 4 ? 5 : 3);
+  const cv = v77RingCv(palKey, rxq, tq);
+  ctx.save(); ctx.globalAlpha *= Math.min(1, alpha); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(cv, Math.round(cx - cv.width / 2), Math.round(cy - cv.height / 2));
+  ctx.restore();
+}
+function v77EllRingPix(c, cx, cy, rx, ry, th, col) {
+  const n = Math.max(24, Math.round(rx * 1.6)); c.fillStyle = col;
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; c.fillRect(Math.round(cx + Math.cos(a) * rx - th / 2), Math.round(cy + Math.sin(a) * ry - th / 2), th, th); }
+}
+// 예고 마법진 (2:1 타원 128×80)
+function v77RuneCv(palKey) {
+  return v77Bake('rune|' + palKey, 128, 80, function (c) {
+    const pal = V77_FX_PAL[palKey] || V77_FX_PAL.orange;
+    const cx = 64, cy = 40;
+    v77EllRingPix(c, cx, cy, 54, 27, 4, pal.d);
+    v77EllRingPix(c, cx, cy, 52, 26, 2, pal.m);
+    v77EllRingPix(c, cx, cy, 43, 21, 1, pal.l);
+    v77EllRingPix(c, cx, cy, 24, 12, 1, pal.m);
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4 + Math.PI / 8;
+      const px = Math.round(cx + Math.cos(a) * 47), py = Math.round(cy + Math.sin(a) * 23);
+      v77R(c, px - 1, py - 1, 3, 3, pal.c);
+      if (k % 2 === 0) { const qx = Math.round(cx + Math.cos(a) * 34), qy = Math.round(cy + Math.sin(a) * 17); v77R(c, qx - 1, qy, 3, 1, pal.l); v77R(c, qx, qy - 1, 1, 3, pal.l); }
+    }
+    v77Diamond(c, cx, cy, 8, 4, pal.m); v77Diamond(c, cx, cy, 4, 2, pal.c);
+  });
+}
+function v77DrawSprite(ctx, cv, cx, cy, alpha) {
+  if (!(alpha > 0.01)) return;
+  ctx.save(); ctx.globalAlpha *= Math.min(1, alpha); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(cv, Math.round(cx - cv.width / 2), Math.round(cy - cv.height / 2));
+  ctx.restore();
+}
+function v77StarFlash(ctx, cx, cy, L, alpha, color) {
+  if (!(alpha > 0.02) || L < 1) return;
+  ctx.save(); ctx.globalAlpha *= Math.min(1, alpha); ctx.fillStyle = color || '#ffffff';
+  L = Math.min(46, Math.round(L));
+  for (let i = 0; i < L; i++) {
+    const th = Math.max(1, Math.round(3.2 * Math.pow(1 - i / L, 1.3)));
+    const h = Math.floor(th / 2);
+    ctx.fillRect(cx + i - h, cy - h, th, th); ctx.fillRect(cx - i - h, cy - h, th, th);
+    ctx.fillRect(cx - h, cy + i - h, th, th); ctx.fillRect(cx - h, cy - i - h, th, th);
+  }
+  ctx.fillRect(cx - 2, cy - 2, 5, 5);
+  ctx.restore();
+}
+function v77FlashEllipse(ctx, cx, cy, rx, ry, alpha) {
+  if (!(alpha > 0.01)) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= Math.min(0.6, alpha); ctx.fillStyle = '#ffffff';
+  for (let dy = -ry; dy <= ry; dy += 2) { const half = rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry + 0.001))); ctx.fillRect(Math.round(cx - half), Math.round(cy + dy), Math.round(half * 2), 2); }
+  ctx.restore();
+}
+// 6프레임 불기둥(버섯 폭발) 128×144
+function v77FirePillarCv(frame) {
+  return v77Bake('firepillar|' + frame, 128, 144, function (c) {
+    const FP = [{ s: 0.55, top: 34, len: 0 }, { s: 0.82, top: 76, len: 1 }, { s: 1.00, top: 108, len: 2 },
+      { s: 1.00, top: 118, len: 2 }, { s: 0.84, top: 104, len: 1 }, { s: 0.58, top: 72, len: 0 }][frame];
+    const layers = [[1.0, '#5a1608'], [0.86, '#7a2412'], [0.72, '#c9391a'], [0.58, '#ff7a2e'], [0.44, '#ff9b3a'], [0.30, '#ffd15c'], [0.17, '#fff2a8'], [0.07, '#ffffff']];
+    for (let li = 0; li < layers.length; li++) {
+      const L = layers[li];
+      const s = FP.s * L[0];
+      const col = L[1];
+      v77Blob(c, 64, 131, Math.round(46 * s), Math.round(13 * s), col);
+      const topY = 131 - Math.round(FP.top * L[0]);
+      // 원뿔형 불기둥: 아래는 넓고 위로 갈수록 좁아진다
+      const baseW = Math.max(2, Math.round(13 * s));
+      for (let yy = topY; yy <= 131; yy++) {
+        const u = (yy - topY) / Math.max(1, 131 - topY);
+        const hw = Math.max(1, Math.round(baseW * (0.45 + 0.55 * u)));
+        v77R(c, 64 - hw, yy, hw * 2 + 1, 1, col);
+      }
+      if (FP.len > 0) {
+        v77Blob(c, 64, topY, Math.round(26 * s), Math.round(15 * s), col);
+        if (FP.len > 1) v77Blob(c, 64, topY - Math.round(14 * s), Math.round(15 * s), Math.round(10 * s), col);
+      }
+    }
+    // 위로 튀는 불티 블록
+    if (frame >= 1 && frame <= 4) {
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.07 + frame * 0.9;
+        const bx = 64 + Math.cos(a) * (20 + frame * 6), by = 34 + ((i * 17 + frame * 13) % 52);
+        v77R(c, bx, by, 3, 3, i % 2 ? '#ffd15c' : '#fff2a8');
+      }
+    }
+  });
+}
+function v77FirePillarFrame(ip) {
+  return ip < 0.10 ? 0 : ip < 0.20 ? 1 : ip < 0.36 ? 2 : ip < 0.58 ? 3 : ip < 0.80 ? 4 : 5;
+}
+// 4프레임 화염 유성 머리+꼬리 96×96
+function v77MeteorCv(fr) {
+  return v77Bake('meteor|' + fr, 96, 96, function (c) {
+    const hx = 52, hy = 58;
+    for (let i = 0; i < 16; i++) {
+      const u = i / 15;
+      const tx = hx + u * 34, ty = hy - u * 44;
+      const sz = Math.max(2, Math.round(11 - u * 8));
+      const wob = Math.sin(i * 1.9 + fr * 1.6) * 2.2;
+      if (i < 6) { v77Blob(c, tx + wob, ty, sz, sz * 0.8, '#a83a12'); v77Blob(c, tx + wob, ty, Math.max(1, sz - 3), Math.max(1, sz * 0.8 - 3), '#ff7a2e'); if (i < 3) v77Blob(c, tx + wob, ty, 2, 2, '#fff2a8'); }
+      else if (i < 11) { v77Blob(c, tx + wob, ty, sz, sz * 0.8, '#5a2a30'); v77Blob(c, tx + wob, ty, Math.max(1, sz - 3), Math.max(1, sz * 0.8 - 2), '#3a2c44'); }
+      else if (i % 2 === 0) v77R(c, tx + wob, ty, 3, 3, '#3a2c44');
+    }
+    const layers = [[14, '#2a1626'], [12, '#a83a12'], [10, '#ff7a2e'], [7, '#ffd15c'], [4, '#fff2a8'], [2, '#ffffff']];
+    for (let i = 0; i < layers.length; i++) v77Blob(c, hx + (i & 1), hy, layers[i][0], layers[i][0], layers[i][1]);
+  });
+}
+// 얼음 송곳 (48×64) — 장식 1회 베이크
+function v77SpireCv() {
+  return v77Bake('spire', 48, 64, function (c) {
+    for (let yy = 6; yy <= 60; yy++) {
+      const t = (yy - 6) / 54; const hw = Math.max(0, Math.round(12 * Math.pow(t, 1.15)));
+      if (hw <= 0) { v77R(c, 24, yy, 1, 1, '#d8f6ff'); continue; }
+      v77R(c, 24 - hw - 1, yy, 1, 1, '#16375c'); v77R(c, 24 + hw, yy, 1, 1, '#16375c');
+      v77R(c, 24 - hw, yy, hw, 1, (yy % 9 === 0) ? '#eefaff' : '#bfeaff');
+      v77R(c, 24, yy, hw, 1, '#3f93c4');
+      if (hw >= 3 && yy % 8 === 0) v77R(c, 23, yy, 1, 1, '#ffffff');
+    }
+    v77R(c, 24, 8, 1, 50, '#ffffff');
+    v77R(c, 20, 40, 1, 14, '#e6f8ff');
+    for (let yy = 34; yy <= 60; yy++) { const t = (yy - 34) / 26; const hw = Math.max(0, Math.round(5 * t)); if (hw <= 0) continue; v77R(c, 11 - hw, yy, hw, 1, '#8fe0ff'); v77R(c, 37, yy, hw, 1, '#3f93c4'); }
+    v77R(c, 16, 58, 16, 2, '#9fd4f0');
+  });
+}
+// 빛기둥 (28×120)
+function v77LightPillarCv(palKey) {
+  const pal = V77_FX_PAL[palKey] || V77_FX_PAL.gold;
+  return v77Bake('lightpillar|' + palKey, 28, 122, function (c) {
+    for (let y = 2; y < 120; y++) {
+      const u = (y - 2) / 117;
+      const hw = 1 + Math.round(3.4 * Math.sin(Math.min(1, u * 1.1) * Math.PI * 0.62));
+      const x = 14 - hw;
+      v77R(c, x, y, hw * 2, 1, pal.m);
+      v77R(c, 14 - Math.max(1, Math.round(hw * 0.6)), y, Math.max(2, Math.round(hw * 1.2)), 1, pal.l);
+      v77R(c, 13, y, 3, 1, pal.c);
+      if (y % 17 === 0) v77R(c, x - 1, y, 1, 1, pal.m);
+    }
+    v77R(c, 12, 0, 5, 2, pal.c); v77R(c, 9, 1, 11, 1, pal.l); v77R(c, 14, 0, 1, 5, pal.c);
+  });
+}
+
+// ---------- ① 화염 유성우 (2.5D: 예고 마법진 → 유성 낙하 → 불기둥+타원 충격파+균열·불티) ----------
+function drawSkMeteor(ctx, e, p) {
+  const lv = e.lv || 1, tier = e.tier || skillTierOf(lv);
+  const hitP = 0.44;
+  const r = e.r || 34;
+  const q = clamp(p / hitP, 0, 1);
+  if (p < hitP) {
+    const qe = q * q;
+    const teleA = clamp(q / 0.18, 0, 1);
+    v77DrawSprite(ctx, v77RuneCv('orange'), e.x, e.y, 0.5 + 0.5 * teleA);
+    skvRing(ctx, e.x, e.y, r * (0.55 + 0.45 * q), { color: e.color, core: e.core, flat: 0.5, t: e.t, spin: 2.6, alpha: 0.85 * teleA, n: 22 + tier * 3, blk: 2, inner: 0.5 });
+    skvEllipseBlocks(ctx, e.x, e.y, r * (0.35 + q * 0.6), r * (0.35 + q * 0.6) * 0.42, '#120814', 0.22 + q * 0.42);
+    const sx = e.x + 62 * (1 - qe), sy = e.y - 150 * (1 - qe) - 12;
+    const fr = Math.min(3, Math.floor(q * 4));
+    const sc = (e.big ? 1.7 : 1.15) * (1 + tier * 0.05);
+    const mc = v77MeteorCv(fr);
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 0.35;
+    ctx.drawImage(mc, Math.round(sx - 48 * sc), Math.round(sy - 48 * sc), Math.round(96 * sc), Math.round(96 * sc));
+    ctx.restore();
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(mc, Math.round(sx - 48 * sc), Math.round(sy - 48 * sc), Math.round(96 * sc), Math.round(96 * sc));
+    ctx.restore();
+  } else {
+    const ip = clamp((p - hitP) / (1 - hitP), 0, 1);
+    const eo = 1 - Math.pow(1 - ip, 2.2);
+    if (ip < 0.12) v77FlashEllipse(ctx, e.x, e.y - 4, r * (0.8 + ip * 2), r * (0.55 + ip * 1.3), (0.12 - ip) / 0.12 * 0.55);
+    const pf = v77FirePillarFrame(ip);
+    const psc = (e.big ? 1.28 : 1) * (0.86 + Math.min(0.24, tier * 0.04));
+    const pc = v77FirePillarCv(pf);
+    const pAlpha = ip < 0.08 ? ip / 0.08 : (ip > 0.82 ? clamp((1 - ip) / 0.18, 0, 1) : 1);
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = Math.max(0, Math.min(1, pAlpha));
+    ctx.drawImage(pc, Math.round(e.x - 64 * psc), Math.round(e.y + 12 - 144 * psc), Math.round(128 * psc), Math.round(144 * psc));
+    ctx.restore();
+    const rr1 = r * (0.5 + eo * 1.5);
+    v77RingSprite(ctx, e.x, e.y + 2, rr1, tier >= 4 ? 7 : 5, (1 - ip) * 0.95, 'orange');
+    if (ip > 0.12) { const ip2 = clamp((ip - 0.12) / 0.88, 0, 1); const rr2 = r * (0.4 + (1 - Math.pow(1 - ip2, 2.2)) * 1.95); v77RingSprite(ctx, e.x, e.y + 2, rr2, 5, (1 - ip2) * 0.75, 'gold'); }
+    // 바닥 균열 (블록 방사선)
+    const nCr = 4 + tier * 2 + Math.floor(lv / 6);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - ip * 1.25) * 0.9;
+    const crCore = [], crDark = [];
+    for (let i = 0; i < nCr; i++) {
+      const a = (i / nCr) * Math.PI * 2 + (e.seed % 7) * 0.4;
+      const maxS = r * (0.7 + 0.3 * ((i * 13 + e.seed) % 3) / 2);
+      for (let s = 4; s <= maxS; s += 4) {
+        const xr = Math.round(e.x + Math.cos(a) * s * (1 + ip * 0.3)), yr = Math.round(e.y + Math.sin(a) * s * 0.5);
+        const bw = s < r * 0.5 ? 3 : 2;
+        if ((i + s) % 3 === 0) crCore.push(xr, yr, bw); else crDark.push(xr, yr, bw);
+      }
+    }
+    if (crCore.length) { ctx.fillStyle = e.core; ctx.beginPath(); for (let i = 0; i < crCore.length; i += 3) ctx.rect(crCore[i], crCore[i + 1], crCore[i + 2], 2); ctx.fill(); }
+    if (crDark.length) { ctx.fillStyle = e.dark || '#3a1408'; ctx.beginPath(); for (let i = 0; i < crDark.length; i += 3) ctx.rect(crDark[i], crDark[i + 1], crDark[i + 2], 2); ctx.fill(); }
+    ctx.restore();
+    // 불티 (위로 상승)
+    const em = 10 + tier * 3;
+    ctx.save();
+    for (let i = 0; i < em; i++) {
+      const a = (i / em) * Math.PI * 2 + (e.seed % 7) * 0.4;
+      const d = r * (0.3 + ((i * 7) % 5) / 5 * 1.1) * (0.4 + eo * 0.8);
+      const rise = ip * (26 + (i % 4) * 10);
+      const px = e.x + Math.cos(a) * d, py = e.y + Math.sin(a) * d * 0.5 - rise;
+      ctx.globalAlpha = Math.max(0, 1 - ip * 1.05) * (0.6 + 0.4 * ((i * 13) % 3) / 2);
+      ctx.fillStyle = i % 3 === 0 ? e.core : (i % 3 === 1 ? e.color : '#ffd15c');
+      ctx.fillRect(Math.round(px), Math.round(py), (i % 4 === 0) ? 3 : 2, (i % 4 === 0) ? 4 : 3);
+    }
+    ctx.restore();
+    if (ip > 0.3) {
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - ip) * 0.8;
+      for (let i = 0; i < 4 + tier; i++) {
+        const a = i * 1.9 + e.seed; const d = r * 0.5 * ((i % 3) + 1) / 3;
+        ctx.fillStyle = i % 2 ? '#ff8a3b' : '#ffd15c';
+        ctx.fillRect(Math.round(e.x + Math.cos(a) * d), Math.round(e.y + Math.sin(a) * d * 0.5 - (ip - 0.3) * 24), 2, 3);
+      }
+      ctx.restore();
+    }
+  }
+}
+
+// ---------- ② 연쇄 뇌격 — 굵기 계단 지그재그 번개 3겹(글로우·메인·코어) + 지면 스플래시 ----------
+function drawSkThunderColumn(ctx, e, p) {
+  const lv = e.lv || 1, tier = e.tier || skillTierOf(lv);
+  const cut = p < 0.26 ? p / 0.26 : 1;
+  const fade = p < 0.26 ? 1 : clamp(1 - (p - 0.26) / 0.74, 0, 1);
+  const topY = e.y - (e.h || 150);
+  const w = e.w || 10;
+  const seed = e.seed || 1;
+  if (e.storm) v77RingSprite(ctx, e.x, e.y, (e.r || 20) * (0.7 + 0.4 * clamp(p * 2, 0, 1)), 3, fade * 0.9, 'thunder');
+  const segs = 9;
+  const pts = [[e.x, topY]];
+  for (let i = 1; i <= segs; i++) {
+    const u = i / segs;
+    if (u > cut) break;
+    const yy = topY + (e.y - topY) * u;
+    const jit = Math.sin((i * 12.9898 + seed) * 1.7) * w * 1.3 * (0.35 + 0.65 * (1 - u));
+    pts.push([e.x + jit, yy]);
+  }
+  const strokeBolt = function (thick, col, alpha, additive) {
+    if (pts.length < 2) return;
+    ctx.save();
+    ctx.globalAlpha = fade * alpha; ctx.fillStyle = col;
+    if (additive) ctx.globalCompositeOperation = 'lighter';
+    ctx.beginPath();
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3));
+      for (let k = 0; k <= n; k++) {
+        const u = k / n; const uu = (i + u) / segs;
+        const hw = Math.max(1, Math.round(thick * (1 - uu * 0.5) / 2));
+        ctx.rect(Math.round(a[0] + (b[0] - a[0]) * u - hw), Math.round(a[1] + (b[1] - a[1]) * u), hw * 2 + 1, 4);
+      }
+    }
+    ctx.fill();
+    ctx.restore();
+  };
+  strokeBolt(w * 1.7, e.color, 0.22, true);
+  strokeBolt(w * 0.85, e.color, 0.95, false);
+  strokeBolt(Math.max(3, w * 0.42), e.core || '#ffffff', 1, false);
+  // 곁가지 2개
+  ctx.save(); ctx.globalAlpha = fade * 0.75; ctx.fillStyle = e.color;
+  for (let b = 0; b < 2; b++) {
+    const i0 = Math.min(pts.length - 2, 2 + b * 3);
+    if (i0 < 0) break;
+    const a = pts[i0];
+    const dir = (b === 0 ? 1 : -1);
+    ctx.beginPath();
+    for (let k = 1; k <= 5; k++) ctx.rect(Math.round(a[0] + dir * k * 6 + Math.sin(k * 2.1 + seed) * 2), Math.round(a[1] + k * 5), 3, 3);
+    ctx.fill();
+  }
+  ctx.restore();
+  // 착지 충격 — 링 + 스타 플래시
+  const hitK = clamp((p - 0.2) / 0.22, 0, 1);
+  if (hitK > 0) {
+    v77RingSprite(ctx, e.x, e.y, 10 + 28 * (1 - Math.pow(1 - hitK, 2)), 3, (1 - hitK * 0.7) * 0.9, 'thunder');
+    v77StarFlash(ctx, e.x, e.y - 2, Math.round((8 + 10 * (1 - hitK)) * (1 + tier * 0.12)), (1 - hitK), '#ffffff');
+  }
+  ctx.save();
+  ctx.globalAlpha = fade * 0.85; ctx.fillStyle = e.dark || '#3a2a06';
+  ctx.fillRect(Math.round(e.x - 8 - tier), Math.round(e.y), 16 + tier * 2, 2);
+  ctx.fillRect(Math.round(e.x - 4 - tier), Math.round(e.y + 2), 8 + tier * 2, 2);
+  ctx.fillStyle = e.core;
+  ctx.fillRect(Math.round(e.x - 5), Math.round(e.y - 1), 3, 2); ctx.fillRect(Math.round(e.x + 3), Math.round(e.y - 1), 2, 2);
+  ctx.restore();
+}
+
+// ---------- ③ 빙하 창벽 — 각인된 얼음 송곳 + 서리 링 + 파편 ----------
+function drawSkFrostSpike(ctx, e, p) {
+  const lv = e.lv || 1, tier = e.tier || skillTierOf(lv);
+  const rise = clamp(p / 0.26, 0, 1), eRise = 1 - Math.pow(1 - rise, 3);
+  const fall = p > 0.78 ? clamp((p - 0.78) / 0.22, 0, 1) : 0;
+  const hgt = Math.min(64, (e.h || 26) * (1.15 + tier * 0.12) * eRise);
+  ctx.save();
+  v77RingSprite(ctx, e.x, e.y, 12 + tier * 2, 3, (1 - p) * 0.85, 'ice');
+  if (e.evo) v77RingSprite(ctx, e.x, e.y, 20, 3, (1 - p) * 0.8, 'gold');
+  if (fall === 0) {
+    const sp = v77SpireCv();
+    ctx.save();
+    ctx.beginPath(); ctx.rect(Math.round(e.x - 22), Math.round(e.y - hgt - 1), 44, Math.round(hgt) + 2); ctx.clip();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sp, Math.round(e.x - sp.width / 2), Math.round(e.y - hgt));   // 땅에서 솟아나오듯 끝부터 드러남
+    ctx.restore();
+    if (p < 0.55) {
+      ctx.globalAlpha = 1 - p / 0.55; ctx.fillStyle = e.core;
+      ctx.fillRect(Math.round(e.x - 1), Math.round(e.y - hgt - 3), 2, 2);
+      ctx.fillRect(Math.round(e.x + 5), Math.round(e.y - hgt * 0.7), 2, 2);
+      if (tier >= 3) { ctx.fillStyle = e.evo ? '#ffd15c' : '#d0ffff'; ctx.fillRect(Math.round(e.x - 6), Math.round(e.y - hgt * 0.8), 2, 2); }
+    }
+    if (rise < 1) {
+      ctx.fillStyle = '#c8f6ff';
+      ctx.fillRect(Math.round(e.x - 10 - rise * 6), Math.round(e.y - 1 - rise * 8), 3, 3);
+      ctx.fillRect(Math.round(e.x + 8 + rise * 7), Math.round(e.y - 2 - rise * 10), 3, 3);
+    }
+  } else {
+    const frag = 5 + tier * 2 + Math.floor(lv / 5);
+    ctx.globalAlpha = Math.max(0, 1 - fall);
+    for (let i = 0; i < frag; i++) {
+      const dirx = i % 2 ? 1 : -1;
+      const dx = dirx * (3 + fall * (8 + (i % 4) * 3));
+      const dy = -fall * (10 + (i % 3) * 8) + fall * fall * 24;
+      ctx.fillStyle = i % 3 === 0 ? e.core : (i % 3 === 1 ? e.color : '#5fb8ff');
+      ctx.fillRect(Math.round(e.x + dx), Math.round(e.y - 8 + dy), i % 2 ? 4 : 3, 4);
+    }
+  }
+  ctx.restore();
+}
+
+// ---------- ④ 심연 검기파 — 초승달 참격 2~3겹 + 2.5D 링 ----------
+function drawSkSwordWave(ctx, e, p) {
+  const lv = e.lv || 1, tier = e.tier || skillTierOf(lv);
+  const fadeAll = (1 - Math.pow(p, 2.4));
+  const pal = e.evo ? 'gold' : 'violet';
+  if (e.shape === 'cross') {
+    const dx = Math.cos(e.dir), dy = Math.sin(e.dir);
+    const grow = 1 - Math.pow(1 - p, 2);
+    const angs = [Math.atan2(dy, dx), Math.atan2(-dy, -dx), Math.atan2(dx, -dy), Math.atan2(-dx, dy)];
+    const arms = [e.armF, e.armB, e.armS, e.armS];
+    for (let i = 0; i < 4; i++) {
+      const len = arms[i] * (0.3 + 0.7 * grow);
+      const cx = e.x + Math.cos(angs[i]) * len * 0.55, cy = e.y + Math.sin(angs[i]) * len * 0.55 * 0.7;
+      v77ArcSprite(ctx, cx, cy, angs[i], len > 74 ? 2 : 1, fadeAll * 0.95, pal);
+      if (tier >= 3) v77ArcSprite(ctx, cx - Math.cos(angs[i]) * 14, cy - Math.sin(angs[i]) * 10, angs[i], 1, fadeAll * 0.5, 'shadow');
+    }
+    v77StarFlash(ctx, e.x, e.y, Math.round(14 + 20 * (1 - p) * (1 + tier * 0.1)), fadeAll * 0.9);
+    if (p < 0.7) v77RingSprite(ctx, e.x, e.y + 2, 14 + p * (40 + tier * 6), 5, (1 - p / 0.7) * 0.8, 'violet');
+  } else {
+    // line / sweep — 전방으로 날아가는 초승달 검기 (잔상 겹)
+    const front = e.len * Math.min(1, p * 1.85);
+    const cx = e.x + Math.cos(e.dir) * front * 0.62, cy = e.y + Math.sin(e.dir) * front * 0.62;
+    const sc = Math.max(1, Math.min(2, Math.round(e.len / 140)));
+    const ghostN = tier >= 4 ? 2 : (tier >= 2 ? 1 : 0);
+    for (let g = ghostN; g >= 1; g--) {
+      const off = g * 14 + 12;
+      v77ArcSprite(ctx, cx - Math.cos(e.dir) * off, cy - Math.sin(e.dir) * off, e.dir, 1, fadeAll * (0.42 - g * 0.1), pal);
+    }
+    v77ArcSprite(ctx, cx, cy, e.dir, sc, fadeAll, pal);
+    if (e.evo) v77ArcSprite(ctx, cx + Math.cos(e.dir) * 6, cy + Math.sin(e.dir) * 6, e.dir, 1, fadeAll * 0.75, 'gold');
+    v77RingSprite(ctx, e.x + Math.cos(e.dir) * front, e.y + Math.sin(e.dir) * front + 2, 12 + p * 26, 3, fadeAll * 0.6, 'violet');
+  }
+}
+
+// ---------- ⑤ 성광 회전진 — 금빛 룬 회전진 + 궤도 빛구슬 + 날개 파편 ----------
+function drawSkHolyOrb(ctx, e, p) {
+  const lv = e.lv || 1, tier = e.tier || skillTierOf(lv);
+  const fade = clamp(p / 0.08, 0, 1) * clamp((1 - p) / 0.15, 0, 1);
+  const rr = (e.rIn + e.rOut) / 2, flat = 0.72;
+  v77RingSprite(ctx, e.x, e.y + 4, rr, tier >= 3 ? 5 : 3, fade * 0.9, 'gold');
+  v77RingSprite(ctx, e.x, e.y + 4, rr * 0.62, 3, fade * 0.65, 'gold');
+  if (tier >= 3) v77RingSprite(ctx, e.x, e.y + 4, rr * 1.22, 3, fade * 0.55, 'violet');
+  if (e.evo) v77RingSprite(ctx, e.x, e.y + 4, rr * 1.42, 5, fade * 0.85, 'gold');
+  const sc = 2 + (lv >= 7 ? 1 : 0) + (lv >= 14 ? 1 : 0);
+  const trailN = 3 + tier + Math.floor(lv / 6);
+  for (let i = 0; i < e.n; i++) {
+    const a0 = (e.a0 || 0) + (i / e.n) * Math.PI * 2 + e.t * (e.spin || 6);
+    const frontOrb = Math.sin(a0) >= 0;
+    const oa = fade * (frontOrb ? 1 : 0.55);
+    for (let k = 1; k <= trailN; k++) {
+      const a = a0 - k * 0.1;
+      ctx.save();
+      ctx.globalAlpha = oa * (1 - k / (trailN + 1)) * 0.6;
+      ctx.fillStyle = e.color;
+      ctx.fillRect(Math.round(e.x + Math.cos(a) * rr - 2), Math.round(e.y - 8 + Math.sin(a) * rr * flat - 2), 3, 3);
+      ctx.restore();
+    }
+    const ox = e.x + Math.cos(a0) * rr, oy = e.y - 8 + Math.sin(a0) * rr * flat;
+    ctx.save();
+    ctx.globalAlpha = oa * 0.3; ctx.fillStyle = e.color;
+    ctx.fillRect(Math.round(ox - 6 - tier), Math.round(oy - 6 - tier), 12 + tier * 2, 12 + tier * 2);
+    ctx.restore();
+    if (tier >= 2) skvSprite(ctx, SKV_SPR.orb, ox, oy, sc + 1, { Y: e.color, F: e.color, w: e.core, k: '#6a4a12' }, oa * 0.3);
+    skvSprite(ctx, SKV_SPR.orb, ox, oy, sc, e.evo ? { k: '#6a4a12', Y: '#ffd15c', F: '#fff2a8', w: '#ffffff' } : SKV_PAL_HOLY, oa);
+  }
+  // 날개 파편 (깃털 블록)
+  ctx.save();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + e.t * 0.8;
+    const d = rr * (1.12 + 0.14 * ((i * 5) % 3) / 2) + p * 10;
+    ctx.globalAlpha = fade * 0.8;
+    ctx.fillStyle = i % 2 ? '#ffd15c' : '#ffffff';
+    ctx.fillRect(Math.round(e.x + Math.cos(a) * d), Math.round(e.y - 8 + Math.sin(a) * d * flat), 4, 2);
+  }
+  ctx.restore();
+}
+function drawSkHolyCircle(ctx, e, p) {
+  const lv = e.lv || 1, tier = e.tier || skillTierOf(lv);
+  const fade = clamp(p / 0.1, 0, 1) * clamp((1 - p) / 0.2, 0, 1);
+  const grow = clamp(p / 0.35, 0, 1);
+  const rr = e.r * (0.45 + 0.55 * (1 - Math.pow(1 - grow, 2)));
+  v77DrawSprite(ctx, v77RuneCv('gold'), e.x, e.y, fade * 0.62);
+  v77RingSprite(ctx, e.x, e.y, rr, tier >= 4 ? 7 : 5, fade * 0.95, 'gold');
+  v77RingSprite(ctx, e.x, e.y, rr * 0.68, 3, fade * 0.75, 'gold');
+  if (tier >= 3) v77RingSprite(ctx, e.x, e.y, rr * 0.38, 3, fade * 0.65, 'gold');
+  if (e.evo) v77RingSprite(ctx, e.x, e.y, rr * 1.2, 5, fade * 0.9, 'gold');
+  // 12방향 성광 (얇은 도트 빔)
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 12; i++) {
+    const a = i * (Math.PI * 2 / 12) + e.t * 0.8;
+    const ex = e.x + Math.cos(a) * rr * 1.15, ey = e.y + Math.sin(a) * rr * 1.15 * 0.55;
+    ctx.globalAlpha = fade * (0.28 + 0.22 * Math.sin(e.t * 6 + i)); ctx.fillStyle = '#ffd15c';
+    for (let s = 8; s <= rr * 1.15; s += 5) ctx.fillRect(Math.round(e.x + Math.cos(a) * s), Math.round(e.y + Math.sin(a) * s * 0.55), 2, 2);
+  }
+  ctx.restore();
+  v77StarFlash(ctx, e.x, e.y, Math.round((10 + 14 * Math.sin(p * Math.PI)) * (1 + tier * 0.12)), fade * 0.85);
+  if (e.big) v77StarFlash(ctx, e.x, e.y, Math.round(22 + 12 * Math.sin(p * Math.PI)), fade * 0.9, '#fff7c2');
+  // 황금 각성 별가루
+  if (e.evo) {
+    ctx.save(); ctx.globalAlpha = fade * 0.9;
+    for (let i = 0; i < 10; i++) {
+      const a = i * 0.63 + e.t * 1.4; const d = rr * (0.4 + 0.55 * ((i * 7) % 5) / 4);
+      ctx.fillStyle = i % 2 ? '#ffd15c' : '#ffffff';
+      ctx.fillRect(Math.round(e.x + Math.cos(a) * d), Math.round(e.y + Math.sin(a) * d * 0.55 - grow * 22), 3, 3);
+    }
+    ctx.restore();
+  }
+}
+function drawSkLightPillar(ctx, e, p) {
+  const lv = e.lv || 1, tier = e.tier || skillTierOf(lv);
+  const up = clamp(p / 0.22, 0, 1), fade = clamp((1 - p) / 0.3, 0, 1) * clamp(p / 0.06, 0, 1);
+  const cv = v77LightPillarCv('gold');
+  const h = (cv.height) * (1 - Math.pow(1 - up, 3));
+  v77RingSprite(ctx, e.x, e.y, (e.r || 22) * (0.6 + 0.4 * up), 5, fade * 0.9, 'gold');
+  if (tier >= 3) v77RingSprite(ctx, e.x, e.y, (e.r || 22) * (0.9 + 0.4 * up), 3, fade * 0.6, 'gold');
+  ctx.save(); ctx.globalAlpha = fade * 0.8; ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(cv, Math.round(e.x - cv.width / 2), Math.round(e.y - h), cv.width, Math.round(h));
+  ctx.restore();
+  v77StarFlash(ctx, e.x, e.y - h, Math.round(10 + 8 * up), fade * 0.95, e.core || '#ffffff');
+  ctx.save(); ctx.globalAlpha = fade;
+  for (let i = 0; i < 3 + tier; i++) {
+    const ph = (p * 1.6 + i * 0.25) % 1;
+    ctx.fillStyle = i % 2 ? e.core : '#fff2a8';
+    ctx.fillRect(Math.round(e.x + Math.sin(i * 2.1 + e.t * 4) * 10), Math.round(e.y - ph * h * 0.9), 3, 4);
+  }
+  ctx.restore();
+}
+
+// ---------- ⑥ 그림자 난무 — 잔상 실루엣 + 초승달 대참격 + 타원 충격파 2연 + 별 섬광 ----------
+function drawSkShadowDash(ctx, e, p) {
+  const tier = e.tier || skillTierOf(e.lv || 1);
+  const fade = clamp(p / 0.08, 0, 1) * clamp((1 - p) / 0.35, 0, 1);
+  // 잔상 실루엣 3장
+  try {
+    if (typeof G !== 'undefined' && G.player && typeof heroCqTint === 'function' && typeof heroCqCanvas === 'function' && typeof heroStageOf === 'function') {
+      const tCv = heroCqTint(heroStageOf(G.player), e.color || '#8b5cff');
+      if (tCv) {
+        for (let k = 0; k < 3; k++) {
+          const u = 0.25 + k * 0.28;
+          const x = e.x0 + (e.x1 - e.x0) * u, y = e.y0 + (e.y1 - e.y0) * u;
+          const hh = 30, ww = Math.round(tCv.width * hh / tCv.height);
+          ctx.save(); ctx.globalAlpha = fade * (0.42 - k * 0.1); ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(tCv, Math.round(x - ww / 2), Math.round(y - hh), ww, hh);
+          ctx.restore();
+        }
+      }
+    }
+  } catch (err) { /* ignore */ }
+  const ang = e.dir || Math.atan2(e.y1 - e.y0, e.x1 - e.x0);
+  v77ArcSprite(ctx, e.x1, e.y1 - 6, ang, 1, fade * 0.95, 'shadow');
+  v77RingSprite(ctx, e.x1, e.y1 + 2, 16 + (1 - p) * 26, 5, fade * 0.9, 'shadow');
+  if (p > 0.08) v77RingSprite(ctx, e.x1, e.y1 + 2, 10 + clamp((p - 0.08) * 3, 0, 1) * 40, 3, fade * 0.6, 'violet');
+}
+function drawSkShadowSlash(ctx, e, p) {
+  const tier = e.tier || skillTierOf(e.lv || 1);
+  ctx.save();
+  for (let i = 0; i < e.n; i++) {
+    const ph = (p * 1.7 - i * (0.11 - tier * 0.005));
+    if (ph < 0) continue;
+    const loc = clamp(ph / 0.35, 0, 1);
+    if (loc >= 1) continue;
+    const a = e.dir + (i % 2 ? 0.9 : -0.9) + i * 0.4;
+    const ox = e.x + Math.cos(a) * 6, oy = e.y + Math.sin(a) * 3;
+    v77ArcSprite(ctx, ox, oy, a, 1, (1 - loc) * 0.95, i % 2 ? 'shadow' : 'violet');
+    if (i === 0) v77RingSprite(ctx, e.x, e.y + 2, 10 + loc * 24, 3, (1 - loc) * 0.8, 'shadow');
+  }
+  ctx.restore();
+}
+function drawSkShadowBurst(ctx, e, p) {
+  const tier = e.tier || skillTierOf(e.lv || 1);
+  const eo = 1 - Math.pow(1 - p, 2);
+  ctx.save();
+  v77RingSprite(ctx, e.x, e.y, e.r * (0.3 + 0.8 * eo), 5, (1 - p) * 0.92, 'shadow');
+  if (e.evo) v77RingSprite(ctx, e.x, e.y, e.r * (0.5 + 0.95 * eo), 3, (1 - p) * 0.8, 'gold');
+  v77StarFlash(ctx, e.x, e.y, Math.round(10 + 14 * (1 - p)), (1 - p) * 0.8, '#e8dcff');
+  const n = 8 + tier * 2;
+  for (let i = 0; i < n; i++) {
+    const a = i * (Math.PI * 2 / n) + e.seed * 0.1;
+    const d = e.r * (0.2 + eo * 1.3);
+    ctx.globalAlpha = 1 - p;
+    ctx.fillStyle = i % 2 ? e.color : (e.dark || '#2a1e5a');
+    ctx.fillRect(Math.round(e.x + Math.cos(a) * d - 2), Math.round(e.y + Math.sin(a) * d * 0.7 - 2), 5, 4);
+    ctx.fillStyle = e.core;
+    ctx.fillRect(Math.round(e.x + Math.cos(a) * d), Math.round(e.y + Math.sin(a) * d * 0.7), 2, 2);
+  }
+  ctx.restore();
+}
+function drawSkShadowCross(ctx, e, p) {
+  const tier = e.tier || skillTierOf(e.lv || 1);
+  const fade = 1 - Math.pow(p, 2.2);
+  const dx = Math.cos(e.dir || 0), dy = Math.sin(e.dir || 0);
+  const grow = 1 - Math.pow(1 - p, 2);
+  const angs = [Math.atan2(dy, dx), Math.atan2(-dy, -dx), Math.atan2(dx, -dy), Math.atan2(-dx, dy)];
+  const arms = [e.arm, e.arm * 0.8, e.arm * 0.8, e.arm * 0.8];
+  for (let i = 0; i < 4; i++) {
+    const len = arms[i] * (0.35 + 0.65 * grow);
+    const cx = e.x + Math.cos(angs[i]) * len * 0.5, cy = e.y + Math.sin(angs[i]) * len * 0.5 * 0.72;
+    v77ArcSprite(ctx, cx, cy, angs[i] + (i % 2 ? Math.PI : 0), 1, fade * 0.95, i % 2 ? 'violet' : 'shadow');
+    if (tier >= 4) v77ArcSprite(ctx, cx * 0.5 + e.x * 0.5, cy * 0.5 + e.y * 0.5, angs[i], 1, fade * 0.4, 'shadow');
+  }
+  v77StarFlash(ctx, e.x, e.y, Math.round(12 + 24 * (1 - p) * (1 + tier * 0.08)), fade, '#ffffff');
+  v77RingSprite(ctx, e.x, e.y + 2, e.arm * (0.25 + 0.6 * grow) * 0.85, 5, fade * 0.8, 'shadow');
+}
+
+// ---------- ⑦ 회전 베기 — 붉은 링 + 회전 초승달 칼날 ----------
+function drawSkSpin(ctx, e, p) {
+  const fade = 1 - p;
+  const r = e.r || 60;
+  v77RingSprite(ctx, e.x, e.y, r * (0.75 + 0.28 * p), 5, fade * 0.92, 'red');
+  v77RingSprite(ctx, e.x, e.y, r * (0.5 + 0.22 * p), 3, fade * 0.7, 'red');
+  const spin = (e.t || 0) * 15 + (e.seed || 0) * 0.01;
+  for (let k = 0; k < 2; k++) {
+    const a = spin + k * Math.PI;
+    v77ArcSprite(ctx, e.x + Math.cos(a) * r * 0.32, e.y + Math.sin(a) * r * 0.2, a, 1, fade * 0.9, 'red');
+  }
+  if (e.evo) v77RingSprite(ctx, e.x, e.y, r * 1.12, 3, fade * 0.7, 'gold');
+  ctx.save();
+  for (let i = 0; i < 10; i++) {
+    const a = i * 0.63 + spin * 0.5; const d = r * (0.5 + 0.5 * ((i * 5) % 4) / 3) * (0.8 + p * 0.3);
+    ctx.globalAlpha = fade * 0.8; ctx.fillStyle = i % 2 ? '#ff9a8a' : '#fff2e0';
+    ctx.fillRect(Math.round(e.x + Math.cos(a) * d), Math.round(e.y + Math.sin(a) * d * 0.66), 3, 2);
+  }
+  ctx.restore();
+}
+
+// ---------- ⑧ 대지 강타 — 주황 마법진 + 충격파 링 + 방사 균열 ----------
+function drawSkQuake(ctx, e, p) {
+  const fade = 1 - p;
+  const r = e.r || 48;
+  const k = 1 - Math.pow(1 - p, 3);
+  // 부채꼴 지면 충격 (x0→x,y 방향)
+  if (e.x0 !== undefined && e.y0 !== undefined) {
+    const dx = e.x - e.x0, dy = e.y - e.y0, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    const hw = e.halfW || 44;
+    ctx.save();
+    for (let i = 0; i < 14; i++) {
+      const u = (i + 0.5) / 14;
+      if (u > 0.2 + k * 0.85) continue;
+      for (let g = -1; g <= 1; g += 2) {
+        const off = hw * (0.25 + 0.75 * u) * g;
+        const bx = e.x0 + dx * u + nx * off, by = e.y0 + dy * u + ny * off;
+        ctx.globalAlpha = fade * 0.85;
+        ctx.fillStyle = (i % 2) ? e.color : e.core;
+        ctx.fillRect(Math.round(bx) - 2, Math.round(by) - 2, 4, 4);
+      }
+    }
+    ctx.restore();
+  }
+  v77DrawSprite(ctx, v77RuneCv('orange'), e.x, e.y, fade * 0.9);
+  v77RingSprite(ctx, e.x, e.y, r * (0.5 + 1.35 * k), 7, fade * 0.95, 'orange');
+  v77RingSprite(ctx, e.x, e.y, r * (0.3 + 0.85 * p), 3, fade * 0.8, 'gold');
+  v77StarFlash(ctx, e.x, e.y, Math.round(10 + 14 * (1 - p)), fade * 0.85, '#fff2c8');
+  ctx.save();
+  for (let i = 0; i < 9; i++) {
+    const a = i * (Math.PI * 2 / 9) + (e.seed || 0) * 0.01;
+    const L = r * (0.5 + 1.2 * k) * (0.7 + ((i * 7) % 3) * 0.15);
+    ctx.globalAlpha = fade * 0.85; ctx.fillStyle = i % 2 ? '#ffb347' : '#fff2c8';
+    for (let s = 6; s <= L; s += 6) ctx.fillRect(Math.round(e.x + Math.cos(a) * s), Math.round(e.y + Math.sin(a) * s * 0.55), 3, 2);
+  }
+  ctx.restore();
+}
+
+// ---------- ⑨ 흑야 장막 — 어두운 타원 장막 + 보라 테두리 ----------
+function drawSkNightveil(ctx, e, p) {
+  const fade = Math.min(clamp(p / 0.15, 0, 1), clamp((1 - p) / 0.25, 0, 1));
+  skvEllipseBlocks(ctx, e.x, e.y, e.r * 0.85, e.r * 0.5, '#2a1450', fade * 0.62);
+  skvEllipseBlocks(ctx, e.x, e.y, e.r * 0.6, e.r * 0.35, '#120a26', fade * 0.5);
+  v77RingSprite(ctx, e.x, e.y, e.r * (0.9 + 0.1 * p), 5, fade * 0.95, 'dark');
+  v77RingSprite(ctx, e.x, e.y, e.r * 0.62, 3, fade * 0.6, 'violet');
+  ctx.save();
+  for (let i = 0; i < 16; i++) {
+    const a = i * 0.6 + e.t * 0.5; const d = e.r * (0.25 + 0.6 * ((i * 5) % 5) / 4);
+    ctx.globalAlpha = fade * 0.75 * (0.5 + 0.5 * Math.sin(e.t * 4 + i)); ctx.fillStyle = i % 2 ? '#c084ff' : '#e6ccff';
+    ctx.fillRect(Math.round(e.x + Math.cos(a) * d), Math.round(e.y + Math.sin(a) * d * 0.58 - ((e.t * 14 + i * 9) % 16)), 2, 2);
+  }
+  ctx.restore();
+}
+
+// ⑨-B 흑야 장막 지속 영역(dark) — 4초간 깔려 있는 어둠 타원 (기존 drawSkillZones 는 lava 만 그렸음)
+function drawSkDarkZone(ctx, z, p) {
+  const fadeIn = clamp(p / 0.05, 0, 1), fadeOut = clamp((1 - p) / 0.12, 0, 1);
+  const a = Math.min(fadeIn, fadeOut);
+  if (a <= 0.01) return;
+  const rx = z.r * 0.94, ry = z.r * 0.5;
+  ctx.save();
+  skvEllipseBlocks(ctx, z.x, z.y, rx, ry, '#1c0d38', a * 0.62);
+  skvEllipseBlocks(ctx, z.x, z.y, rx * 0.72, ry * 0.72, '#0c0620', a * 0.55);
+  v77RingSprite(ctx, z.x, z.y, rx, 5, a * 0.92, 'dark');
+  v77RingSprite(ctx, z.x, z.y, rx * 0.64, 3, a * 0.5, 'violet');
+  for (let i = 0; i < 16; i++) {
+    const ang = i * 0.63 + (z.t || 0) * 0.4; const d = rx * (0.2 + 0.62 * ((i * 5) % 5) / 4);
+    const rise = (((z.t || 0) * (10 + (i % 4) * 4) + i * 11) % 22);
+    ctx.globalAlpha = a * 0.72 * (0.5 + 0.5 * Math.sin((z.t || 0) * 4 + i));
+    ctx.fillStyle = i % 3 === 0 ? '#ffd76a' : (i % 3 === 1 ? '#c07bff' : '#e6ccff');
+    ctx.fillRect(Math.round(z.x + Math.cos(ang) * d), Math.round(z.y + Math.sin(ang) * d * 0.55 - rise), 2, 2);
+  }
+  // 금테 두른 어둠 기둥 (희미한 세로 틈 3개)
+  for (let k = -1; k <= 1; k++) {
+    ctx.globalAlpha = a * (0.28 - Math.abs(k) * 0.08); ctx.fillStyle = '#a45cff';
+    ctx.fillRect(Math.round(z.x + k * 18), Math.round(z.y - 14), 3, 22);
+  }
+  ctx.restore();
+}
+
+// ---------- ⑩ 심연의 기술(abyss_art) 절제판 — 단일 2.5D 심연 균열 + 보라/금 참격 2줄 + 오라 1겹 + 불티 16 ----------
+function v77DrawAbyssArtUlt(ctx, e, p) {
+  const cx = ROOM_MIDX, cy = Math.round((IN_Y0 + IN_Y1) / 2);   // 240 · 176
+  const act = Math.min(clamp(p / 0.10, 0, 1), clamp((1 - p) / 0.20, 0, 1));
+  if (act <= 0.005) return;
+  const openK = 1 - Math.pow(1 - clamp(p / 0.22, 0, 1), 2.2);       // 여닫힘: 0→1 (p 0~0.22)
+  const closeK = clamp((p - 0.70) / 0.30, 0, 1);                     // 닫힘: p 0.70~1
+  const life = openK * (1 - closeK * 0.92);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  // ① 어두운 타원 균열 (2.5D) — 보라 테두리 + 금 실선
+  const rx = 86 * life + 6, ry = 40 * life + 3;
+  if (life > 0.05) {
+    skvEllipseBlocks(ctx, cx, cy + 2, rx, ry, '#0d0820', 0.92 * act);
+    skvEllipseBlocks(ctx, cx, cy + 2, rx * 0.72, ry * 0.66, '#1a0f36', 0.9 * act);
+    v77RingSprite(ctx, cx, cy + 2, rx, 7, act * 0.95, 'violet');
+    v77RingSprite(ctx, cx, cy + 2, rx * 0.98, 3, act * 0.85, 'gold');
+    v77RingSprite(ctx, cx, cy + 2, rx * 0.55, 3, act * 0.5, 'dark');
+    // 세로 틈 (균열의 눈) — 어두운 심연 심지
+    const slitH = ry * 1.02;
+    for (let dy = -slitH; dy <= slitH; dy++) {
+      const hw = Math.max(1, Math.round(7 * Math.sqrt(Math.max(0, 1 - (dy * dy) / (slitH * slitH + 0.001)))));
+      v77R(ctx, cx - hw, cy + 2 + dy, hw * 2 + 1, 1, '#07040f');
+    }
+    v77R(ctx, cx - 1, cy - slitH * 0.5, 2, slitH, '#b07bff');
+    v77R(ctx, cx - 1, cy - slitH * 0.25, 2, slitH * 0.5, '#f0d0ff');
+  }
+  // ② 보라 초승달 참격 1줄 (p 0.28~0.60)
+  const s1 = clamp((p - 0.28) / 0.26, 0, 1);
+  if (s1 > 0 && s1 < 1) {
+    const a1 = clamp(s1 / 0.35, 0, 1), a2 = clamp((1 - s1) / 0.5, 0, 1);
+    v77ArcSprite(ctx, cx + 8 + s1 * 10, cy - 2, -0.5 + s1 * 0.5, 2, Math.min(a1, a2) * 0.95, 'violet');
+  }
+  // ③ 금 참격 1줄 (p 0.36~0.66)
+  const s2 = clamp((p - 0.36) / 0.26, 0, 1);
+  if (s2 > 0 && s2 < 1) {
+    const a1 = clamp(s2 / 0.35, 0, 1), a2 = clamp((1 - s2) / 0.5, 0, 1);
+    v77ArcSprite(ctx, cx - 12 - s2 * 8, cy + 4, 2.55 - s2 * 0.5, 1, Math.min(a1, a2) * 0.9, 'gold');
+  }
+  // ④ 오라 링 1겹
+  v77RingSprite(ctx, cx, cy + 2, 104 * (0.6 + 0.4 * openK), 3, act * 0.55, 'dark');
+  // ⑤ 별 섬광 1회 (짧게)
+  if (p > 0.12 && p < 0.34) { const k = (p - 0.12) / 0.22; v77StarFlash(ctx, cx, cy, Math.round(14 + 16 * Math.sin(k * Math.PI)), (1 - k) * 0.8, '#fff7c2'); }
+  // ⑥ 불티 16기 (위로 천촌히)
+  ctx.save();
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + 0.4;
+    const d = 30 + ((i * 13) % 7) * 8;
+    const rise = ((e.t || 0) * (12 + (i % 4) * 5) + i * 17) % 70;
+    const px = cx + Math.cos(a) * d, py = cy + 10 + Math.sin(a) * d * 0.45 - rise;
+    ctx.globalAlpha = act * (0.75 - rise / 70 * 0.55);
+    ctx.fillStyle = i % 3 === 0 ? '#ffd76a' : (i % 3 === 1 ? '#c07bff' : '#e8d0ff');
+    ctx.fillRect(Math.round(px), Math.round(py), (i % 4 === 0) ? 3 : 2, (i % 4 === 0) ? 4 : 3);
+  }
+  ctx.restore();
+  ctx.restore();
+}
+// 짧은 히트스톱·화면 흔들림 수치 (castEquippedSkill 에서 호출)
+function v77SkillHitstop(id, lv) {
+  const tier = (typeof skillTierOf === 'function') ? skillTierOf(lv || 1) : 1;
+  if (id === 'abyss_art') return 0.08;
+  if (id === 'shadowrush' || id === 'meteor' || id === 'holyring') return 0.06 + tier * 0.005;
+  return 0.05;
+}
+function v77SkillShake(id, lv) {
+  const tier = (typeof skillTierOf === 'function') ? skillTierOf(lv || 1) : 1;
+  if (id === 'abyss_art') return 9;
+  if (id === 'shadowrush' || id === 'meteor') return 5.4 + tier * 0.9;
+  if (id === 'holyring') return 4.8 + tier * 0.8;
+  if (id === 'quake') return 5.2 + tier * 0.9;
+  if (id === 'spin' || id === 'abysswave') return 4.4 + tier * 0.8;
+  if (id === 'thunder' || id === 'frostwall') return 4.4 + tier * 0.8;
+  return 3.8 + tier * 0.7;
+}
+
+// =====================================================================
+// C) [#88] 토스트 배너(#toast) — #hudTop 실제 하단 아래로 동적 배치
+//    · 상단 HUD(골드·포션·장착 무기)를 절대 덮지 않음 · 창 크기/레이아웃 변경 시 재배치
+//    · pointer-events:none 유지(전투 중앙·모달/사망 화면 버튼 클릭을 가로채지 않음)
+// =====================================================================
+function v77PlaceToast(el) {
+  if (!el) el = document.getElementById('toast');
+  if (!el) return null;
+  try {
+    const body = document.body;
+    const tut = !!(body && body.classList && body.classList.contains('tut-mode'));
+    const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
+    if (tut || !(hb > 0)) { el.classList.remove('below-hud'); el.style.top = ''; return null; }
+    const app = document.getElementById('app');
+    const appH = app ? app.getBoundingClientRect().height : (window.innerHeight || 640);
+    let top = Math.round(hb + 8);
+    const maxTop = Math.round(appH * 0.40);
+    if (top > maxTop) top = maxTop;
+    el.style.top = top + 'px';
+    el.classList.add('below-hud');
+    return top;
+  } catch (e) { return null; }
+}
+// 검증용 — toasts·HUD 겹침 실측
+function v77ToastOverlap() {
+  const t = document.getElementById('toast'), h = document.getElementById('hudTop');
+  if (!t || !h) return null;
+  const tr = t.getBoundingClientRect(), hr = h.getBoundingClientRect();
+  const vis = t.classList.contains('show') && tr.width > 0 && tr.height > 0;
+  const ovY = Math.max(0, Math.min(tr.bottom, hr.bottom) - Math.max(tr.top, hr.top));
+  const ovX = Math.max(0, Math.min(tr.right, hr.right) - Math.max(tr.left, hr.left));
+  return { visible: vis, toast: [Math.round(tr.left), Math.round(tr.top), Math.round(tr.width), Math.round(tr.height)], hud: [Math.round(hr.left), Math.round(hr.top), Math.round(hr.width), Math.round(hr.bottom - hr.top)], overlap: vis ? Math.round(Math.min(ovX, ovY) > 0 ? ovX * ovY : 0) : 0, gap: Math.round(tr.top - hr.bottom), below: t.classList.contains('below-hud'), pe: getComputedStyle(t).pointerEvents };
+}
+
+// =====================================================================
+// D) v7.7 — 보스 15종 모션 보정 (레이드 6종 + 일반 보스 9종)
+//    실시간 제보: "보스들 움직임이 거의 없는데.." → v7.6 이 레이드 보스 idle 을 상쇄해 hover ±2~3px 만 남던 것 복원·강화
+//    · 발바닥 기준선(rc.bottom · footY) 고정 · 컷 튐 0 · 판정/밸런스 변화 0 (그림 변환만)
+// =====================================================================
+function v57RaidPoseExtras(e, bp, rc, t) {
+  const seedA = ((e.id || 0) * 1.37);
+  const ph = e.phase || 1;
+  const spd = ph >= 2 ? 1.30 : 1.0;      // 2페이즈 — 호흡·스웨이 속도 ↑
+  const amp = ph >= 2 ? 1.38 : 1.0;      // 2페이즈 — 폭 ↑
+  // 50_render.js bossAnimPose 의 기존 idle 성분 (상쇄 대상 · 같은 식)
+  const ib0 = Math.sin(t * 1.9 + seedA);
+  const isx0 = Math.sin(t * 1.15 + seedA * 1.9), isy0 = Math.sin(t * 2.4 + seedA * 0.6 + 0.8);
+  const idleSx = 1 + 0.030 * ib0, idleSy = 1 + 0.045 * ib0;
+  const idleOx = isx0 * 5.5, idleOy = isy0 * 2.4 - Math.max(0, ib0) * 1.2, idleRot = isx0 * 0.016;
+  // ① 호흡 (발바닥 기준 스케일) — 들이쉴 때 좁고 길게, 내쉴 때 넓고 납작하게 · sx 는 역위상
+  const ib = Math.sin(t * 2.05 * spd + seedA);
+  let sx = 1 - 0.032 * amp * ib, sy = 1 + 0.058 * amp * ib;
+  // 02 부유 호버(상하 ±7.5~10px) · 좌우 스웨이(±8~11px) · 기울기(±0.034~0.047rad)
+  const hover = Math.sin(t * 1.8 * spd + seedA * 0.7) * 7.5 * amp;
+  const sway = Math.sin(t * 1.2 * spd + seedA * 1.9);
+  const sway2 = Math.sin(t * 2.3 * spd + seedA * 0.4);
+  let ox = sway * 8.0 * amp;
+  let oy = hover - Math.max(0, ib) * 1.6 * amp;
+  let rot = sway * 0.034 * amp + sway2 * 0.010 * amp;
+  // ③ 상태 체중감 — 예고 웅크림 · 돌진 스트레치 · 반동 · 펄스 · 내려찍기 · 착지 스쿼시
+  const windK = bp.windK || 0, lungeK = bp.lungeK || 0, recK = bp.recoilK || 0, pulseK = bp.pulseK || 0, diveK = bp.diveK || 0;
+  const fdir = (e.face < 0) ? -1 : 1;
+  if (windK > 0) { sy *= 1 + 0.06 * windK; sx *= 1 - 0.05 * windK; oy -= 5.5 * windK; rot -= fdir * 0.012 * windK; }
+  if (lungeK > 0) { sx *= 1 + 0.075 * lungeK; sy *= 1 - 0.055 * lungeK; ox += fdir * 5 * lungeK; }
+  if (recK > 0) { const sn = Math.sin(recK * Math.PI); sx *= 1 - 0.045 * sn; sy *= 1 + 0.06 * sn; oy -= 4.5 * sn; }
+  if (pulseK > 0) { oy -= 5 * pulseK; }
+  if (e.st === 'diveTel' && diveK > 0) rot += Math.sin(t * 29 + seedA) * 0.012 * diveK;
+  if (e.v72SlamT !== undefined && typeof G !== 'undefined' && G) {
+    const dtS = (G.t || 0) - e.v72SlamT;
+    if (dtS >= 0 && dtS < 0.45) { const sn = Math.sin((1 - dtS / 0.45) * Math.PI); sx *= 1 + 0.07 * sn; sy *= 1 - 0.08 * sn; }
+  }
+  e.v57Pose = { hover: hover, sway: sway, breath: ib, ox: ox, oy: oy, rot: rot, phase: ph };
+  return { ox: ox - idleOx, oy: oy - idleOy, rot: rot - idleRot, sx: sx / idleSx, sy: sy / idleSy };
+}
+
+// 일반 보스 9종(4컷) + 구형 보스 공용 포즈 — v7.7: idle 호흡·스웨이·기울기·걷기 바운스 강화
+function bossAnimPose(e) {
+  const t = (e && e.t) || 0, seed = ((e && e.id) || 0) * 1.37;
+  const face = (e && e.face < 0) ? -1 : 1;
+  const big = (e && e.raidBoss) ? 1 : 0;
+  // 4컷 일반 보스(9종) 분기(drawEnemy)는 idle 성분을 하드코딩 값으로 빼므로, 그 성분을 미리 더해 우리 값을 지켜낸다
+  let isMfBoss = false;
+  try { isMfBoss = !!(e && e.kind === 'boss' && !e.raidBoss && typeof mqMobFrameOf === 'function' && mqMobFrameOf(e) >= 0); } catch (err) { isMfBoss = false; }
+  // ① 평상시 호흡·스웨이·기울기
+  const breath = Math.sin(t * (big ? 1.9 : 2.7) + seed);
+  const swayX = Math.sin(t * (big ? 1.15 : 1.7) + seed * 1.9);
+  const swayY = Math.sin(t * (big ? 2.4 : 3.1) + seed * 0.6 + 0.8);
+  let sx = 1 + (big ? 0.030 : -0.026) * breath;
+  let sy = 1 + (big ? 0.045 : 0.056) * breath;
+  let ox = swayX * (big ? 5.5 : 6.0);
+  let oy = swayY * (big ? 2.4 : 2.8) - Math.max(0, breath) * (big ? 1.2 : 1.5);
+  let rot = swayX * (big ? 0.016 : 0.045);
+  let glow = 0, windK = 0, lungeK = 0, recoilK = 0, diveK = 0, pulseK = 0;
+  // ①-B 걷기/이동 바운스 + 제자리 체중 이동 (발은 기준선 고정)
+  const mv = Math.min(1, Math.hypot(e.vx || 0, e.vy || 0) / 34);
+  if (!big) {
+    if (mv > 0.05) {
+      const step = Math.abs(Math.sin(t * 6.4 + seed));
+      oy -= step * 4.4 * mv;
+      rot += Math.sin(t * 3.2 + seed) * 0.035 * mv;
+      sy *= 1 + 0.03 * step * mv; sx *= 1 - 0.02 * step * mv;
+    } else {
+      ox += Math.sin(t * 0.9 + seed * 1.3) * 2.4;
+      rot += Math.sin(t * 1.3 + seed * 0.7) * 0.022;
+    }
+  }
+  // ② 공격 예고(wind-up): 뒤로 젖힘·웅크림 + 충전 광채
+  if (BOSS_WIND_STATES[e.st]) {
+    const dur = Math.max(0.05, e.telDur || 0.8);
+    const raw = clamp(1 - (e.stT === undefined ? 0 : e.stT) / dur, 0, 1);
+    windK = raw * raw * (3 - 2 * raw);
+    ox -= face * (big ? 7 : 8.5) * windK;
+    oy -= (big ? 5 : 5.0) * windK;
+    rot -= face * (big ? 0.022 : 0.15) * windK;
+    sx *= 1 - (big ? 0.06 : 0.08) * windK; sy *= 1 + (big ? 0.05 : 0.075) * windK;
+    glow = windK;
+  }
+  // ③ 돌진(lunge): 앞으로 기울며 뻗음
+  if (BOSS_LUNGE_STATES[e.st]) {
+    lungeK = 0.5 + 0.5 * clamp((e.stT === undefined ? 0.3 : e.stT) / 0.5, 0, 1);
+    ox += face * (big ? 9 : 10.5) * lungeK;
+    rot += face * (big ? 0.03 : 0.17) * lungeK;
+    sx *= 1 + 0.095 * lungeK; sy *= 1 - 0.065 * lungeK;
+  }
+  // ④ 발사 반동(recoil)
+  if (e.recoilT > 0) {
+    const rd = Math.max(0.05, e.recoilDur || 0.26);
+    recoilK = clamp(e.recoilT / rd, 0, 1);
+    const pow = e.recoilPow || 1, snap = Math.sin(recoilK * Math.PI), pm = Math.min(1.8, pow);
+    ox += face * (big ? 14 : 10) * snap * pm;
+    oy -= (big ? 3 : 2) * snap * pm;
+    rot += face * (big ? 0.03 : 0.15) * snap * pm;
+    sx *= 1 - 0.05 * snap * pm; sy *= 1 + 0.06 * snap * pm;
+  }
+  // ⑤ 내려찍기(diveTel)
+  if (e.raidBoss && e.st === 'diveTel') {
+    const dur = Math.max(0.05, e.telDur || 1);
+    const raw = clamp(1 - (e.stT === undefined ? 0 : e.stT) / dur, 0, 1);
+    diveK = easeOutCubic(raw);
+    glow = Math.max(glow, diveK);
+  }
+  // ⑥ 페이즈 전환 펄스
+  if (e.pulseT > 0) {
+    pulseK = clamp(e.pulseT / Math.max(0.01, e.pulseDur || 0.55), 0, 1);
+    const swell = pulseK * pulseK * (3 - 2 * pulseK);
+    sx *= 1 + (big ? 0.07 : 0.12) * swell; sy *= 1 + (big ? 0.07 : 0.12) * swell;
+    oy -= (big ? 4 : 2.5) * swell;
+    glow = Math.max(glow, swell * 0.9);
+  }
+  // ⑦ 피격 흔들림 + 흰 플래시
+  const flashK = clamp((e.flash || 0) / 0.18, 0, 1);
+  const shakeX = flashK > 0 ? Math.sin(t * 74 + seed) * flashK * (big ? 6 : 3.2) : 0;
+  // ⑧ 4컷 일반 보스 분기 idle 상쇄 성분 되돌리기
+  if (isMfBoss) {
+    const ib0 = Math.sin(t * 2.9 + seed);
+    const isx0 = Math.sin(t * 1.9 + seed * 1.9), isy0 = Math.sin(t * 3.4 + seed * 0.6 + 0.8);
+    sx *= 1 + 0.045 * ib0; sy *= 1 + 0.060 * ib0;
+    ox += isx0 * 2.2; oy += isy0 * 1.2 - Math.max(0, ib0) * 0.6; rot += isx0 * 0.04;
+  }
+  return {
+    sx: Math.round(sx * 1000) / 1000, sy: Math.round(sy * 1000) / 1000, ox: Math.round((ox + shakeX) * 100) / 100, oy: Math.round(oy * 100) / 100,
+    rot: Math.round(rot * 1000) / 1000, glow: Math.round(glow * 100) / 100, windK: Math.round(windK * 100) / 100, lungeK: Math.round(lungeK * 100) / 100,
+    recoilK: Math.round(recoilK * 100) / 100, diveK: Math.round(diveK * 100) / 100, pulseK: Math.round(pulseK * 100) / 100,
+    flashK: Math.round(flashK * 100) / 100, breath: Math.round(breath * 100) / 100, state: e.st || 'idle', big: !!big
+  };
+}
+// v7.7 보스 모션 진단 — 한 시점의 실제 그림 변환 (drawEnemy/drawRaidBoss 와 같은 식)
+function v77BossPoseAt(e, t) {
+  e.t = t;
+  let sx = 1, sy = 1, ox = 0, oy = 0, rot = 0;
+  if (e.raidBoss) {
+    const rc = (typeof raidBossRect === 'function') ? raidBossRect(e.artKey) : null;
+    const bp = bossAnimPose(e); const vx = v57RaidPoseExtras(e, bp, rc, t);
+    sx = bp.sx * vx.sx; sy = bp.sy * vx.sy; ox = bp.ox + vx.ox; oy = bp.oy + vx.oy; rot = bp.rot + vx.rot;
+  } else if (e.kind === 'boss' && typeof mqMobFrameOf === 'function' && mqMobFrameOf(e) >= 0) {
+    const bp = bossAnimPose(e);
+    const bseed = (e.id || 0) * 1.37;
+    const ib = Math.sin(t * 2.9 + bseed), isx = Math.sin(t * 1.9 + bseed * 1.9), isy = Math.sin(t * 3.4 + bseed * 0.6 + 0.8);
+    const idleSx = 1 + 0.045 * ib, idleSy = 1 + 0.060 * ib;
+    const idleOx = isx * 2.2, idleOy = isy * 1.2 - Math.max(0, ib) * 0.6, idleRot = isx * 0.04;
+    sx = Math.round((bp.sx / idleSx) * 1000) / 1000; sy = Math.round((bp.sy / idleSy) * 1000) / 1000;
+    rot = Math.round((bp.rot - idleRot) * 1000) / 1000;
+    oy = -(bp.oy - idleOy) * 0.6; ox = bp.ox - idleOx;
+  } else {
+    const bp = bossAnimPose(e);
+    sx = bp.sx; sy = bp.sy; ox = bp.ox; oy = bp.oy; rot = bp.rot;
+  }
+  return { sx: Math.round(sx * 1000) / 1000, sy: Math.round(sy * 1000) / 1000, ox: Math.round(ox * 100) / 100, oy: Math.round(oy * 100) / 100, rot: Math.round(rot * 1000) / 1000 };
+}
+function v77BossMotionStats(e, sec) {
+  sec = sec || 2.4;
+  const o = { sx: [9, 0], sy: [9, 0], ox: [9e9, -9e9], oy: [9e9, -9e9], rot: [9e9, -9e9], frames: 0 };
+  const savedT = e.t;
+  for (let i = 0; i <= 60; i++) {
+    const t = savedT + (i / 60) * sec;
+    const p = v77BossPoseAt(e, t);
+    if (p.sx < o.sx[0]) o.sx[0] = p.sx; if (p.sx > o.sx[1]) o.sx[1] = p.sx;
+    if (p.sy < o.sy[0]) o.sy[0] = p.sy; if (p.sy > o.sy[1]) o.sy[1] = p.sy;
+    if (p.ox < o.ox[0]) o.ox[0] = p.ox; if (p.ox > o.ox[1]) o.ox[1] = p.ox;
+    if (p.oy < o.oy[0]) o.oy[0] = p.oy; if (p.oy > o.oy[1]) o.oy[1] = p.oy;
+    if (p.rot < o.rot[0]) o.rot[0] = p.rot; if (p.rot > o.rot[1]) o.rot[1] = p.rot;
+    o.frames++;
+  }
+  e.t = savedT;
+  o.sx = Math.round((o.sx[1] - o.sx[0]) * 1000) / 1000; o.sy = Math.round((o.sy[1] - o.sy[0]) * 1000) / 1000;
+  o.ox = Math.round((o.ox[1] - o.ox[0]) * 10) / 10; o.oy = Math.round((o.oy[1] - o.oy[0]) * 10) / 10;
+  o.rot = Math.round((o.rot[1] - o.rot[0]) * 1000) / 1000;
+  return o;
 }
 
 /* =====================================================================
