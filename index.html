@@ -30243,6 +30243,289 @@ if (typeof BOSS_WIND_STATES !== 'undefined') {
   else attach60();
 })();
 
+/* =====================================================================
+   v7.4 [#83] 지인 테스트 익명 로그 — Google Apps Script(구글 시트) 연결
+   ---------------------------------------------------------------------
+   · 송신 대상: GitHub Pages(location.hostname 이 *.github.io) 또는 URL 에 ?log=1 이 있을 때만
+       → 주현님 피클 미니앱·로컬 파일(file://) 플레이는 전송 0 (시트 오염 방지)
+   · 익명 ID: localStorage 'pd_uid' (8자 랜덤 · 개인정보 0건)
+   · 이벤트 5종 — 시트 '요약' 탭 수식과 1:1 일치:
+       1) prologue_done  프롤로그 4컷 끝까지 보기
+       2) prologue_skip  프롤로그 건너뛰기
+       3) run_start      런 시작 (무기계열 sword/bow/staff · 난이도 · 시작 층수 1)
+       4) run_end        사망 (층수 · 사망원인/보스명 · 누적 플레이초 · 부활 사용 여부)
+       5) revive_used   1회 부활 사용 (층수 · 무기계열)
+   · 모든 송신은 try/catch + fetch no-cors · 실패해도 게임 흐름·콘솔 에러 0
+   · 원본 세이브/플레이 로직 무변경 — 기존 함수 래핑(호출 전후 부가 기록)만 한다
+   · 로드 순서: 76_v60_override.js 다음 · 99_tail.html 전
+   ===================================================================== */
+(function () {
+  if (typeof window === 'undefined') return;
+
+  var PD_AN_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyYSWD2PDZ1zKZVVxyhH3Nv-ruO0wsBD4xRepLawd0qUsplcvzhxMDlOeVyFdKK30TFyg/exec';
+  var PD_AN_VER = 'v7.4';
+  var PD_AN_COL_CAUSE = 60;   // 시트 G열(사망원인_보스) 길이 제한과 동일
+
+  var pdAn = { playSec: 0, lastCause: '', lastHitT: -99, sending: false };
+
+  function pdAnIsEnabled() {
+    try {
+      var h = String(location.hostname || '').toLowerCase();
+      var s = String(location.search || '');
+      return /\.github\.io$/.test(h) || s.indexOf('log=1') >= 0;
+    } catch (e) { return false; }
+  }
+
+  function pdAnUid() {
+    try {
+      var u = localStorage.getItem('pd_uid');
+      if (u && /^[a-z0-9]{8}$/.test(u)) return u;
+      var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      var out = '';
+      try {
+        if (window.crypto && window.crypto.getRandomValues) {
+          var arr = new Uint8Array(8);
+          window.crypto.getRandomValues(arr);
+          for (var i = 0; i < 8; i++) out += chars.charAt(arr[i] % chars.length);
+        }
+      } catch (e2) { out = ''; }
+      if (out.length !== 8) {
+        out = '';
+        for (var j = 0; j < 8; j++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      try { localStorage.setItem('pd_uid', out); } catch (e3) { /* ignore */ }
+      return out;
+    } catch (e) { return 'anon0000'; }
+  }
+
+  function pdAnDevice() {
+    try {
+      var w = window.innerWidth || 0, h = window.innerHeight || 0;
+      var ua = navigator.userAgent || '';
+      var os = /iPhone|iPad|iPod/i.test(ua) ? 'ios' : (/Android/i.test(ua) ? 'android' : 'pc');
+      return os + '|' + w + 'x' + h;
+    } catch (e) { return 'unknown|0x0'; }
+  }
+
+  // 송신 1건 — 절대 throw 하지 않는다 (앱스크립트로 JSON 1건 POST · 응답은 안 기다림)
+  function pdAnSend(ev) {
+    try {
+      if (!pdAnIsEnabled()) return false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;   // 오프라인 — 조용히 건너뜀
+      if (!ev || !ev.event) return false;
+      var body = JSON.stringify({
+        time: new Date().toISOString(),
+        uid: pdAnUid(),
+        event: String(ev.event).slice(0, 40),
+        weapon: ev.weapon ? String(ev.weapon).slice(0, 24) : '',
+        diff: ev.diff ? String(ev.diff).slice(0, 24) : '',
+        floor: Number(ev.floor) || 0,
+        cause: ev.cause ? String(ev.cause).slice(0, PD_AN_COL_CAUSE) : '',
+        playSec: Math.max(0, Math.round(Number(ev.playSec) || 0)),
+        revive: Number(ev.revive) || 0,
+        ver: PD_AN_VER,
+        device: pdAnDevice()
+      });
+      try {
+        if (typeof fetch === 'function') {
+          var p = fetch(PD_AN_ENDPOINT, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: body,
+            keepalive: true
+          });
+          if (p && typeof p.catch === 'function') p.catch(function () { /* 무시 */ });
+          return true;
+        }
+      } catch (e1) { /* fallback */ }
+      try {
+        if (navigator && typeof navigator.sendBeacon === 'function') {
+          var blob = new Blob([body], { type: 'text/plain;charset=utf-8' });
+          return !!navigator.sendBeacon(PD_AN_ENDPOINT, blob);
+        }
+      } catch (e2) { /* ignore */ }
+      return false;
+    } catch (e) { return false; }
+  }
+
+  function pdAnCurFamily() {
+    try {
+      var P = (typeof G !== 'undefined') ? G.player : null;
+      if (!P || !P.weapon || !P.weapon.def) return '';
+      if (typeof starterFamilyOfWeapon === 'function') return starterFamilyOfWeapon(P.weapon.def.id);
+      return '';
+    } catch (e) { return ''; }
+  }
+
+  function pdAnEnemyName(e) {
+    try {
+      var nm = (e && e.def && e.def.name) ? String(e.def.name) : '';
+      if (!nm) return '';
+      if (e.miniBoss) return '중간보스 ' + nm;
+      if (e.kind === 'boss' || e.raidBoss) return '보스 ' + nm;
+      return nm;
+    } catch (e2) { return ''; }
+  }
+
+  // 피격 1회 기록 — 누가 때렸는지(근처 적 · 보스 · 환경 지대)만 기억
+  function pdAnNoteHit(sx, sy, opts) {
+    try {
+      if (typeof G === 'undefined') return;
+      pdAn.lastHitT = G.t || 0;
+      if (opts && opts.env) {
+        var P = G.player;
+        if (P && P.v63BurnT > 0) pdAn.lastCause = '환경: 용암 화상';
+        else if (P && P.v63PoisonT > 0) pdAn.lastCause = '환경: 독 웅덩이';
+        else pdAn.lastCause = '환경: 가시 함정';
+        return;
+      }
+      var list = G.enemies || [];
+      var best = null, bd = 1e9;
+      var hasPt = (typeof sx === 'number' && typeof sy === 'number' && isFinite(sx) && isFinite(sy));
+      for (var i = 0; i < list.length; i++) {
+        var e = list[i];
+        if (!e || e.dead) continue;
+        var d = hasPt ? Math.hypot(e.x - sx, e.y - sy) : 0;
+        if (d < bd) { bd = d; best = e; }
+      }
+      if (hasPt && best && bd <= 90) {
+        pdAn.lastCause = pdAnEnemyName(best);
+      } else if (G.boss && !G.boss.dead && G.boss.def && G.boss.def.name) {
+        pdAn.lastCause = pdAnEnemyName(G.boss);
+      } else if (G.miniBoss && !G.miniBoss.dead && G.miniBoss.def && G.miniBoss.def.name) {
+        pdAn.lastCause = pdAnEnemyName(G.miniBoss);
+      } else if (best) {
+        pdAn.lastCause = pdAnEnemyName(best) + (hasPt ? ' (원거리 공격)' : '');
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  // ---------- 1) 프롤로그 완료 / 건너뛰기 ----------
+  try {
+    if (typeof v70ClosePrologue === 'function') {
+      var pdOrigClosePrologue = v70ClosePrologue;
+      v70ClosePrologue = function (skipped) {
+        var wasActive = false;
+        try { wasActive = !!(typeof v70PrologueState !== 'undefined' && v70PrologueState && v70PrologueState.active); } catch (e) {}
+        var res = pdOrigClosePrologue.apply(this, arguments);
+        try {
+          if (wasActive) pdAnSend({ event: skipped ? 'prologue_skip' : 'prologue_done', floor: 0 });
+        } catch (e3) { /* ignore */ }
+        return res;
+      };
+    }
+  } catch (e) { /* ignore */ }
+
+  // ---------- 2) 런 시작 (무기계열 · 난이도 · 시작 층수) ----------
+  try {
+    if (typeof startRun === 'function') {
+      var pdOrigStartRun = startRun;
+      startRun = function (starterId) {
+        pdAn.playSec = 0; pdAn.lastCause = ''; pdAn.lastHitT = -99;
+        var res = pdOrigStartRun.apply(this, arguments);
+        try {
+          var sid = (starterId === 'sword' || starterId === 'bow' || starterId === 'staff') ? starterId
+            : ((typeof starterPref !== 'undefined' && (starterPref === 'bow' || starterPref === 'staff')) ? starterPref : 'sword');
+          pdAnSend({
+            event: 'run_start', weapon: sid, diff: (typeof G !== 'undefined' && G.diff) ? G.diff : '',
+            floor: (typeof G !== 'undefined' && G.floor) ? G.floor : 1
+          });
+        } catch (e) { /* ignore */ }
+        return res;
+      };
+    }
+  } catch (e) { /* ignore */ }
+
+  // ---------- 3) 플레이 시간 누적 (playing 상태의 update 호출 dt만) ----------
+  try {
+    if (typeof update === 'function') {
+      var pdOrigUpdate = update;
+      update = function (dt) {
+        try {
+          if (typeof G !== 'undefined' && G.state === 'playing') pdAn.playSec += (Number(dt) || 0);
+        } catch (e) {}
+        return pdOrigUpdate.apply(this, arguments);
+      };
+    }
+  } catch (e) { /* ignore */ }
+
+  // ---------- 4) 피격 원인 추적 (기존 피해 계산 100% 그대로 · 앞뒤로 기록만) ----------
+  try {
+    if (typeof hurtPlayer === 'function') {
+      var pdOrigHurtPlayer = hurtPlayer;
+      hurtPlayer = function (dmg, sx, sy, opts) {
+        try { if (typeof G !== 'undefined' && G.state === 'playing' && G.player) pdAnNoteHit(sx, sy, opts); } catch (e) {}
+        return pdOrigHurtPlayer.apply(this, arguments);
+      };
+    }
+  } catch (e) { /* ignore */ }
+  try {
+    if (typeof v67AbyssHurt === 'function') {
+      var pdOrigAbyssHurt = v67AbyssHurt;
+      v67AbyssHurt = function (P, dmg) {
+        try { if (P && P.hp - dmg <= 0) { pdAn.lastCause = '환경: 심연의 물(차오름)'; pdAn.lastHitT = (typeof G !== 'undefined') ? (G.t || 0) : 0; } } catch (e) {}
+        return pdOrigAbyssHurt.apply(this, arguments);
+      };
+    }
+  } catch (e) { /* ignore */ }
+
+  // ---------- 5) 사망 (run_end) ----------
+  try {
+    if (typeof onPlayerDead === 'function') {
+      var pdOrigOnPlayerDead = onPlayerDead;
+      onPlayerDead = function () {
+        var wasDead = false;
+        try { wasDead = (typeof G !== 'undefined' && G.state === 'dead'); } catch (e) {}
+        var res = pdOrigOnPlayerDead.apply(this, arguments);
+        try {
+          if (!wasDead && typeof G !== 'undefined') {
+            pdAnSend({
+              event: 'run_end',
+              weapon: pdAnCurFamily(),
+              diff: G.diff || '',
+              floor: G.floor || 0,
+              cause: pdAn.lastCause || '알 수 없음',
+              playSec: pdAn.playSec,
+              revive: G.reviveUsed ? 1 : 0
+            });
+          }
+        } catch (e2) { /* ignore */ }
+        return res;
+      };
+    }
+  } catch (e) { /* ignore */ }
+
+  // ---------- 6) 1회 부활 사용 (revive_used) ----------
+  try {
+    if (typeof v691ReviveHere === 'function') {
+      var pdOrigReviveHere = v691ReviveHere;
+      v691ReviveHere = function () {
+        var wasUsed = false;
+        try { wasUsed = !!(typeof G !== 'undefined' && G.reviveUsed); } catch (e) {}
+        var res = pdOrigReviveHere.apply(this, arguments);
+        try {
+          if (res === true && !wasUsed && typeof G !== 'undefined') {
+            pdAnSend({
+              event: 'revive_used', weapon: pdAnCurFamily(), diff: G.diff || '', floor: G.floor || 0
+            });
+          }
+        } catch (e2) { /* ignore */ }
+        return res;
+      };
+    }
+  } catch (e) { /* ignore */ }
+
+  // 검증용 핸들 (게임 로직과 무관)
+  try {
+    window.__pdAnalytics = {
+      endpoint: PD_AN_ENDPOINT, ver: PD_AN_VER,
+      enabled: pdAnIsEnabled, uid: pdAnUid, device: pdAnDevice,
+      send: pdAnSend, state: pdAn
+    };
+  } catch (e) { /* ignore */ }
+})();
+
 </script>
 </body>
 </html>
