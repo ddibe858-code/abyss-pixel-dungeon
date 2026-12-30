@@ -2478,6 +2478,22 @@ const Sound = (function () {
     skHoly: function () { tone(784, 0.12, 'triangle', 0.13); tone(988, 0.12, 'triangle', 0.13, 0, 0.07); tone(1319, 0.22, 'triangle', 0.14, 0, 0.14); tone(1568, 0.26, 'sine', 0.1, 0, 0.2); },
     skShadow: function () { noise(0.09, 800, 3200, 0.16, 'bandpass', 1.6, 0.04); noise(0.08, 3600, 700, 0.12, 'bandpass', 1.8, 0.12); tone(300, 0.16, 'sawtooth', 0.11, 90, 0.03); noise(0.1, 2400, 600, 0.1, 'bandpass', 1.2, 0.2); }
   };
+  // v7.4.2 [#85 렉 TOP3] 같은 sfx 이름이 40ms 이내 중복 호출되면 스킵 — 킬 10연발 순간 WebAudio 노드(오실레이터·필터·게인) 116회 폭주 차단
+  //   (vacCoin 은 호출부가 50ms 게임시간 간격으로 피치를 계단식으로 올려 부르는 사운드라 제외 — 손맛 유지)
+  const _v742SfxLast = {};
+  const V742_SFX_DEDUPE_MS = 40;
+  for (const _v742k in sfx) {
+    if (_v742k === 'vacCoin' || typeof sfx[_v742k] !== 'function') continue;
+    (function (name, fn) {
+      sfx[name] = function () {
+        const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        const prev = _v742SfxLast[name];
+        if (prev !== undefined && now - prev < V742_SFX_DEDUPE_MS) return;
+        _v742SfxLast[name] = now;
+        return fn.apply(this, arguments);
+      };
+    })(_v742k, sfx[_v742k]);
+  }
   return { sfx: sfx, resume: resume, ensure: ensure };
 })();
 
@@ -10573,14 +10589,33 @@ function v60SkillLockReason(weaponDef, skillId) {
   const nm = SKILL_DEFS[skillId] ? SKILL_DEFS[skillId].name : skillId;
   return '🔒 ' + nm + '은(는) ' + brName + ' 전용 스킬 — ' + need + '가 필요해요 (현재 무기: ' + v60WeaponClassLabel(weaponDef) + ')';
 }
+// v7.4.2 [#85] 저장된 pd_skill_id 보호 판정 — 유저가 해금·선택해 저장한 유효 스킬인가?
+//   LS 에 값이 없거나(미선택) SKILL_DEFS 에 없는 값·미해금 상태일 때만 false → 무기 기본 스킬 사용
+function v60SavedSkillValid() {
+  try {
+    const id = (typeof LS !== 'undefined' && LS) ? (LS.get('pd_skill_id', '') || '') : '';
+    if (!id) return false;
+    if (id === ABYSS_ART_ID) return (typeof isSkillUnlocked === 'function') ? !!isSkillUnlocked(id) : true;
+    if (!SKILL_DEFS[id]) return false;
+    return (typeof isSkillUnlocked === 'function') ? !!isSkillUnlocked(id) : true;
+  } catch (e) { return false; }
+}
 // 무기 교체/로드 후: 지금 장착 스킬이 이 무기와 맞지 않으면 그 무기군 기본 액티브로 자동 대체
+//   v7.4.2 [#85] 스킬 자동 교체 버그 수정 — 유저가 이미 해금·선택해 저장한 pd_skill_id 는 무기 교체·로드(recalcStats) 시에도 덮어쓰지 않는다
+//   (예전엔 resumeRun 이 기본 무기(rusty)로 makePlayer → recalcStats 후 실제 무기로 recalcStats 하면서 어떤 스킬이든 shadowrush 로 덮어썼다)
 function v60SyncSkillWithWeapon(weaponDef, write) {
   if (!weaponDef) return { changed: false, id: skillEquippedId, fallback: false };
+  // v7.4.2 [#85] 유저가 해금·선택해 저장한 유효한 pd_skill_id 는 무기 갈래와 달라도 덮어쓰지 않는다
+  if (v60SavedSkillValid()) return { changed: false, id: skillEquippedId, fallback: false };
+  // 기존 [N27] 규칙: 지금 장착 스킬이 이 무기 갈래에 맞으면 그대로
   if (v60SkillAllowedForWeapon(weaponDef, skillEquippedId)) return { changed: false, id: skillEquippedId, fallback: false };
   const from = skillEquippedId;
   const fb = v60DefaultSkillForWeapon(weaponDef);
+  if (from === fb) return { changed: false, id: fb, fallback: false };
   skillEquippedId = fb;
-  if (write !== false) { try { saveSkillState(); } catch (e) { /* ignore */ } }
+  // v7.4.2 [#85] 대체는 메모리에서만 — 여기서 saveSkillState() 를 부르면 로드 중 기본 무기(rusty)→실제 무기로 이어지는
+  //   recalcStats 2단계에서 첫 대체값(spin)이 pd_skill_id 로 먼저 저장되어 실제 무기 기본 스킬이 못 된다.
+  //   pd_skill_id 는 유저가 스킬을 해금·강화·장착·초기화 할 때(saveSkillState)만 저장된다.
   if (typeof updateSkillButton === 'function' && typeof G !== 'undefined' && G && G.player) updateSkillButton();
   return { changed: true, id: fb, fallback: true, from: from };
 }
@@ -16245,6 +16280,21 @@ function v74ApplyWeaponEpicSkill(ek, sid, L) {
   return L;
 }
 
+// ---------- v7.4.2 [#85 렉 TOP2] 같은 스킬 재발동 시 이전 전역 연출 정리 (최신 1겹만 유지) ----------
+//   「환영 절멸」·그림자 십자 섬광·분신 폭발 등은 지속 중 즉시 재발동(스킬 셋트로 쿨 0 등)되면 2~3겹이 동시에 겹쳐 그려졌다.
+//   같은 스킬의 이전 발동분(e.skid)만 정리해 최신 1겹만 남긴다 — 단일 발동 연출은 100% 동일.
+const V742_ULT_FX_TYPES = { skRoomUlt: 1, skShadowCross: 1, skShadowBurst: 1, skShadowSlash: 1, skShadowDash: 1 };
+function v742ClearPrevUltFx(skillId) {
+  if (!skillId || typeof G === 'undefined' || !G || !G.effects) return 0;
+  let removed = 0;
+  for (let i = G.effects.length - 1; i >= 0; i--) {
+    const e = G.effects[i];
+    if (!e || e.prev || !V742_ULT_FX_TYPES[e.type]) continue;
+    if (e.skid === skillId) { G.effects.splice(i, 1); removed++; }
+  }
+  return removed;
+}
+
 // ---------- 스킬 1회 발동(실전/시연 공용) ----------
 function v5RunSkill(def, lv, A, dir, base, preview) {
   const id = def.id;
@@ -16285,7 +16335,9 @@ function v5RunSkill(def, lv, A, dir, base, preview) {
     }
     return d;
   };
-  const fxBase = { lv: lv, tier: tier, evo: evo, color: def.color, core: def.core, dark: def.dark };
+  const fxBase = { lv: lv, tier: tier, evo: evo, color: def.color, core: def.core, dark: def.dark, skid: id };
+  // v7.4.2 [#85] 같은 스킬 재발동 — 이전 발동의 전역 연출 정리 (최신 1겹만 유지)
+  if (!preview) v742ClearPrevUltFx(id);
   // v5.2 — 스킬 타게팅 버그 수정: 거리 제한(170~180px)을 없애고 방 안의 가장 가까운 살아 있는 적을 목표로 삼는다
   //   (기존에는 적이 180px 밖에 있으면 스킬이 허공에 떨어져 "초반에 몬스터한테 안 떨어짐" 버그가 있었다)
   const aimTgt = v5NearestEnemy(A.x, A.y);
@@ -17536,6 +17588,96 @@ function drawArmorIcon(ctx, x, y, def, rc) {
   ctx.fillStyle = '#0a0716'; ctx.fillRect(x - 3, y - 7, 1, 1); ctx.fillRect(x + 2, y - 7, 1, 1);
 }
 
+// v7.4.2 [#85 렉 TOP1] 바닥 드롭 아이템 오프스크린 스프라이트 캐시
+//   매 프레임 한글 strokeText/fillText(이름·배지) + 빛기둥·받침대·아이콘·반짝임 fillRect 47~69개를 다시 그리던 것
+//   → 정적부는 종류·등급별로 1회만 구워 캐시하고 매 프레임은 정수 픽셀 drawImage(bob 이동만) 로 blit. (화질 100% 동일)
+const _v742ItemSpr = {};
+// 빛기둥: 알파 = min(0.9, (0.09+k·0.03)·pulse·(1+rank·0.45)) — pulse 를 16단계(0.4~0.8 · 간격 0.025)로 양자화해 굽는다
+//   (단일 스프라이드에 pulse 배율을 나중에 곱하면 min(0.9,…) 클램프가 걸리는 고등급 빛기둥이 어두워져 원본과 달라짐)
+function v742BeamSprite(color, rank, bh, lvl) {
+  const key = 'beam|' + color + '|' + rank + '|' + bh + '|' + lvl;
+  let cv = _v742ItemSpr[key]; if (cv) return cv;
+  const p = 0.4 + lvl * (0.4 / 15);
+  cv = document.createElement('canvas'); cv.width = 10; cv.height = bh;
+  const c = cv.getContext('2d'); c.fillStyle = color;
+  const beamN = 6 + rank * 2;
+  for (let k = 0; k < beamN; k++) {
+    const hh = bh - k * (bh / beamN);
+    c.globalAlpha = Math.min(0.9, (0.09 + k * 0.03) * p * (1 + rank * 0.45));
+    c.fillRect(Math.round(k * 0.6), bh - hh, Math.max(2, 10 - k), hh);
+  }
+  _v742ItemSpr[key] = cv; return cv;
+}
+function v742BeamLevel(pulse) {
+  const l = Math.round((pulse - 0.4) / 0.4 * 15);
+  return l < 0 ? 0 : (l > 15 ? 15 : l);
+}
+function v742HaloSprite(color, rank) {
+  const key = 'halo|' + color + '|' + rank;
+  let o = _v742ItemSpr[key]; if (o) return o;
+  const rx = 14 + rank * 3, ry = 4.5 + rank;
+  const hx = Math.ceil(rx) + 2, hy = Math.ceil(ry) + 2;
+  const cv = document.createElement('canvas'); cv.width = hx * 2; cv.height = hy * 2;
+  const c = cv.getContext('2d');
+  c.fillStyle = color; c.beginPath(); c.ellipse(hx, hy + 2, rx, ry, 0, 0, Math.PI * 2); c.fill();
+  o = { cv: cv, hx: hx, hy: hy };
+  _v742ItemSpr[key] = o; return o;
+}
+function v742PedSprite(color) {
+  const key = 'ped|' + color;
+  let cv = _v742ItemSpr[key]; if (cv) return cv;
+  cv = document.createElement('canvas'); cv.width = 20; cv.height = 7;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#0c0818'; c.fillRect(0, 0, 20, 7);
+  c.fillStyle = color; c.fillRect(1, 0, 18, 2);
+  c.fillStyle = '#3a3160'; c.fillRect(1, 2, 18, 4);
+  c.fillStyle = '#1d1638'; c.fillRect(1, 6, 18, 1);
+  _v742ItemSpr[key] = cv; return cv;
+}
+function v742ArrowSprite(color) {
+  const key = 'arrow|' + color;
+  let cv = _v742ItemSpr[key]; if (cv) return cv;
+  cv = document.createElement('canvas'); cv.width = 5; cv.height = 3;
+  const c = cv.getContext('2d'); c.fillStyle = color;
+  c.fillRect(0, 0, 5, 1); c.fillRect(1, 1, 3, 1); c.fillRect(2, 2, 1, 1);
+  _v742ItemSpr[key] = cv; return cv;
+}
+function v742SparkSprite(color, big) {
+  const key = 'spark|' + color + '|' + (big ? 2 : 1);
+  let cv = _v742ItemSpr[key]; if (cv) return cv;
+  cv = document.createElement('canvas'); cv.width = big ? 4 : 3; cv.height = 2;
+  const c = cv.getContext('2d'); c.fillStyle = color;
+  if (big) { c.fillRect(1, 0, 2, 2); c.fillRect(0, 1, 4, 1); }
+  else { c.fillRect(1, 0, 1, 1); c.fillRect(0, 1, 3, 1); }
+  _v742ItemSpr[key] = cv; return cv;
+}
+// 아이콘 48×48 (중심 = 아이콘 기준점 x, iy-5) — 발광 원 + 무기/방어구/반지 도트 아이콘을 1회 굽는다
+function v742ItemIconSprite(item, rc) {
+  const key = 'icon|' + item.kind + '|' + item.def.id + '|' + (rc ? rc.color : '');
+  let cv = _v742ItemSpr[key]; if (cv) return cv;
+  cv = document.createElement('canvas'); cv.width = 48; cv.height = 48;
+  const c = cv.getContext('2d');
+  c.translate(24, 24);
+  if (item.kind === 'weapon') drawWeaponIcon(c, 0, 5, item.def, rc);
+  else if (item.kind === 'armor') drawArmorIcon(c, 0, 5, item.def, rc);
+  else drawRingIcon(c, 0, 5, rc, item.def);
+  _v742ItemSpr[key] = cv; return cv;
+}
+function v742ItemVisual(it, item, rc, rank, bh, badge) {
+  const sig = rc.color + '|' + rank + '|' + item.kind + '|' + item.def.id + '|' + badge;
+  let c = it._v742;
+  if (c && c.sig === sig) return c;
+  c = { sig: sig, beamCv: null, beamLv: -1, haloCv: null, haloHX: 0, haloHY: 0,
+    pedCv: v742PedSprite(rc.color), iconCv: v742ItemIconSprite(item, rc),
+    nameSp: v58TextSprite(item.def.name, rc.color, 9, 0),
+    badgeSp: badge.trim() ? v58TextSprite(badge, '#fff6dc', 7, 0) : null,
+    arrowCv: v742ArrowSprite(rc.color),
+    sparkW1: v742SparkSprite('#ffffff', false), sparkW2: v742SparkSprite('#ffffff', true),
+    sparkC1: v742SparkSprite(rc.color, false), sparkC2: v742SparkSprite(rc.color, true) };
+  if (rank >= 1) { const hs = v742HaloSprite(rc.color, rank); c.haloCv = hs.cv; c.haloHX = hs.hx; c.haloHY = hs.hy; }
+  it._v742 = c;
+  return c;
+}
 function drawItemPedestal(ctx, it) {
   if (it.vacStarted) drawVacTrail(ctx, it, '#ffe9a8');
   const item = it.item, rc = equipRarityOf(item);
@@ -17545,23 +17687,21 @@ function drawItemPedestal(ctx, it) {
   const pulse = 0.6 + Math.sin(it.t * 5 + it.x) * 0.2;
   // v2.4 — rarity light pillar: taller & brighter for rare / epic / legend (the 'oh!' moment when it drops)
   const bh = rank === 0 ? 46 : rank === 1 ? 82 : rank === 2 ? 112 : 146;
-  const beamN = 6 + rank * 2;
-  for (let k = 0; k < beamN; k++) {
-    const hh = bh - k * (bh / beamN);
-    ctx.globalAlpha = Math.min(0.9, (0.09 + k * 0.03) * pulse * (1 + rank * 0.45));
-    ctx.fillStyle = rc.color;
-    ctx.fillRect(x - 5 + Math.round(k * 0.6), y - 6 - hh, Math.max(2, 10 - k), hh);
-  }
+  // v3.3 — 바닥 드롭에도 현재 등급·강화·조각 진행 배지(문자열이 바뀔 때만 스프라이트 재베이크)
+  const badge = (typeof equipBadgeText === 'function' ? equipBadgeText(item.def.id) : '') + '  ' + (typeof equipShardBadge === 'function' ? equipShardBadge(item.def.id) : '');
+  const c = v742ItemVisual(it, item, rc, rank, bh, badge);
+  // 빛기둥 (pulse 16단계 캐시 — 원본 밝기 곡선·0.9 클램프 그대로)
+  const bLv = v742BeamLevel(pulse);
+  if (c.beamLv !== bLv) { c.beamLv = bLv; c.beamCv = v742BeamSprite(rc.color, rank, bh, bLv); }
+  ctx.globalAlpha = 1;
+  ctx.drawImage(c.beamCv, x - 5, y - 6 - bh);
   if (rank >= 1) {
     // glowing floor halo under the pedestal
-    ctx.save();
     ctx.globalAlpha = 0.35 + pulse * 0.3;
-    ctx.fillStyle = rc.color;
-    ctx.beginPath(); ctx.ellipse(x, y + 2, 14 + rank * 3, 4.5 + rank, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+    ctx.drawImage(c.haloCv, x - c.haloHX, y - c.haloHY);
   }
   ctx.globalAlpha = 1;
-  // rising sparkles (deterministic per item position, pure cosmetic)
+  // rising sparkles (deterministic per item position, pure cosmetic) — 3×2/4×2 미니 스프라이트 blit
   if (rank >= 1) {
     const n = 3 + rank * 3;
     for (let s = 0; s < n; s++) {
@@ -17569,39 +17709,24 @@ function drawItemPedestal(ctx, it) {
       const sx = x + Math.round(Math.sin(s * 2.3 + it.t * 2.2) * (7 + rank * 2));
       const sy = y - 8 - Math.round(ph * (bh * 0.8));
       ctx.globalAlpha = (1 - ph) * 0.9;
-      ctx.fillStyle = s % 2 ? '#ffffff' : rc.color;
-      const ss = ph < 0.15 ? 2 : 1;
-      ctx.fillRect(sx, sy, ss, ss); ctx.fillRect(sx - 1, sy + 1, ss + 2, 1);
+      const bigSp = ph < 0.15;
+      ctx.drawImage(s % 2 ? (bigSp ? c.sparkW2 : c.sparkW1) : (bigSp ? c.sparkC2 : c.sparkC1), sx - 1, sy);
     }
     ctx.globalAlpha = 1;
   }
   // pedestal
-  ctx.fillStyle = '#0c0818'; ctx.fillRect(x - 10, y - 3, 20, 7);
-  ctx.fillStyle = rc.color; ctx.fillRect(x - 9, y - 3, 18, 2);
-  ctx.fillStyle = '#3a3160'; ctx.fillRect(x - 9, y - 1, 18, 4);
-  ctx.fillStyle = '#1d1638'; ctx.fillRect(x - 9, y + 3, 18, 1);
+  ctx.drawImage(c.pedCv, x - 10, y - 3);
   // icon
   const iy = y - 9 + Math.round(bob);
-  if (item.kind === 'weapon') drawWeaponIcon(ctx, x, iy, item.def, rc);
-  else if (item.kind === 'armor') drawArmorIcon(ctx, x, iy, item.def, rc);
-  else drawRingIcon(ctx, x, iy, rc, item.def);
-  // name label + v3.3 승급/강화 배지([희귀 +3] · 조각 4/9) + arrow
-  ctx.font = 'bold 9px "Galmuri11", "Pretendard", sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.drawImage(c.iconCv, x - 24, iy - 29);
+  // name label + v3.3 승급/강화 배지([희귀 +3] · 조각 4/9) + arrow — v58TextSprite 캐시 스프라이트 blit
   const ly = y - 56 - rank * 12 + Math.round(bob * 0.4);
-  ctx.lineWidth = 3; ctx.strokeStyle = '#0a0716'; ctx.strokeText(item.def.name, x, ly);
-  ctx.fillStyle = rc.color; ctx.fillText(item.def.name, x, ly);
-  // v3.3 — 바닥 드롭에도 현재 등급·강화·조각 진행 배지를 또렷하게
-  const badge = (typeof equipBadgeText === 'function' ? equipBadgeText(item.def.id) : '') + '  ' + (typeof equipShardBadge === 'function' ? equipShardBadge(item.def.id) : '');
-  if (badge.trim()) {
-    ctx.font = 'bold 7px "Galmuri11", "Pretendard", sans-serif';
-    ctx.lineWidth = 3; ctx.strokeStyle = '#0a0716';
-    ctx.strokeText(badge, x, ly + 9);
-    ctx.fillStyle = '#fff6dc'; ctx.fillText(badge, x, ly + 9);
-  }
+  const ns = c.nameSp;
+  ctx.drawImage(ns.cv, x - Math.round(ns.w / 2), ly - ns.by);
+  const bs = c.badgeSp;
+  if (bs) ctx.drawImage(bs.cv, x - Math.round(bs.w / 2), ly + 9 - bs.by);
   const ay = ly + 3 + Math.round(Math.sin(it.t * 6) * 1.5);
-  ctx.fillStyle = rc.color;
-  ctx.fillRect(x - 2, ay, 5, 1); ctx.fillRect(x - 1, ay + 1, 3, 1); ctx.fillRect(x, ay + 2, 1, 1);
+  ctx.drawImage(c.arrowCv, x - 2, ay);
 }
 
 // v6.9.3 [P0-4] 안전지대(safezone) 정적 도트 격자 + 초록 링 오프스크린 캐시
@@ -20512,13 +20637,39 @@ function drawLance(ctx, e, p) {
   ctx.restore();
 }
 
+// v7.4.2 [#85 렉 TOP2] drawParticles — 파티클 fillRect 164개/프레임 → (색 × 알파 8단계) 경로 배치 fill
+//   매 프레임 globalAlpha·fillStyle 을 164번 바꾸며 fillRect 하던 것 → 색별로 한 번에 묶어 fill (알파는 0.125 단위 양자화 · 오차 ≤0.06)
+const _v742PartBuf = { map: new Map(), used: [] };
 function drawParticles(ctx) {
-  for (let i = 0; i < G.particles.length; i++) {
-    const p = G.particles[i];
-    ctx.globalAlpha = clamp(p.life / p.max * 1.4, 0, 1);
-    ctx.fillStyle = p.color;
-    ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+  const list = G.particles;
+  if (!list.length) return;
+  const map = _v742PartBuf.map, used = _v742PartBuf.used;
+  used.length = 0;
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i];
+    const a = p.max > 0 ? p.life / p.max * 1.4 : 1;
+    if (a <= 0) continue;
+    const lvl = a >= 1 ? 7 : (a * 8) | 0;
+    let arr = map.get(p.color);
+    if (!arr) { arr = [null, null, null, null, null, null, null, null]; map.set(p.color, arr); used.push(p.color); }
+    let b = arr[lvl];
+    if (!b) { b = arr[lvl] = []; }
+    const n = b.length;
+    b[n] = Math.round(p.x); b[n + 1] = Math.round(p.y); b[n + 2] = p.size; b[n + 3] = p.size;
   }
+  for (let u = 0; u < used.length; u++) {
+    const color = used[u], arr = map.get(color);
+    ctx.fillStyle = color;
+    for (let l = 0; l < 8; l++) {
+      const b = arr[l]; if (!b || !b.length) continue;
+      ctx.globalAlpha = l === 7 ? 1 : (l + 0.5) / 8;
+      ctx.beginPath();
+      for (let k = 0; k < b.length; k += 4) ctx.rect(b[k], b[k + 1], b[k + 2], b[k + 3]);
+      ctx.fill();
+      b.length = 0;
+    }
+  }
+  used.length = 0;
   ctx.globalAlpha = 1;
 }
 
@@ -20588,8 +20739,38 @@ function drawTexts(ctx) {
     let sc = 1;
     if (t.pop) sc = 1 + (t.big >= 2 ? 0.7 : 0.45) * Math.sin(clamp(t.t / 0.18, 0, 1) * Math.PI);
     const px2 = t.big >= 2 ? 15 : (t.big ? 11 : 9);
-    // v7.2 [렉 TOP1] 숫자 문자열은 비트맵 아틀라스 글리프를 조립한 스프라이트 — measureText·strokeText churn 0 (히트 시 drawImage 1회 그대로)
-    const o = (typeof v72IsNumText === 'function' && v72IsNumText(t.txt)) ? v72NumStrSprite(t.txt, t.color, px2, t.big) : v58TextSprite(t.txt, t.color, px2, t.big);
+    // v7.4.2 [#85 렉 TOP3] 숫자 텍스트는 v72NumAtlas 글리프를 직접 drawImage 합성 — 문자열별 새 캐시버스 생성·캐시 thrash·GC 0
+    //   (화면 출력은 v72NumStrSprite 스프라이트와 픽셀 동일 — 같은 아틀라스 글리프를 같은 정수 좌표에 이어 붙임)
+    if (typeof v72IsNumText === 'function' && typeof v72NumAtlas === 'function' && v72IsNumText(t.txt)) {
+      const at = v72NumAtlas(t.color, px2, t.big);
+      const txt = t.txt;
+      let tw = 0;
+      for (let c = 0; c < txt.length; c++) tw += at.adv[txt.charAt(c)];
+      const half = Math.round(Math.max(4, Math.ceil(tw) + 8) / 2);
+      if (sc !== 1) {
+        ctx.save();
+        ctx.translate(Math.round(t.x), Math.round(t.y));
+        ctx.scale(sc, sc);
+        let pen = 4;
+        for (let c = 0; c < txt.length; c++) {
+          const ch = txt.charAt(c), cell = at.cells[ch];
+          ctx.drawImage(at.cv, cell.x, 0, cell.w, at.h, -half + Math.round(pen) - at.px, -at.by, cell.w, at.h);
+          pen += at.adv[ch];
+        }
+        ctx.restore();
+      } else {
+        const bx = Math.round(t.x) - half, gy = Math.round(t.y) - at.by;
+        let pen = 4;
+        for (let c = 0; c < txt.length; c++) {
+          const ch = txt.charAt(c), cell = at.cells[ch];
+          ctx.drawImage(at.cv, cell.x, 0, cell.w, at.h, bx + Math.round(pen) - at.px, gy, cell.w, at.h);
+          pen += at.adv[ch];
+        }
+      }
+      continue;
+    }
+    const o = (typeof v58TextSprite === 'function') ? v58TextSprite(t.txt, t.color, px2, t.big) : null;
+    if (!o) continue;
     if (sc !== 1) {
       ctx.save();
       ctx.translate(Math.round(t.x), Math.round(t.y));
@@ -21518,30 +21699,48 @@ function drawSkLightPillar(ctx, e, p) {
 }
 
 // ---------- ⑥ 그림자 난무 ----------
+// v7.4.2 [#85 렉 TOP2] 대시 잔상 블록 3색 fillRect 96개/프레임 → (색 × 밝기 8단계) 경로 배치 fill
+//   밝기 프로파일 0.35+0.55·sin(uπ) 를 8단계(간격 0.069 · 육안 구분 불가)로 나눠 같은 색·단계 블록을 한 경로에 모아 fill
+const V742_DASH_LV = 8;
+const _v742DashBuf = (function () { const mk = function () { const a = []; for (let i = 0; i < V742_DASH_LV; i++) a.push([]); return a; }; return { D: mk(), M: mk(), C: mk() }; })();
 function drawSkShadowDash(ctx, e, p) {
   const tier = e.tier || skillTierOf(e.lv || 1);
   const fade = clamp(p / 0.08, 0, 1) * clamp((1 - p) / 0.35, 0, 1);
   ctx.save();
   const n = 12 + tier * 2 + Math.floor((e.lv || 1) / 4);
+  const bD = _v742DashBuf.D, bM = _v742DashBuf.M, bC = _v742DashBuf.C;
+  for (let l = 0; l < V742_DASH_LV; l++) { bD[l].length = 0; bM[l].length = 0; bC[l].length = 0; }
   for (let i = 0; i < n; i++) {
     const u = i / n;
     const x = e.x0 + (e.x1 - e.x0) * u, y = e.y0 + (e.y1 - e.y0) * u;
     const w = 5 + Math.sin(u * Math.PI) * (4 + tier);
-    ctx.globalAlpha = fade * (0.35 + 0.55 * Math.sin(u * Math.PI));
-    ctx.fillStyle = e.evo ? '#ffd15c' : (e.dark || '#2a1e5a');
-    ctx.fillRect(Math.round(x - w), Math.round(y - 3), Math.round(w * 2), 6);
-    ctx.fillStyle = e.color;
-    ctx.fillRect(Math.round(x - w * 0.7), Math.round(y - 1), Math.round(w * 1.4), 2);
-    ctx.fillStyle = e.core;
-    ctx.fillRect(Math.round(x - 2), Math.round(y - 1), 4, 2);
+    const lv = Math.min(V742_DASH_LV - 1, Math.floor(Math.sin(u * Math.PI) * V742_DASH_LV));   // 0.35+0.55·sin(uπ) 밝기 단계
+    let a = bD[lv]; a.push(Math.round(x - w), Math.round(y - 3), Math.round(w * 2), 6);
+    a = bM[lv]; a.push(Math.round(x - w * 0.7), Math.round(y - 1), Math.round(w * 1.4), 2);
+    a = bC[lv]; a.push(Math.round(x - 2), Math.round(y - 1), 4, 2);
   }
-  // 출발·도착 잔상 블록
+  const fillBuckets = function (buckets, col) {
+    ctx.fillStyle = col;
+    for (let l = 0; l < V742_DASH_LV; l++) {
+      const b = buckets[l]; if (!b.length) continue;
+      ctx.globalAlpha = fade * (0.35 + (l + 0.5) / V742_DASH_LV * 0.55);
+      ctx.beginPath();
+      for (let k = 0; k < b.length; k += 4) ctx.rect(b[k], b[k + 1], b[k + 2], b[k + 3]);
+      ctx.fill();
+    }
+  };
+  fillBuckets(bD, e.evo ? '#ffd15c' : (e.dark || '#2a1e5a'));
+  fillBuckets(bM, e.color);
+  fillBuckets(bC, e.core);
+  // 출발·도착 잔상 블록 — 같은 알파(fade×0.8) 한 색이라 경로 1회 fill
   ctx.globalAlpha = fade * 0.8;
   ctx.fillStyle = e.color;
+  ctx.beginPath();
   for (let k = 0; k < 3 + tier; k++) {
-    ctx.fillRect(Math.round(e.x1 - 8 - k * 5), Math.round(e.y1 - 10 + k * 4), 4 - (k % 2), 8);
-    if (tier >= 3) ctx.fillRect(Math.round(e.x0 + k * 4), Math.round(e.y0 - 8 - k * 2), 3, 5);
+    ctx.rect(Math.round(e.x1 - 8 - k * 5), Math.round(e.y1 - 10 + k * 4), 4 - (k % 2), 8);
+    if (tier >= 3) ctx.rect(Math.round(e.x0 + k * 4), Math.round(e.y0 - 8 - k * 2), 3, 5);
   }
+  ctx.fill();
   ctx.restore();
 }
 function drawSkShadowSlash(ctx, e, p) {
@@ -29694,7 +29893,8 @@ function advanceTime(rawDt) {
   const spd = (meta.speed === 1.5) ? 1.5 : 1;
   if (spd > 1) {
     const total = rawDt * spd;
-    const steps = Math.max(1, Math.ceil(total / 0.02));
+    // v7.4.2 [#85 렉] 서브스텝 상한 2회 — 프레임 ≥26.7ms일 때 update 3회로 느려질수록 더 느려지는 악순환 방지 (dt는 rawDt ≤0.04 안전 클램프 유지 → 최대 0.03s)
+    const steps = Math.max(1, Math.min(2, Math.ceil(total / 0.02)));
     const stepDt = total / steps;
     for (let i = 0; i < steps; i++) {
       if (G.state !== 'playing') break;
