@@ -1589,15 +1589,18 @@
   body.tut-mode #hudStack { z-index:60; }
   body.tut-mode #toast { top: 24%; }   /* 연습 방: 토스트가 코치 배너를 가리지 않게 아래로 */
 
-  /* ===== v7.1 1층 힌트 배너 → v7.3 [#78] 1~5층 반짝반짝 스킬 안내 배너 (탭하면 닫힘 · 6층부터 자동 숨김) ===== */
-  #f1Hint { position:absolute; left:50%; top: calc(max(6px, env(safe-area-inset-top)) + 118px); transform:translate(-50%,-6px); z-index:47;
+  /* ===== v7.1 1층 힌트 배너 → v7.3 [#78] 1~5층 반짝반짝 안내 배너 → v7.4.1 [#84] 2문구 교대 + 클릭 가로채기 수정 =====
+     z-index 47 → 39: 오버레이(.overlay = 40 · 사망/랭킹·가방·스킬·스탯·패시브·상인)보다 항상 아래 → 모달·사망 화면 버튼을 절대 가로채지 않음 */
+  #f1Hint { position:absolute; left:50%; top: calc(max(6px, env(safe-area-inset-top)) + 118px); transform:translate(-50%,-6px); z-index:39;
     display:flex; align-items:center; gap:6px; width:max-content; max-width:calc(100vw - 16px); padding:5px 10px;
     background:linear-gradient(180deg, rgba(34,22,68,.95), rgba(16,11,32,.95)); border:2px solid #ffd15c;
     box-shadow:0 3px 0 #0a0716, inset 0 0 0 1px rgba(255,225,138,.4);
     color:#fff6dc; font-size:11.5px; font-weight:700; line-height:1.35; word-break:keep-all;
     opacity:0; transition:opacity .22s, transform .22s; cursor:pointer; pointer-events:auto; }
   #f1Hint.show { opacity:1; transform:translate(-50%,0); }
-  #f1Hint .f1h-txt { flex:1 1 auto; text-align:left; display:flex; flex-direction:column; gap:1px; }
+  #f1Hint[hidden], #f1Hint:not(.show) { pointer-events:none !important; }   /* v7.4.1 [#84] 닫힌 배너는 클릭을 가로채지 않음 */
+  #f1Hint .f1h-txt { flex:1 1 auto; text-align:left; display:flex; flex-direction:column; gap:1px; transition:opacity .22s ease; }
+  #f1Hint .f1h-txt.f1h-fade { opacity:0; }   /* v7.4.1 [#84] 문구 교대 페이드 아웃 */
   #f1Hint .f1h-main { font-size:12px; font-weight:800; letter-spacing:-.1px; color:#fff6dc; line-height:1.25;
     text-shadow:0 0 6px rgba(255,209,92,.9), 0 0 12px rgba(164,92,255,.7); }
   #f1Hint .f1h-sub { font-size:9px; font-weight:600; color:#c9bff0; line-height:1.2; }
@@ -1745,7 +1748,7 @@
   <div id="hurtFlash"></div>
   <div id="toast"></div>
   <!-- ================= v7.1 1층 힌트 배너 → v7.3 [#78] 1~5층 반짝반짝 스킬 안내 배너 ================= -->
-  <div id="f1Hint" hidden role="status"><span class="f1h-spark s1" aria-hidden="true">✦</span><span class="f1h-txt" id="f1HintTxt"><b class="f1h-main">더블탭하시면 스킬이 나가요!</b><span class="f1h-sub">드래그 이동 · 멈추면 자동 공격</span></span><span class="f1h-spark s2" aria-hidden="true">✦</span></div>
+  <div id="f1Hint" hidden role="status"><span class="f1h-spark s1" aria-hidden="true">✦</span><span class="f1h-txt" id="f1HintTxt"><b class="f1h-main">더블탭하면 스킬이 나가요!</b><span class="f1h-sub">드래그 이동 · 멈추면 자동 공격</span></span><span class="f1h-spark s2" aria-hidden="true">✦</span></div>
   <div id="skillPreviewBar" hidden></div>
   <div id="pvTip" hidden></div>
   <div id="stepBanner" hidden></div>
@@ -11769,6 +11772,8 @@ function enterFloor(floor, opts) {
   // v4.5 — 10층 진입 시 조각 안내 배너 (세션당 1회 · 첫 조각 획득 안내와 같은 내용)
   if (G.floor === 10 && typeof maybeShowShardGuideBanner === 'function') maybeShowShardGuideBanner('floor10');
   // v7.1 1층 힌트 배너 → v7.3 [#78] 1~5층 반짝반짝 스킬 안내 배너 (층 이동 시 자동 닫힘 → 1~5층만 다시 표시 · 6층부터 숨김)
+  // v7.4.1 [#84] 새 층 진입: 문구 ①부터 · 탭 닫힘 해제
+  if (typeof v741HintResetForFloor === 'function') v741HintResetForFloor();
   if (typeof v71HideFloor1Hint === 'function') v71HideFloor1Hint();
   if (G.floor >= 1 && G.floor <= 5 && typeof v71MaybeShowFloor1Hint === 'function') v71MaybeShowFloor1Hint();
   if (!opts.noSave) saveRunSnapshot();
@@ -29063,50 +29068,161 @@ function v71StatNoteHtml() {
 
 // =====================================================================
 // v7.1 — 1층 힌트 배너 → v7.3 [#78] 1~5층 반짝반짝 스킬 안내 배너
-//   · 문구: ✨ 더블탭하시면 스킬이 나가요! ✨  (보조: 드래그 이동 · 멈추면 자동 공격)
-//   · 1~5층에서는 계속 표시(타이머 없음) · 6층부터 자동 숨김(enterFloor 가 매 층 숨긴 뒤 1~5층만 다시 표시)
+//        → v7.4.1 [#84] 2문구 교대(3.6초 간격 부드러운 페이드) + 사망/모달 클릭 가로채기 버그 수정
+//   · 문구 2종 교대:
+//       ① 더블탭하면 스킬이 나가요!  (보조: 드래그 이동 · 멈추면 자동 공격)
+//       ② 습득한 아이템은 가방에서 확인해주세요!  (보조: 장착·승급·세트 효과는 우측 하단 가방!)
+//   · 1~5층에서 표시 · 6층부터 자동 숨김 · 탭하면 즉시 닫힘(그 층에서는 다시 안 뜸 · 다음 층 진입 시 리셋)
+//   · 표시 조건(v7.4.1): G.state === 'playing' 이고 어떤 오버레이(사망·일시정지·가방·스킬·스탯·패시브·상인 등)도 열려 있지 않을 때만
+//     → 매 프레임 v741HintTick 이 확인해 조건이 깨지면 즉시 숨김(hidden + pointer-events:none) → 사망 화면 버튼 클릭 가로채기 0
 //   · 반짝반짝: CSS @keyframes — 금빛/보랏빛 글로우 펄스 + 별 반짝임 (opacity / box-shadow / text-shadow 만 · 레이아웃 리플로우 0)
-//   · 탭하면 즉시 닫힘 · pd_f1_hint_done(구 1회 게이트)은 표시 조건에서 제외 (기존 세이브에도 다시 보임)
 // =====================================================================
-const V71_F1_HINT_TEXT = '✨ 더블탭하시면 스킬이 나가요! ✨';
+const V71_F1_HINT_TEXT = '✨ 더블탭하면 스킬이 나가요! ✨';
 const V71_F1_HINT_MS = 10000;
-const V73_HINT_MAIN = '더블탭하시면 스킬이 나가요!';
-const V73_HINT_SUB = '드래그 이동 · 멈추면 자동 공격';
+const V741_HINT_MSGS = [
+  { main: '더블탭하면 스킬이 나가요!', sub: '드래그 이동 · 멈추면 자동 공격' },
+  { main: '습득한 아이템은 가방에서 확인해주세요!', sub: '장착·승급·세트 효과는 우측 하단 가방!' }
+];
+const V73_HINT_MAIN = V741_HINT_MSGS[0].main;
+const V73_HINT_SUB = V741_HINT_MSGS[0].sub;
 const V73_HINT_LAST_FLOOR = 5;
+const V741_HINT_SWAP_MS = 3600;   // 3.5~4초 간격 교대
+const V741_HINT_FADE_MS = 220;    // 부드러운 페이드 아웃 → 문구 교체 → 페이드 인
 let v71F1HintTimer = null;
+let v741HintIdx = 0;
+let v741HintSwapT = null;
+let v741HintFadeT = null;
+let v741HintDismissed = false;    // 탭해서 닫음 → 그 층에서는 다시 표시 안 함(다음 층 진입 시 리셋)
 function v71Floor1HintSeen() { return LS.get('pd_f1_hint_done', '') === '1'; }
 function v71Floor1HintVisible() { const el = document.getElementById('f1Hint'); return !!(el && !el.hidden); }
-function v73FloorHintShouldShow() { return (typeof G !== 'undefined' && G && G.state === 'playing' && G.player && G.floor >= 1 && G.floor <= V73_HINT_LAST_FLOOR); }
+function v741AnyOverlayOpen() {
+  if (typeof OVERLAYS !== 'undefined' && OVERLAYS && OVERLAYS.length) {
+    for (let i = 0; i < OVERLAYS.length; i++) {
+      const o = document.getElementById(OVERLAYS[i]);
+      if (o && !o.hidden) return true;
+    }
+  }
+  return false;
+}
+function v73FloorHintShouldShow() {
+  if (typeof G === 'undefined' || !G || G.state !== 'playing' || !G.player) return false;
+  if (!(G.floor >= 1 && G.floor <= V73_HINT_LAST_FLOOR)) return false;
+  if (v741AnyOverlayOpen()) return false;   // v7.4.1 [#84] 사망·일시정지·가방·스킬·스탯·패시브·상인 등 오버레이 위에 뜨지 않음
+  return true;
+}
 function v73HintInnerHtml() {
+  const m = V741_HINT_MSGS[v741HintIdx] || V741_HINT_MSGS[0];
   return '<span class="f1h-spark s1" aria-hidden="true">✦</span>' +
-    '<span class="f1h-txt" id="f1HintTxt"><b class="f1h-main">' + V73_HINT_MAIN + '</b><span class="f1h-sub">' + V73_HINT_SUB + '</span></span>' +
+    '<span class="f1h-txt" id="f1HintTxt"><b class="f1h-main">' + m.main + '</b><span class="f1h-sub">' + m.sub + '</span></span>' +
     '<span class="f1h-spark s2" aria-hidden="true">✦</span>';
+}
+function v741HintClearTimers() {
+  if (v741HintSwapT) { clearTimeout(v741HintSwapT); v741HintSwapT = null; }
+  if (v741HintFadeT) { clearTimeout(v741HintFadeT); v741HintFadeT = null; }
+}
+function v741HintApplyText(idx) {
+  const el = document.getElementById('f1Hint');
+  if (!el) return;
+  const m = V741_HINT_MSGS[idx] || V741_HINT_MSGS[0];
+  const main = el.querySelector('.f1h-main'), sub = el.querySelector('.f1h-sub');
+  if (main) main.textContent = m.main;
+  if (sub) sub.textContent = m.sub;
+  el.dataset.msg = String(idx);
+}
+function v741HintSchedule() {
+  if (v741HintSwapT) { clearTimeout(v741HintSwapT); v741HintSwapT = null; }
+  v741HintSwapT = setTimeout(v741HintNext, V741_HINT_SWAP_MS);
+}
+function v741HintNext() {
+  v741HintSwapT = null;
+  const el = document.getElementById('f1Hint');
+  if (!el || el.hidden || !v73FloorHintShouldShow()) return;
+  const txt = el.querySelector('.f1h-txt');
+  if (txt) txt.classList.add('f1h-fade');
+  if (v741HintFadeT) clearTimeout(v741HintFadeT);
+  v741HintFadeT = setTimeout(function () {
+    v741HintFadeT = null;
+    const el2 = document.getElementById('f1Hint');
+    if (!el2 || el2.hidden || !v73FloorHintShouldShow()) return;
+    v741HintIdx = (v741HintIdx + 1) % V741_HINT_MSGS.length;
+    v741HintApplyText(v741HintIdx);
+    const t2 = el2.querySelector('.f1h-txt');
+    if (t2) t2.classList.remove('f1h-fade');
+    v741HintSchedule();
+  }, V741_HINT_FADE_MS);
+}
+function v741HintResetForFloor() {
+  // 층 진입 시: 문구 ①부터 다시 시작 · 탭 닫힘 해제
+  v741HintClearTimers();
+  v741HintIdx = 0;
+  v741HintDismissed = false;
+  const el = document.getElementById('f1Hint');
+  if (el) {
+    const txt = el.querySelector('.f1h-txt');
+    if (txt) txt.classList.remove('f1h-fade');
+    if (el.querySelector('.f1h-main')) v741HintApplyText(0);
+  }
 }
 function v71HideFloor1Hint() {
   if (v71F1HintTimer) { clearTimeout(v71F1HintTimer); v71F1HintTimer = null; }
+  v741HintClearTimers();
   const el = document.getElementById('f1Hint');
-  if (el) { el.classList.remove('show', 'sparkle'); el.hidden = true; }
+  if (el) {
+    el.classList.remove('show', 'sparkle');
+    const txt = el.querySelector('.f1h-txt'); if (txt) txt.classList.remove('f1h-fade');
+    el.hidden = true;
+    el.style.pointerEvents = 'none';   // v7.4.1 [#84] 닫힌 배너가 사망 화면 버튼 클릭을 가로채지 않게 보장
+  }
 }
 function v71MaybeShowFloor1Hint() {
-  // v7.3 [#78] 1~5층이면 반짝이는 스킬 안내 배너를 계속 표시 (타이머·pd_f1_hint_done 게이트 없음)
-  if (!v73FloorHintShouldShow()) { v71HideFloor1Hint(); return false; }
+  // v7.3 [#78] 1~5층이면 반짝이는 안내 배너 표시 · v7.4.1 [#84] 플레이 중 + 오버레이 없음 + 탭 닫힘 아님일 때만
+  if (!v73FloorHintShouldShow() || v741HintDismissed) { v71HideFloor1Hint(); return false; }
   const el = document.getElementById('f1Hint');
   if (!el) return false;
   if (el.dataset.v73 !== '1' || !el.querySelector('.f1h-main')) { el.innerHTML = v73HintInnerHtml(); el.dataset.v73 = '1'; }
+  v741HintApplyText(v741HintIdx);
   // v7.3 [#78] 상단 HUD 바로 아래에 붙여 HUD 를 가리지 않게 배치 (HUD 높이는 패시브 칩 줄에 따라 달라지므로 동적으로 계산)
   try { const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0; if (hb > 0) el.style.top = Math.round(hb + 4) + 'px'; } catch (e) { /* ignore */ }
   el.hidden = false;
+  el.style.pointerEvents = '';
   el.classList.add('show', 'sparkle');
   try { if (G.floor === 1) LS.set('pd_f1_hint_done', '1'); } catch (e) { /* ignore */ }
   if (v71F1HintTimer) { clearTimeout(v71F1HintTimer); v71F1HintTimer = null; }
+  if (!v741HintSwapT && !v741HintFadeT) v741HintSchedule();
   return true;
+}
+// v7.4.1 [#84] 매 프레임(70_main.js frame) 가벼운 감시 — 표시 조건이 깨지면 즉시 숨김, 조건이 돌아오면 다시 표시
+//   · 이미 표시 중이고 조건 유지 → DOM 쓰기 0 (문구 교대는 타이머가 담당)
+function v741HintTick() {
+  const el = document.getElementById('f1Hint');
+  if (!el) return;
+  const should = v73FloorHintShouldShow() && !v741HintDismissed;
+  if (!should) { if (!el.hidden) v71HideFloor1Hint(); return; }
+  if (el.hidden) v71MaybeShowFloor1Hint();
 }
 function v71InitFloor1Hint() {
   const el = document.getElementById('f1Hint');
   if (!el) return;
-  const close = function (e) { if (e && e.stopPropagation) e.stopPropagation(); v71HideFloor1Hint(); };
+  const close = function (e) { if (e && e.stopPropagation) e.stopPropagation(); v741HintDismissed = true; v71HideFloor1Hint(); };
   el.addEventListener('pointerdown', close);
   el.addEventListener('click', close);
+}
+// v7.4.1 [#84] 검증용 상태 핸들
+if (typeof window !== 'undefined') {
+  window.__v741Hint = function () {
+    const el = document.getElementById('f1Hint');
+    const main = el ? el.querySelector('.f1h-main') : null;
+    const sub = el ? el.querySelector('.f1h-sub') : null;
+    const txt = el ? el.querySelector('.f1h-txt') : null;
+    return {
+      hidden: !el || el.hidden, idx: v741HintIdx, msg: el ? (el.dataset.msg || null) : null, dismissed: v741HintDismissed,
+      main: main ? main.textContent : '', sub: sub ? sub.textContent : '',
+      fade: !!(txt && txt.classList.contains('f1h-fade')), showClass: !!(el && el.classList.contains('show')),
+      sparkle: !!(el && el.classList.contains('sparkle')),
+      pe: el ? getComputedStyle(el).pointerEvents : null,
+      swapMs: V741_HINT_SWAP_MS, fadeMs: V741_HINT_FADE_MS
+    };
+  };
 }
 // =====================================================================
 // v7.1 [#70] 완전 초기화 — 첫 시작 상태 플래그 제거 (프롤로그·1층 힌트·가방 첫 안내)
@@ -29599,6 +29715,7 @@ function frame(ts) {
   const rawDt = Math.min(0.04, Math.max(0.001, (ts - lastTs) / 1000));
   lastTs = ts;
   advanceTime(rawDt);
+  if (typeof v741HintTick === 'function') v741HintTick();   // v7.4.1 [#84] 힌트 배너 표시 조건 감시(사망·모달 시 즉시 숨김)
   if (G.state === 'playing') {
     const P = G.player;
     if (P && (ts - v58HudSyncT) >= 80) {
