@@ -5981,7 +5981,10 @@ function pickMicroPassiveId(p) {
   // v7.4 [M3] 공속/이속 60% 캡 도달 시 5층 누적 패시브에서도 aspd/move 제외 (#69 4대 잠금 통일)
   if (!p && typeof G !== 'undefined' && G && G.player) p = G.player;   // 인자 없이 부를 때는 현재 플레이어 기준
   let keys = MICRO_KEYS;
-  if (p && typeof v71AspdCapped === 'function' && typeof v71MoveCapped === 'function') {
+  if (p && typeof v711AspdLocked === 'function' && typeof v711MoveLocked === 'function') {
+    const aCap = v711AspdLocked(p, p.passives), mCap = v711MoveLocked(p, p.passives);   // v7.10 (#93-1) 영구 풀+런 최대 잠재치 기준 잠금
+    if (aCap || mCap) keys = MICRO_KEYS.filter(function (k) { return !((aCap && k === 'aspd') || (mCap && k === 'move')); });
+  } else if (p && typeof v71AspdCapped === 'function' && typeof v71MoveCapped === 'function') {
     const aCap = v71AspdCapped(p, p.passives), mCap = v71MoveCapped(p, p.passives);
     if (aCap || mCap) keys = MICRO_KEYS.filter(function (k) { return !((aCap && k === 'aspd') || (mCap && k === 'move')); });
   }
@@ -6131,7 +6134,7 @@ const WEAPON_DEFS = {
   },
   starblade: {
     kind: 'weapon', id: 'starblade', name: '별빛 표창', icon: '✴️', rarity: 'epic', wclass: 'throwing',
-    dmg: 6, range: 30, arc: 70, cd: 0.18, kb: 45, blade: '#b9c8ff', arcCol: '#e8f0ff',
+    dmg: 6, range: 30, arc: 70, cd: 0.30, kb: 45, blade: '#b9c8ff', arcCol: '#e8f0ff',   // v7.10 (#93-3) 0.18 → 0.30: 0.30×0.40 = 0.12초 하한과 정확히 맞물림
     ranged: true, boltRange: 260, projKind: 'throwing', pierceCount: 1, ricochet: 0.45, ricochetR: 90,
     fx: '별빛 관통 — 관통 1 · 명중 시 별빛이 튕겨 90px 내 다른 적에게 45% 피해',
     skill: { id: 'starstorm', name: '표창 폭풍', icon: '✴️', cd: 4.5, desc: '회전하며 주변 적들에게 표창을 난사한다' }
@@ -6150,7 +6153,7 @@ const WEAPON_DEFS = {
   },
   twinblade: {
     kind: 'weapon', id: 'twinblade', name: '그림자 쌍검', icon: '⚔️', rarity: 'epic', wclass: 'melee',
-    dmg: 14, range: 36, arc: 100, cd: 0.221, kb: 40, blade: '#6a5a9a', arcCol: '#d0c8ff',
+    dmg: 14, range: 36, arc: 100, cd: 0.32, kb: 40, blade: '#6a5a9a', arcCol: '#d0c8ff',   // v7.10 (#93-3) 0.221 → 0.32
     shadowExtra: 0.60, fx: '그림자 연격 — 3타째 그림자 분신이 추가 타격(60% 피해)',
     skill: { id: 'shadowflurry', name: '그림자 난무', icon: '⚔️', cd: 4, desc: '전방을 초고속으로 연속 베어내며 돌진한다' }
   },
@@ -6179,7 +6182,7 @@ const WEAPON_DEFS = {
   },
   thunderrapier: {
     kind: 'weapon', id: 'thunderrapier', name: '뇌광 레이피어', icon: '⚡', rarity: 'epic', wclass: 'melee', isNew: true,
-    dmg: 11, range: 34, arc: 70, cd: 0.26, kb: 50, blade: '#ffe35c', arcCol: '#fff7c2',
+    dmg: 11, range: 34, arc: 70, cd: 0.31, kb: 50, blade: '#ffe35c', arcCol: '#fff7c2',   // v7.10 (#93-3) 0.26 → 0.31
     shockEvery: 4, shockDur: 0.6,
     fx: '감전 연타 — 4타마다 0.6초 감전(받는 피해 +10%)',
     skill: { id: 'chain', name: '연쇄 번개', icon: '⚡', cd: 4.5, desc: '주변 적에게 번개가 연쇄로 튄다' }
@@ -6207,7 +6210,7 @@ const WEAPON_DEFS = {
   },
   venomdagger: {
     kind: 'weapon', id: 'venomdagger', name: '독니 단검', icon: '🗡️', rarity: 'rare', wclass: 'melee', isNew: true,
-    dmg: 9, range: 26, arc: 80, cd: 0.24, kb: 40, blade: '#7ee06a', arcCol: '#c8ff9a',
+    dmg: 9, range: 26, arc: 80, cd: 0.32, kb: 40, blade: '#7ee06a', arcCol: '#c8ff9a',   // v7.10 (#93-3) 0.24 → 0.32
     poison: 0.40, poisonDur: 3, killHeal: 1,
     fx: '맹독 — 3초 독(초당 40% 피해) · 처치 시 12% 확률 체력 +1 (쿨 1.6초)',
     skill: { id: 'shadowflurry', name: '그림자 난무', icon: '⚔️', cd: 4, desc: '연속으로 빠르게 베어낸다' }
@@ -8409,7 +8412,7 @@ const SKILL_TREE_NODES = [
   { id: 'meteor',     branch: 'elemental', tier: 2, kind: 'active',  name: '화염 유성우',  dot: 'meteor',     effect: '화염구 낙하 · 균열 폭발 · Lv.5에서 5연 유성 + 맵 전체 「심연의 태양 폭발」', short: '화염구 낙하 · 균열 폭발' },
   { id: 'e_chain',    branch: 'elemental', tier: 3, kind: 'passive', name: '연쇄 마력',    dot: 'comboAwake', effect: '스킬 명중 시 20% 확률 연쇄 폭발(스킬 피해 50% + 10%/Lv)', short: '스킬 명중 20% 연쇄 폭발' },
   { id: 'thunder',    branch: 'elemental', tier: 4, kind: 'active',  name: '연쇄 뇌격',    dot: 'thunder',    effect: '번개 기둥 2연타 · 연쇄 번개 · Lv.5에서 낙뢰 폭풍 + 맵 전체 「천둥 폭풍」', short: '번개 기둥 · 연쇄 번개' },
-  { id: 'e_gale',     branch: 'elemental', tier: 5, kind: 'passive', name: '광풍 가속',    dot: 'gale',       effect: '스킬 사용 후 3초간 공속 +8%/Lv · 이동 +4%/Lv', short: '스킬 후 3초 공속·이동 +' },
+  { id: 'e_gale',     branch: 'elemental', tier: 5, kind: 'passive', name: '광풍 가속',    dot: 'gale',       effect: '스킬 사용 후 3초간 피해 +8%/Lv · 이동 +4%/Lv', short: '스킬 후 3초 피해 +8%/Lv · 이동' },
   { id: 'frostwall',  branch: 'elemental', tier: 6, kind: 'active',  name: '빙하 창벽',    dot: 'frostwall',  effect: '얼음 송곳 솟구침 · 둔화 · Lv.5에서 12개 빙결 + 맵 전체 「절대 영도」', short: '얼음 송곳 · 둔화' },
   { id: 'e_swift',    branch: 'elemental', tier: 7, kind: 'passive', name: '빠른 영창',    dot: 'swift',      effect: '스킬 쿨 -5%/Lv · 스킬 판정 범위 +5%/Lv', short: '스킬 쿨 -5%/Lv · 범위 +5%/Lv' },
   { id: 'e_mastery',  branch: 'elemental', tier: 8, kind: 'passive', name: '원소 지배',    dot: 'multi',      effect: '스킬이 원소 파편 3개 추가 발사(파편 20%/Lv) · 스킬 피해 +8%/Lv', short: '원소 파편 3개 · 스킬 피해 +8%/Lv' },
@@ -8789,7 +8792,7 @@ function v56TreeBonus() {
   lv = treePassiveLv('w_slayer');  if (lv) { b.bossDmg += 0.10 * lv; b.atkPct += 0.04 * lv; }
   lv = treePassiveLv('e_affinity'); if (lv) { b.skillCdMul *= Math.max(0.5, 1 - 0.04 * lv); b.skillDmg += 0.05 * lv; }
   lv = treePassiveLv('e_chain');   if (lv) { b.chainChance = 0.20; b.chainMul = 0.50 + 0.10 * lv; }
-  lv = treePassiveLv('e_gale');    if (lv) { b.galeAspd += 0.08 * lv; b.galeMove += 0.04 * lv; }
+  lv = treePassiveLv('e_gale');    if (lv) { b.galeMove += 0.04 * lv; }   // v7.10 (#93-1) 광풍 가속 공속 +8%/Lv → 스킬 후 3초 피해 +8%/Lv (V711_GALE_DMG_PER_LV · playerDmgMul)
   lv = treePassiveLv('e_swift');   if (lv) { b.skillCdMul *= Math.max(0.5, 1 - 0.05 * lv); b.skillRangeMul *= 1 + 0.05 * lv; }
   lv = treePassiveLv('e_mastery'); if (lv) { b.masterShardN = 3; b.masterShardMul = 0.20 * lv; b.skillDmg += 0.08 * lv; }
   lv = treePassiveLv('d_adapt');   if (lv) { b.crit += 0.04 * lv; b.speed += 0.03 * lv; }
@@ -8830,7 +8833,8 @@ function v56ApplyStats(p, d) {
   }
   // v6.0 [N20·N29] 장비 세트 2세트/3세트 스탯 보너스 (실스탯 반영)
   if (typeof v60ApplySetStats === 'function') v60ApplySetStats(p, d);
-  p.skillDmgMul = Math.max(1, 1 + (d.skillDmg || 0));
+  // v7.10 (#93-3) 스킬 피해 배율 상한 ×3.0 (1 + skillDmg ≤ 3.0) — 유리 로브·대마도사 등 스택으로 넘치지 않게
+  p.skillDmgMul = Math.min((typeof V711_SKILLDMG_CAP === 'number') ? V711_SKILLDMG_CAP : 3.0, Math.max(1, 1 + (d.skillDmg || 0)));
   p.skillRangeMul = tb.skillRangeMul || 1;
   p.elemDmg = d.elemDmg || null;
   p.burnBonus = d.burnBonus || 0;
@@ -9445,7 +9449,7 @@ function v57ApplyHiddenStats(p) {
   if (atkMul !== 1) p.atkMul *= atkMul;
   if (dmgTakenMul !== 1) p.dmgTakenMul *= dmgTakenMul;
   if (skillCdMul !== 1) p.skillCdMul *= skillCdMul;
-  if (skillDmgAdd) p.skillDmgMul = Math.max(1, (p.skillDmgMul || 1) + skillDmgAdd);
+  if (skillDmgAdd) p.skillDmgMul = Math.min((typeof V711_SKILLDMG_CAP === 'number') ? V711_SKILLDMG_CAP : 3.0, Math.max(1, (p.skillDmgMul || 1) + skillDmgAdd));   // v7.10 (#93-3) 스킬 피해 상한 ×3.0
   if (bossMul !== 1) p.bossSlayer *= bossMul;
   p.v57Hidden = { maxHpAdd: maxHpAdd, atkMul: atkMul, dmgTakenMul: dmgTakenMul, skillCdMul: skillCdMul, skillDmgAdd: skillDmgAdd, bossMul: bossMul };
   return p.v57Hidden;
@@ -11309,6 +11313,8 @@ function playerDmgMul(p) {
   if (p.treeBonus && p.treeBonus.furyAtk && p.maxHp > 0 && p.hp <= p.maxHp * 0.40) m *= (1 + p.treeBonus.furyAtk);
   // v7.1 [#68] 「마력 충전」 — 스킬 사용 후 3초간 주는 피해 +10%/스택 (구 「신속」 키 swift 재사용)
   if (pv.swift && p.v71SkillBuffT > 0) m *= (1 + 0.05 * pv.swift);   // v7.3 [#73] +10% → +5%/스택
+  // v7.10 (#93-1) 광풍 가속 — 스킬 사용 후 3초 주는 피해 +8%/Lv (공속 +8%/Lv 가 60% 캡에 먹혀 0 효과가 되던 것을 교체)
+  if (p.treeGaleT > 0 && typeof v711GaleDmgMul === 'function') m *= v711GaleDmgMul(p);
   return m;
 }
 function ringModsOf(ring) { return ring && ring.def && ring.def.mods ? ring.def.mods : {}; }
@@ -13581,7 +13587,9 @@ function legacyUseSkill() {
   const pf = skillFxOf(def.id);
   const dir = aimDir(P, meta.oneHand ? Math.max(78, autoSkillRange(def)) : 78);
   P.facing = dir;
-  const skCd = sk.cd * (P.skillCdMul || 1);
+  const skCdRaw = sk.cd * (P.skillCdMul || 1);
+  // v7.10 (#93-2) 스킬 쿨 하한 ×0.40 — 쿨감 스택을 아무리 쌓아도 5초 스킬은 2.0초 밑으로 내려가지 않는다
+  const skCd = Math.max(sk.cd * ((typeof V711_SKILL_CD_FLOOR === 'number') ? V711_SKILL_CD_FLOOR : 0.40), skCdRaw);
   P.skillCdMax = skCd; P.skillCd = skCd;
   if (typeof v71OnSkillCast === 'function') v71OnSkillCast(P);   // v7.1 [#68] 「마력 충전」 — 스킬 사용 후 3초
   const base = weaponDmgOf(w) * playerDmgMul(P);
@@ -14967,8 +14975,9 @@ function rollPassiveChoices() {
   const tierW = { common: band[0], rare: band[1], epic: band[2] };
   const avail = [];
   // v7.1 [#69] 4대 차단 규칙 ①② — 합산 공속 60% 도달 → 공속 패시브(신속한 손놀림·광풍) 출현 제외 / 합산 이속 60% 도달 → 이속 패시브(가벼운 발놀림) 출현 제외
-  const aspdCap = (typeof v71AspdCapped === 'function') && v71AspdCapped(P, P.passives);
-  const moveCap = (typeof v71MoveCapped === 'function') && v71MoveCapped(P, P.passives);
+  // v7.10 (#93-1) 판정을 '영구 풀 + 런 패시브 최대 잠재치' 기준으로 고정 — 새 런(NG+·어려움)에서도 잠금 유지
+  const aspdCap = (typeof v711AspdLocked === 'function') ? v711AspdLocked(P, P.passives) : ((typeof v71AspdCapped === 'function') && v71AspdCapped(P, P.passives));
+  const moveCap = (typeof v711MoveLocked === 'function') ? v711MoveLocked(P, P.passives) : ((typeof v71MoveCapped === 'function') && v71MoveCapped(P, P.passives));
   for (const k in PASSIVES) {
     const n = P.passives[k] || 0;
     if (n >= PASSIVES[k].max) continue;
@@ -16929,7 +16938,9 @@ function castEquippedSkill() {
   const params = skillParamsOf(id, lv);
   // v5.6 — 무기군 × 스킬트리 갈래 시너지: 같은 갈래 스킬이면 피해 +15% · 쿨 -10%
   const syn = (typeof v56SkillSynergyMul === 'function') ? v56SkillSynergyMul(P, id) : { mul: 1, cdMul: 1, active: false, branch: null, label: '' };
-  const skCd = params.cd * (P.skillCdMul || 1) * (syn.cdMul || 1);
+  const skCdRaw = params.cd * (P.skillCdMul || 1) * (syn.cdMul || 1);
+  // v7.10 (#93-2) 스킬 쿨 하한 ×0.40 — 반지·로브·트리·세트·micro 를 전부 쌓아도 5초 스킬은 2.0초 미만으로 줄지 않는다
+  const skCd = Math.max(params.cd * ((typeof V711_SKILL_CD_FLOOR === 'number') ? V711_SKILL_CD_FLOOR : 0.40), skCdRaw);
   P.skillCdMax = skCd; P.skillCd = skCd;
   P.inv = Math.max(P.inv, SKILL_INVULN);
   // v5.6 — 스킬 피해 배율(스킬트리 패시브·속성 로브·원소 시너지 버프) · 속성별 방어구 배율 · 무기×트리 시너지
@@ -25534,12 +25545,16 @@ function renderShop() {
   // v7.1 [#69] 스탯창 안내 — "공속·이속은 오직 단련(스탯)과 패시브로만! (최대 60%)" + 현재 합산
   if (typeof v71StatNoteHtml === 'function') html += v71StatNoteHtml();
   const capP = (typeof v71CurrentPlayer === 'function') ? v71CurrentPlayer() : null;
+  // v7.10 (#93-1) 잠금 판정 문맥 — 인게임은 G.player, 타이틀은 저장 런 스냅샷(pd_run_save) → 두 화면이 같은 숫자·같은 MAX 를 보여준다
+  const capC = (typeof v711LockCtx === 'function') ? v711LockCtx() : { p: capP, pv: capP ? capP.passives : {} };
   for (let i = 0; i < UPGRADE_DEFS.length; i++) {
     const it = UPGRADE_DEFS[i];
     const lv = meta[it.key] || 0;
     // v7.1 [#69] 4대 차단 규칙 ③④ — 합산 공속/이속 60% 도달 → 스탯창 강화 버튼 잠금 (MAX)
-    const capLock = (it.key === 'aspd' && typeof v71AspdCapped === 'function' && v71AspdCapped(capP))
-      || (it.key === 'move' && typeof v71MoveCapped === 'function' && v71MoveCapped(capP));
+    // v7.10 (#93-1) 합산이 아니라 '영구 풀 + 런 패시브 최대 잠재치' 로 판정 → 새 런(NG+·어려움)에서도 잠금 유지
+    const capLock = (it.key === 'aspd' && typeof v711AspdLocked === 'function' && v711AspdLocked(capC.p, capC.pv))
+      || (it.key === 'move' && typeof v711MoveLocked === 'function' && v711MoveLocked(capC.p, capC.pv));
+    const capPot = capLock ? (it.key === 'aspd' ? v711AspdPotential(capC.p, capC.pv) : v711MovePotential(capC.p, capC.pv)) : 0;
     const maxed = capLock || (!it.infinite && lv >= it.max);
     const cost = maxed ? 0 : v62MetaCost(it.key, lv);
     const can = !maxed && meta.wallet >= cost;
@@ -25549,7 +25564,7 @@ function renderShop() {
     const minusKey = (it.key === 'aspd' || it.key === 'dodge');
     const curTxt = (Math.abs(curPct) < 0.05) ? '0%' : ((minusKey ? '−' : '+') + v64FmtPct(curPct) + '%');
     const stepHtml = capLock
-      ? '<div class="si-step si-max">MAX · 합산 ' + (it.key === 'aspd' ? '공속' : '이속') + ' 60% 도달</div>'
+      ? '<div class="si-step si-max">MAX · 잠재 ' + (it.key === 'aspd' ? '공속 −' : '이속 +') + v71R2(Math.min(V71_SPEED_CAP, capPot)) + '% (런 패시브 최대 포함 60% 도달)</div>'
       : (maxed ? '<div class="si-step si-max">MAX</div>' : ('<div class="si-step">현재 <b>' + curTxt + '</b> · 1회 <b>+' + v64StepText(stepPct) + '%</b></div>'));
     html += '<div class="shop-item' + (capLock ? ' si-cap' : '') + '" data-shop-key="' + it.key + '">' +
       '<div class="si-ico">' + it.icon + '</div>' +
@@ -25576,9 +25591,10 @@ function buyUpgrade(key) {
   for (let i = 0; i < UPGRADE_DEFS.length; i++) if (UPGRADE_DEFS[i].key === key) it = UPGRADE_DEFS[i];
   if (!it) return;
   // v7.1 [#69] 4대 차단 규칙 ③④ — 합산 60% 도달 시 골드 소비 방지 (버튼 잠금 + 호출 가드)
-  const capP = (typeof v71CurrentPlayer === 'function') ? v71CurrentPlayer() : null;
-  if (key === 'aspd' && typeof v71AspdCapped === 'function' && v71AspdCapped(capP)) { toast('⚡ 공속 합산 60% 도달 — MAX (더 강화할 수 없어요)', 1400); try { Sound.sfx.locked(); } catch (e) { /* ignore */ } return; }
-  if (key === 'move' && typeof v71MoveCapped === 'function' && v71MoveCapped(capP)) { toast('👟 이속 합산 60% 도달 — MAX (더 강화할 수 없어요)', 1400); try { Sound.sfx.locked(); } catch (e) { /* ignore */ } return; }
+  // v7.10 (#93-1) 영구 풀 + 런 패시브 최대 잠재치 기준 잠금 (타이틀에서도 저장 런 문맥으로 같은 판정)
+  const capC = (typeof v711LockCtx === 'function') ? v711LockCtx() : { p: (typeof v71CurrentPlayer === 'function') ? v71CurrentPlayer() : null, pv: null };
+  if (key === 'aspd' && typeof v711AspdLocked === 'function' && v711AspdLocked(capC.p, capC.pv)) { toast('⚡ 공속 합산 60% 도달 — MAX (더 강화할 수 없어요)', 1400); try { Sound.sfx.locked(); } catch (e) { /* ignore */ } return; }
+  if (key === 'move' && typeof v711MoveLocked === 'function' && v711MoveLocked(capC.p, capC.pv)) { toast('👟 이속 합산 60% 도달 — MAX (더 강화할 수 없어요)', 1400); try { Sound.sfx.locked(); } catch (e) { /* ignore */ } return; }
   const lv = meta[it.key] || 0;
   if (!it.infinite && lv >= it.max) return;
   const cost = v62MetaCost(it.key, lv);
@@ -29368,7 +29384,7 @@ const V71_MOVE_CAP = 1.60;                // ×1.60 = 이동 속도 +60% 하드 
 // v7.2.1 [#72] 런 패시브(3택) 속도 수치 2% 미만 하향 — aspd 6→1.5 · gale 8→1.5 · move 6→1.5 (스택당 %p · PASSIVES 설명 문구와 1:1)
 const V71_PASSIVE_ASPD_PCT = { aspd: 1.5, gale: 1.5 };   // 런 패시브 스택당 공속 단축 %p
 const V71_PASSIVE_MOVE_PCT = { move: 1.5 };            // 런 패시브 스택당 이속 증가 %p (#68 하나로 통합)
-const V71_TREE_ASPD_PCT = { w_combo: 6, e_gale: 8 }; // 스킬트리 패시브 레벨당 공속 %p (e_gale = 스킬 사용 후 3초)
+const V71_TREE_ASPD_PCT = { w_combo: 6, e_gale: 0 }; // 스킬트리 패시브 레벨당 공속 %p — v7.10 (#93-1) e_gale 8→0 (공속은 캡에 먹혀 0 효과 → 스킬 후 3초 피해 +8%/Lv 로 교체: V711_GALE_DMG_PER_LV)
 const V71_TREE_MOVE_PCT = { d_adapt: 3, e_gale: 4 }; // 스킬트리 패시브 레벨당 이속 %p
 const V71_MICRO_ASPD_PCT = 0.75;          // 영구 누적 '공속 증가' 스택당 %p — v7.3 [#73] ×0.5 (1.5 → 0.75)
 const V71_MICRO_MOVE_PCT = 1;             // 영구 누적 '이동속도 증가' 스택당 %p — v7.3 [#73] ×0.5 (2 → 1)
@@ -29419,21 +29435,76 @@ function v71MoveSpeedMul(p, pv) { return Math.min(V71_MOVE_CAP, 1 + v71MovePct(p
 // v7.1 [#68] 「마력 충전」 — 스킬 발동 시 3초 버프 타이머 시작 (castEquippedSkill · legacyUseSkill 공통)
 function v71OnSkillCast(p) { if (p && p.passives && p.passives.swift) p.v71SkillBuffT = 3.0; }
 
-// 스탯창 상단 안내 + 현재 합산 요약 (v7.1 [#69] 문구)
+// 스탯창 상단 안내 + 현재 합산 요약 (v7.1 [#69] 문구 · v7.10 #93-1 잠금은 영구 풀+런 최대 잠재치 기준)
 function v71CurrentPlayer() { return (typeof G !== 'undefined' && G && G.player && (G.state === 'paused' || G.state === 'playing')) ? G.player : null; }
 function v71StatNoteHtml() {
-  const P = v71CurrentPlayer();
-  const a = v71AspdParts(P, P ? P.passives : {});
-  const m = v71MoveParts(P, P ? P.passives : {});
+  const C = v711LockCtx();
+  const P = C.p, pv = C.pv;
+  const a = v71AspdParts(P, pv);
+  const m = v71MoveParts(P, pv);
   const aSum = v71PartsSum(a), mSum = v71PartsSum(m);
-  const aCap = aSum >= V71_SPEED_CAP - 1e-6, mCap = mSum >= V71_SPEED_CAP - 1e-6;
+  const aPot = v711AspdPotential(P, pv), mPot = v711MovePotential(P, pv);
+  const aCap = aPot >= V71_SPEED_CAP - 1e-6, mCap = mPot >= V71_SPEED_CAP - 1e-6;
   return '<div class="v71-speed-note">' +
     '<div class="v71-sn-title">⚡👟 공속·이속은 오직 <b>단련(스탯)과 패시브로만!</b> (최대 ' + V71_SPEED_CAP + '%)</div>' +
     '<div class="v71-sn-row"><span class="v71-sn-k">⚡ 공속 <b>−' + v71R2(Math.min(V71_SPEED_CAP, aSum)) + '%</b>' + (aCap ? ' <i>MAX</i>' : '') + '</span>' +
-    '<span class="v71-sn-v">단련 ' + v71R2(a.meta) + ' · 패시브 ' + v71R2(a.run + a.tree + a.micro) + '</span></div>' +
+    '<span class="v71-sn-v">단련 ' + v71R2(a.meta) + ' · 패시브 ' + v71R2(a.run + a.tree + a.micro) + (aCap ? ' · 최대 −' + v71R2(Math.min(V71_SPEED_CAP, aPot)) + '%' : '') + '</span></div>' +
     '<div class="v71-sn-row"><span class="v71-sn-k">👟 이속 <b>+' + v71R2(Math.min(V71_SPEED_CAP, mSum)) + '%</b>' + (mCap ? ' <i>MAX</i>' : '') + '</span>' +
-    '<span class="v71-sn-v">단련 ' + v71R2(m.meta) + ' · 패시브 ' + v71R2(m.run + m.tree + m.micro) + '</span></div>' +
+    '<span class="v71-sn-v">단련 ' + v71R2(m.meta) + ' · 패시브 ' + v71R2(m.run + m.tree + m.micro) + (mCap ? ' · 최대 +' + v71R2(Math.min(V71_SPEED_CAP, mPot)) + '%' : '') + '</span></div>' +
+    '<div class="v71-sn-foot">잠금 판정 = 단련 · 스킬트리 · 누적 + 런 패시브 최대치(공속 +' + v711RunAspdPot() + ' / 이속 +' + v711RunMovePot() + '%p)</div>' +
     '</div>';
+}
+
+// =====================================================================
+// v7.10 (#93-1·#93-2·#93-3) 공속·이속 60% 캡 '영구 풀 기준' 고정 · 스킬 쿨 하한 · 스킬 피해 상한
+//   · 잠금/MAX 판정 = 영구 풀(단련 + 스킬트리 w_combo + 누적 micro) + 런 패시브 최대 잠재치(공속 +15%p · 이속 +7.5%p)
+//     → Easy 500F 에서 MAX 였다가 Hard/NG+ 새 런(런 패시브 리셋)을 시작해도 잠금이 풀리지 않는다
+//   · 타이틀 스탯 화면은 G.player 가 없으므로 저장된 런 스냅샷(pd_run_save.passives/micro)을 읽어 인게임과 같은 숫자를 표시
+//   · e_gale(광풍 가속): 공속 +8%/Lv(캡에 먹혀 0 효과) → 스킬 사용 후 3초 주는 피해 +8%/Lv
+// =====================================================================
+const V711_GALE_DMG_PER_LV = 0.08;   // 광풍 가속 — 스킬 사용 후 3초 주는 피해 +8%/Lv (최대 +40%)
+const V711_SKILL_CD_FLOOR = 0.40;    // #93-2 스킬 쿨타임 하한 — 최종 = max(원 쿨×0.40, 원 쿨×skillCdMul×시너지) (5초 → 최소 2.0초)
+const V711_SKILLDMG_CAP = 3.0;       // #93-3 스킬 피해 배율 상한 (1 + skillDmg ≤ 3.0)
+const V711_RUN_ASPD_POT = 15;        // 런 패시브 최대 공속 잠재치 %p (aspd 5스택 + gale 5스택 × 1.5%p)
+const V711_RUN_MOVE_POT = 7.5;       // 런 패시브 최대 이속 잠재치 %p (move 5스택 × 1.5%p)
+function v711RunAspdPot() {
+  if (typeof PASSIVES !== 'undefined' && PASSIVES.aspd && PASSIVES.gale) return v71R2(V71_PASSIVE_ASPD_PCT.aspd * PASSIVES.aspd.max + V71_PASSIVE_ASPD_PCT.gale * PASSIVES.gale.max);
+  return V711_RUN_ASPD_POT;
+}
+function v711RunMovePot() {
+  if (typeof PASSIVES !== 'undefined' && PASSIVES.move) return v71R2(V71_PASSIVE_MOVE_PCT.move * PASSIVES.move.max);
+  return V711_RUN_MOVE_POT;
+}
+// 타이틀(스탯 화면)에서도 인게임과 같은 합산이 나오도록 저장된 런 스냅샷의 passives/micro 를 문맥으로 돌려준다 (없으면 null)
+function v711TitleRunCtx() {
+  let saved = null;
+  try { saved = (typeof loadRunData === 'function') ? loadRunData() : null; } catch (e) { saved = null; }
+  if (!saved) return null;
+  return { passives: saved.passives || {}, micro: saved.micro || {}, buffs: [] };
+}
+// 잠금 판정 문맥 — 인게임이면 G.player, 타이틀이면 저장 런 스냅샷 (v7.10 #93-1 B3)
+function v711LockCtx() {
+  const P = v71CurrentPlayer();
+  if (P) return { p: P, pv: P.passives || {} };
+  const S = v711TitleRunCtx();
+  return { p: S, pv: (S && S.passives) || {} };
+}
+// 잠재 합산 = 영구 풀(단련 + 스킬트리(영구) + 누적 micro) + 런 패시브 최대 잠재치
+function v711AspdPotential(p, pv) {
+  const q = v71AspdParts(p, pv);
+  return v71R2((q.meta || 0) + (q.tree || 0) + (q.micro || 0) + v711RunAspdPot());
+}
+function v711MovePotential(p, pv) {
+  const q = v71MoveParts(p, pv);
+  return v71R2((q.meta || 0) + (q.tree || 0) + (q.micro || 0) + v711RunMovePot());
+}
+function v711AspdLocked(p, pv) { return v711AspdPotential(p, pv) >= V71_SPEED_CAP - 1e-6; }
+function v711MoveLocked(p, pv) { return v711MovePotential(p, pv) >= V71_SPEED_CAP - 1e-6; }
+// 광풍 가속 — 스킬 사용 후 3초 주는 피해 배율 (playerDmgMul 에서 곱한다)
+function v711GaleDmgMul(p) {
+  if (!p || !(p.treeGaleT > 0)) return 1;
+  const lv = (typeof treePassiveLv === 'function') ? treePassiveLv('e_gale') : 0;
+  return lv > 0 ? 1 + V711_GALE_DMG_PER_LV * lv : 1;
 }
 
 // =====================================================================
@@ -30524,7 +30595,21 @@ function init() {
     v79DrawPortal: (typeof v79DrawPortal === 'function' ? v79DrawPortal : null), v79RenderNgPlusPanel: (typeof v79RenderNgPlusPanel === 'function' ? v79RenderNgPlusPanel : null),
     getV79Epi: function () { return (typeof v79Epi !== 'undefined') ? v79Epi : null; },
     v78IgnGeoOff: (typeof v78IgnGeoOff === 'function' ? v78IgnGeoOff : null), v78IgnPoseTagForGeo: (typeof v78IgnPoseTagForGeo === 'function' ? v78IgnPoseTagForGeo : null),
-    V78_IGN_POSES: (typeof V78_IGN_POSES !== 'undefined' ? V78_IGN_POSES : null)
+    V78_IGN_POSES: (typeof V78_IGN_POSES !== 'undefined' ? V78_IGN_POSES : null),
+    // v7.10 (#91 불·빔 자연화 · #93-1/2/3 캡 잠금·스킬 쿨 하한·스킬 피해 상한·빠른 무기 4종) 검증용 훅
+    v710VERSION: (typeof V710_VERSION !== 'undefined' ? V710_VERSION : '7.10'),
+    V711_GALE_DMG_PER_LV: (typeof V711_GALE_DMG_PER_LV !== 'undefined' ? V711_GALE_DMG_PER_LV : null),
+    V711_SKILL_CD_FLOOR: (typeof V711_SKILL_CD_FLOOR !== 'undefined' ? V711_SKILL_CD_FLOOR : null),
+    V711_SKILLDMG_CAP: (typeof V711_SKILLDMG_CAP !== 'undefined' ? V711_SKILLDMG_CAP : null),
+    V711_RUN_ASPD_POT: (typeof V711_RUN_ASPD_POT !== 'undefined' ? V711_RUN_ASPD_POT : null),
+    V711_RUN_MOVE_POT: (typeof V711_RUN_MOVE_POT !== 'undefined' ? V711_RUN_MOVE_POT : null),
+    v711RunAspdPot: (typeof v711RunAspdPot === 'function' ? v711RunAspdPot : null), v711RunMovePot: (typeof v711RunMovePot === 'function' ? v711RunMovePot : null),
+    v711AspdPotential: (typeof v711AspdPotential === 'function' ? v711AspdPotential : null), v711MovePotential: (typeof v711MovePotential === 'function' ? v711MovePotential : null),
+    v711AspdLocked: (typeof v711AspdLocked === 'function' ? v711AspdLocked : null), v711MoveLocked: (typeof v711MoveLocked === 'function' ? v711MoveLocked : null),
+    v711TitleRunCtx: (typeof v711TitleRunCtx === 'function' ? v711TitleRunCtx : null), v711LockCtx: (typeof v711LockCtx === 'function' ? v711LockCtx : null),
+    v711GaleDmgMul: (typeof v711GaleDmgMul === 'function' ? v711GaleDmgMul : null),
+    v710FxInfo: (typeof v710FxInfo === 'function' ? v710FxInfo : null), v710PhaseOf: (typeof v710PhaseOf === 'function' ? v710PhaseOf : null),
+    V710_FX_T: (typeof V710_FX_T !== 'undefined' ? V710_FX_T : null), V710_BM_T: (typeof V710_BM_T !== 'undefined' ? V710_BM_T : null)
   };
 }
 
@@ -34884,19 +34969,28 @@ function v78FxStrike(e, cause, windSt, now) {
     let dx = tp.x - mx, dy = tp.y - my;
     if (Math.hypot(dx, dy) < 34) { dy = 60; if (Math.abs(dx) < 10) dx = 0; }
     const ang = Math.atan2(dy, dx), dist = Math.hypot(dx, dy);
-    const L = clamp(dist + 14, 90, 270);
-    v78FxPush({ kind: 'cone', t0: now, dur: dur + 0.16, palKey: fam, mx: mx, my: my, ang: ang, L: L, w0: 5 * fx, w1: 56 * fx, u0: (geo.id === 'r:100') ? 0 : -10 });
+    const L = clamp(dist, 50, 270);
+    const tx = mx + Math.cos(ang) * L, ty = my + Math.sin(ang) * L;
+    // v7.10 (#91) 화염 스트림 자연화 — ② 뻗어나감 0~0.25s → ③ 일렁임 0.25~0.95s → ④ 소멸 0.95~1.50s(+잔불·연기 2.3s)
+    //   인자가 아니라 시간함수(사인파 중심선·흐르는 노이즈·매 프레임 입자) — 82_v710.js 의 v78DrawConeTop 이 그린다
+    //   u0: (geo.id === 'r:100') ? 0 : -10  ← v7.9 (#92) 이그니르 입 앵커(턱 아래)는 그대로, 스트림은 ymin(턱선−4) 아래만
+    v78FxPush({ kind: 'cone', t0: now, dur: 1.55, palKey: fam, mx: mx, my: my, ang: ang, L: L, w0: 3.2 * fx, w1: 30 * fx,
+      u0: (geo.id === 'r:100') ? 0 : -10, v710: 1, fxs: fx, tx: tx, ty: ty,
+      ymin: (geo.id === 'r:100') ? Math.round(my) - 4 : null });
     for (let i = 0; i < 3; i++) {
-      const oxx = (i - 1) * 46 * fx;
-      v78FxPush({ kind: 'pillar', t0: now + (i === 1 ? 0.14 : 0.04 + i * 0.04), dur: 0.5, x: tp.x + oxx, y: tp.y + 8 - (i === 1 ? 0 : 3), h: (i === 1 ? 64 : 42) * fx, w: (i === 1 ? 8.5 : 6) * fx, palKey: fam, seed: 11 + i });
+      // v7.10 (#91) 착탄 불꽃기둥 3개(호흡 높이 sin(12t)+sin(27t)) — 82_v710.js v710ImpactPillar 가 그린다
+      const pspec = [[0, 0, 60, 8.2, 1], [-22, 3, 34, 5.6, 2], [21, 3, 36, 5.8, 3]][i];
+      v78FxPush({ kind: 'pillar', t0: now + V710_ARRIVE, dur: 1.25, x: tx + pspec[0] * fx, y: ty + pspec[1] * fx + 4, h: pspec[2] * fx, w: pspec[3] * fx,
+        palKey: fam, seed: pspec[4], v710: 1, t0s: now });
     }
-    v78FxPush({ kind: 'burst', t0: now + 0.02, dur: 0.62, x: tp.x, y: tp.y, rx: 76 * fx, ry: 28 * fx, palKey: fam, waves: 2, embers: false, cracks: true, clen: 44 * fx });
-    v78FxPush({ kind: 'embers', t0: now + 0.02, dur: 0.85, x: tp.x, y: tp.y - 4, n: 26, seed: 51, speed: 60 * fx, spread: 1.2, gravity: 40, palKey: fam, size: 2 });
-    v78FxPush({ kind: 'smoke', t0: now + 0.16, dur: 0.8, x: tp.x, y: tp.y - 6, n: 5, seed: 13, rise: 34 * fx, r0: 7 * fx, palKey: fam });
+    v78FxPush({ kind: 'burst', t0: now + 0.20, dur: 0.62, x: tx, y: ty, rx: 76 * fx, ry: 28 * fx, palKey: fam, waves: 2, embers: false, cracks: true, clen: 44 * fx });
   } else if (kind === 'sweep') {
     const ang = (e.aimDir !== undefined) ? e.aimDir : Math.atan2(tp.y - geo.chest.y, tp.x - geo.chest.x);
-    v78FxPush({ kind: 'sweep', t0: now, dur: 0.55, x: geo.chest.x, y: geo.chest.y, ang: ang, len: 330, wid: 26 * fx, palKey: fam });
-    v78FxPush({ kind: 'burst', t0: now + 0.1, dur: 0.6, x: tp.x, y: tp.y, rx: 70 * fx, ry: 28 * fx, palKey: fam, waves: 2, embers: true, cracks: true, clen: 42 * fx });
+    const cax = Math.cos(ang), say = Math.sin(ang);
+    const dip = clamp((tp.x - geo.chest.x) * cax + (tp.y - geo.chest.y) * say, 24, 330);
+    // v7.10 (#91) 룬 광선 — ② 백색 코어 실 0~0.067s → 관통 팽창 ~0.20s → ③ 맥동 나선·전류 아크 0.20~0.86s → ④ 조각 소멸 0.86~1.46s
+    v78FxPush({ kind: 'sweep', t0: now, dur: 1.52, x: geo.chest.x, y: geo.chest.y, ang: ang, len: 330, wid: 26 * fx, palKey: fam, v710: 1, fxs: fx, dip: dip });
+    v78FxPush({ kind: 'burst', t0: now + 0.16, dur: 0.6, x: tp.x, y: tp.y, rx: 70 * fx, ry: 28 * fx, palKey: fam, waves: 2, embers: true, cracks: true, clen: 42 * fx });
   } else if (kind === 'spikes') {
     for (let i = 0; i < 3; i++) v78FxPush({ kind: 'pillar', t0: now + i * 0.04, dur: 0.5, x: tp.x + (i - 1) * 40 * fx, y: tp.y + (i === 1 ? 0 : 6), h: (i === 1 ? 70 : 48) * fx, w: (i === 1 ? 8 : 6) * fx, palKey: fam, seed: 31 + i });
     v78FxPush({ kind: 'burst', t0: now, dur: 0.6, x: tp.x, y: tp.y, rx: 78 * fx, ry: 30 * fx, palKey: fam, waves: 2, cracks: true, clen: 40 * fx });
@@ -35026,7 +35120,7 @@ function v78DrawConeTop(ctx, f, age, pal) {
   }
   ctx.globalAlpha = 1;
 }
-function v78DrawWindTop(ctx, e, geo, k, pal, cfg, now) {
+function v78DrawWindTopBase(ctx, e, geo, k, pal, cfg, now) {
   if (k <= 0.02) return;
   const flick = 0.9 + 0.1 * Math.sin(now * 17);
   if (geo.eye) {
@@ -35110,6 +35204,7 @@ function v78DrawTopFx(ctx) {
       v78Crescent(ctx, f.cx, f.cy + 2 * du, rx, ry, th, f.a0, f.a1, al, f.pal, 0.85, f.rot || 0);
       if (p < 0.34) v78Crescent(ctx, f.cx, f.cy - 3, rx * 1.14, ry * 1.1, Math.max(3, th * 0.28), f.a0 + (f.a1 - f.a0) * 0.12, f.a1 - (f.a1 - f.a0) * 0.12, al * 0.85, f.pal, 0.9, f.rot || 0);
     } else if (f.kind === 'pillar') {
+      if (f.v710) { if (typeof v710ImpactPillar === 'function') v710ImpactPillar(ctx, f, age, pal, now); continue; }   // v7.10 (#91) 호흡 착탄 불꽃기둥
       const p = age / f.dur; if (p >= 1) continue;
       const g = clamp(age / 0.12, 0, 1);
       const h = f.h * v78EaseOut(g);
@@ -35126,7 +35221,9 @@ function v78DrawTopFx(ctx) {
     } else if (f.kind === 'smoke') {
       const p = age / f.dur; if (p < 1) v78Smoke(ctx, f.x, f.y, f.n, f.seed, p, f.rise, f.r0, 0.55, pal.smoke);
     } else if (f.kind === 'sweep') {
-      const p = age / f.dur; if (p < 1) v78Beam(ctx, f.x, f.y, f.ang, f.len, f.wid, p, pal, 0.95);
+      // v7.10 (#91) 룬 광선 4단계 (82_v710.js) — 구 스티커 빔은 폴백
+      if (typeof v710DrawSweep === 'function' && f.v710) v710DrawSweep(ctx, f, age, pal, now);
+      else { const p = age / f.dur; if (p < 1) v78Beam(ctx, f.x, f.y, f.ang, f.len, f.wid, p, pal, 0.95); }
     } else if (f.kind === 'flash') {
       const p = age / f.dur; if (p < 1) {
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -35255,6 +35352,36 @@ function v79NgBossRecoverFix(e) {
 function v79NgGearRecord() {
   try { const o = JSON.parse(LS.get(V79_NG_GEAR_KEY, '{}') || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; }
 }
+// v7.10 (사용자 정정: "스킬 패시브는 유지 해야지 … 이속·공속만 60% 이상 중첩되지 않게 대원칙") — NG+ 는 런 패시브·장착 스킬도 그대로 계승
+function v79SnapPassives(pv) {
+  const out = {};
+  if (!pv || typeof pv !== 'object') return out;
+  for (const k in pv) {
+    if (typeof PASSIVES === 'undefined' || !PASSIVES[k]) continue;
+    const n = Math.floor(numOr(pv[k], 0));
+    if (n > 0) out[k] = Math.min(n, PASSIVES[k].max || n);
+  }
+  return out;
+}
+function v79SnapMicro(mc) {
+  const out = {};
+  if (!mc || typeof mc !== 'object') return out;
+  for (const k in mc) {
+    if (typeof MICRO_PASSIVES === 'undefined' || !MICRO_PASSIVES[k]) continue;
+    const n = Math.floor(numOr(mc[k], 0));
+    if (n > 0) out[k] = Math.min(999, n);
+  }
+  return out;
+}
+function v79SnapSkill() {
+  // 장착 스킬(강화 레벨·진화 상태 포함) — 진화는 레벨(20 = SKILL_LV_MAX)에서 파생된다
+  if (typeof SKILL_DEFS === 'undefined' || typeof getEquippedSkillId !== 'function') return null;
+  const id = getEquippedSkillId();
+  if (!id || !SKILL_DEFS[id]) return null;
+  if (typeof isSkillUnlocked === 'function' && !isSkillUnlocked(id)) return null;
+  const lv = (typeof getEquippedSkillLv === 'function') ? getEquippedSkillLv() : 1;
+  return { id: id, lv: lv, evo: lv >= ((typeof SKILL_LV_MAX === 'number') ? SKILL_LV_MAX : 20) };
+}
 function v79RecordNgGear(diffKey, P) {
   if (!P || !P.weapon || !P.weapon.def) return false;
   const o = v79NgGearRecord();
@@ -35262,6 +35389,10 @@ function v79RecordNgGear(diffKey, P) {
     weapon: P.weapon.def.id,
     armor: (P.armor && P.armor.def) ? P.armor.def.id : null,
     ring: (P.ring && P.ring.def) ? P.ring.def.id : null,
+    // v7.10 — 500F 클리어 시점의 장착 스킬 · 런 패시브 전부 · 5층 누적 micro 도 함께 기록 (다음 난이도 NG+ 계승)
+    skill: v79SnapSkill(),
+    passives: v79SnapPassives(P.passives),
+    micro: v79SnapMicro(P.micro),
     at: Date.now()
   };
   try { LS.set(V79_NG_GEAR_KEY, JSON.stringify(o)); return true; } catch (e) { return false; }
@@ -35292,10 +35423,19 @@ function v79NgGearFor(diffKey) {
     if (cp && cp[kind] && cp[kind].id && defs[cp[kind].id]) return cp[kind].id;
     return null;
   };
+  const hasKeys = function (o) { return !!(o && typeof o === 'object' && Object.keys(o).length); };
+  // v7.10 — 스킬·런 패시브 계승: ①클리어 기록(pd_ng_gear) ②저장된 런 스냅샷(pd_run_save · NG+ 스냅샷 포함) ③마지막 도전 체크포인트 ④현재 장착 스킬
+  const pv = hasKeys(rec && rec.passives) ? rec.passives : hasKeys(run && run.passives) ? run.passives : hasKeys(cp && cp.passives) ? cp.passives : {};
+  const mc = hasKeys(rec && rec.micro) ? rec.micro : hasKeys(run && run.micro) ? run.micro : hasKeys(cp && cp.micro) ? cp.micro : {};
+  const sk = (rec && rec.skill && rec.skill.id && SKILL_DEFS[rec.skill.id]) ? rec.skill
+    : ((run && run.skill && run.skill.id && SKILL_DEFS[run.skill.id]) ? run.skill : v79SnapSkill());
   return {
     weapon: pick('weapon', WEAPON_DEFS) || v79BestOwned('weapon'),
     armor: pick('armor', ARMOR_DEFS) || v79BestOwned('armor'),
-    ring: pick('ring', RING_DEFS) || v79BestOwned('ring')
+    ring: pick('ring', RING_DEFS) || v79BestOwned('ring'),
+    skill: sk,
+    passives: v79SnapPassives(pv),
+    micro: v79SnapMicro(mc)
   };
 }
 function v79NgApplyGear(P, gear) {
@@ -35303,6 +35443,19 @@ function v79NgApplyGear(P, gear) {
   if (gear.weapon && WEAPON_DEFS[gear.weapon] && bagIsOwned(gear.weapon)) P.weapon = makeItem('weapon', gear.weapon, 1);
   if (gear.armor && ARMOR_DEFS[gear.armor] && bagIsOwned(gear.armor)) P.armor = makeItem('armor', gear.armor, 1);
   if (gear.ring && RING_DEFS[gear.ring] && bagIsOwned(gear.ring)) P.ring = makeItem('ring', gear.ring, 1);
+  // v7.10 — 장착 스킬 계승 (무기에 맞지 않으면 startRun 끝의 v60SyncSkillWithWeapon 이 안전 대체)
+  if (gear.skill && gear.skill.id && typeof SKILL_DEFS !== 'undefined' && SKILL_DEFS[gear.skill.id] &&
+      (typeof isSkillUnlocked !== 'function' || isSkillUnlocked(gear.skill.id))) {
+    const okW = (typeof v60SkillAllowedForWeapon !== 'function' || !P.weapon || !P.weapon.def) ? true : v60SkillAllowedForWeapon(P.weapon.def, gear.skill.id);
+    if (okW) {
+      skillEquippedId = gear.skill.id;
+      try { if (typeof saveSkillState === 'function') saveSkillState(); } catch (e) { /* ignore */ }
+      try { if (typeof updateSkillButton === 'function') updateSkillButton(); } catch (e) { /* ignore */ }
+    }
+  }
+  // v7.10 — 런 패시브·5층 누적 micro 계승 (공속·이속은 recalcStats 의 60% 하드 캡이 그대로 막는다)
+  if (gear.passives && typeof gear.passives === 'object') P.passives = v79SnapPassives(gear.passives);
+  if (gear.micro && typeof gear.micro === 'object') P.micro = v79SnapMicro(gear.micro);
 }
 function v79GearRowHtml(gear) {
   const rows = [];
@@ -35412,7 +35565,7 @@ function v79RenderEpilogue() {
   if (rs) rs.textContent = info.sub;
   if (ru) { ru.textContent = info.unlock; ru.style.borderColor = info.theme; ru.style.color = info.theme; }
   if (rn) rn.textContent = (st.fresh && info.nextDiff)
-    ? ('NG+ — 장착 장비·강화·승급 · 스킬 · 조각 · 골드 · 영구 강화를 그대로 이어서 ' + v79DiffName(info.nextDiff) + ' 1층 시작!')
+    ? ('NG+ — 장착 장비·강화·승급 · 장착 스킬 · 런 패시브 · 조각 · 골드 · 영구 강화를 그대로 이어서 ' + v79DiffName(info.nextDiff) + ' 1층 시작!')
     : '장착 장비·강화·승급 · 스킬 · 조각 · 골드 · 영구 강화는 그대로 보관됩니다';
   if (rg) {
     const g = v79NgGearFor(info.nextDiff || st.diff);
@@ -35552,9 +35705,11 @@ function v79RenderNgPlusPanel() {
     : '기본 3계열 중 1개를 고르면 바로 1층 시작!<br>나머지 11종 무기는 던전 드롭·조각으로 해금됩니다';
   if (!isNg) return;
   const gear = v79NgGearFor(d);
+  const skd = (gear.skill && typeof SKILL_DEFS !== 'undefined' && SKILL_DEFS[gear.skill.id]) ? SKILL_DEFS[gear.skill.id] : null;
+  const pvN = gear.passives ? Object.keys(gear.passives).reduce(function (a, k) { return a + (gear.passives[k] || 0); }, 0) : 0;
   box.innerHTML = '<div class="ngp-head">🧬 기존 장착 장비 그대로 이어받기</div>' +
     '<div class="ngp-gear">' + v79GearRowHtml(gear) + '</div>' +
-    '<div class="ngp-note">장비 강화(+레벨) · 승급 등급 · 스킬 · 조각 · 골드 · 영구 강화 <b>전부 유지</b><br>런 패시브만 새로 쌓습니다 · 몹 HP ×1.20→×3.60 · 보스 ×1.15→×2.88 (' + v79DiffName(d === 'hell' ? 'hard' : 'easy') + ' 500F 기준)</div>';
+    '<div class="ngp-note">장비 강화(+레벨) · 승급 등급 · <b>장착 스킬' + (skd ? ' 「' + escapeHtml(skd.name) + '」' : '') + '</b> · <b>런 패시브 ' + pvN + '스택</b> · 조각 · 골드 · 영구 강화 <b>전부 유지</b><br>공속·이속은 합산 <b>60% 상한</b> 그대로 · 몹 HP ×1.20→×3.60 · 보스 ×1.15→×2.88 (' + v79DiffName(d === 'hell' ? 'hard' : 'easy') + ' 500F 기준)</div>';
   btn.textContent = d === 'hell' ? '🔥 지옥 NG++ 시작 (1층)' : '🔥 어려움 NG+ 시작 (1층)';
 }
 
@@ -35577,6 +35732,762 @@ function v79InitDom() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', v79InitDom);
 else v79InitDom();
+
+/* =====================================================================
+   v7.10 — #91 보스 불·빔 이펙트 4단계 자연화 (승인 시안: downloads/boss-fx-stream-preview/04-stream-beam-note.md)
+        + #93-1/2/3 공속·이속 캡 '영구 풀 기준' 잠금 · 스킬 쿨 하한 ×0.40 · 스킬 피해 상한 ×3.0 · 빠른 무기 4종 cd 보정
+   · 80_v78.js 의 v78DrawConeTop · v78DrawWindTop 을 같은 이름으로 덮어쓴다 (함수 선언은 뒤 파일이 이긴다)
+   · 모든 프레임이 시간함수(사인파 중심선 · 앞으로 흐르는 노이즈 밴드 · 매 프레임 입자) — 미리 구운 스티커 없음
+   · 좌표 = 월드 px(480×352) 정수 픽셀 · 스크래치 캔버스 1장 재사용(프레임당 큰 할당 0) · 블러/안티앨리어싱 0
+   · 50F 이그니르(r:100) 얼굴 불가침: 입·브레스 쪽 픽셀은 모두 턱선(ymin = round(mouthY) − 4) 아래 행만 그린다
+   ===================================================================== */
+const V710_VERSION = '7.10';
+
+// ---------- 1) 단계 타임라인 (발동 t0 기준 경과 age, 초) ----------
+const V710_FX_T = { EXT: 0.25, RIPPLE: 0.95, END: 1.50, SMOKE: 2.30 };   // 화염 스트림: ② 뻗어나감 0~0.25 · ③ 일렁임 0.25~0.95 · ④ 소멸 0.95~1.50(+잔불·연기)
+const V710_BM_T = { THREAD: 0.0667, EXP1: 0.1333, EXP2: 0.20, PULSE: 0.86, END: 1.46 };   // 광선: ② 실 0~0.067 · 관통 팽창 ~0.20 · ③ 맥동 0.20~0.86 · ④ 조각 소멸 0.86~1.46
+const V710_BM_W = 9.8;         // 광선 최대 하프폭 (fx=1) — 82_v710.js v710DrawSweep
+const V710_ARRIVE = 0.25;      // 스트림이 착탄점(바닥)에 닿는 시각
+const V710_RW = (typeof ROOM_PW === 'number') ? ROOM_PW : 480;
+const V710_RH = (typeof ROOM_PH === 'number') ? ROOM_PH : 352;
+const V710_TWO_PI = Math.PI * 2;
+
+// ---------- 2) 스크래치 캔버스(1장 재사용) ----------
+const _v710Buf = { cv: null, ctx: null, w: 0, h: 0, img: null, data: null };
+function v710Scratch(w, h) {
+  if (w < 1) w = 1; if (h < 1) h = 1;
+  if (!_v710Buf.cv) { _v710Buf.cv = v78NewCv(8, 8); _v710Buf.ctx = _v710Buf.cv.getContext('2d'); }
+  if (_v710Buf.w !== w || _v710Buf.h !== h) {
+    _v710Buf.cv.width = w; _v710Buf.cv.height = h; _v710Buf.w = w; _v710Buf.h = h;
+    _v710Buf.img = _v710Buf.ctx.createImageData(w, h); _v710Buf.data = _v710Buf.img.data;
+  }
+  return _v710Buf;
+}
+const _v710Pool = { wc: new Float32Array(129), hw: new Float32Array(129) };
+const _v710PalRgb = {};
+function v710BandRgb(palKey, pal) {
+  if (_v710PalRgb[palKey]) return _v710PalRgb[palKey];
+  const out = [];
+  const bands = pal.bands;
+  for (let i = 0; i < bands.length; i++) {
+    const c = bands[i][1];
+    out.push([parseInt(c.substr(1, 2), 16), parseInt(c.substr(3, 2), 16), parseInt(c.substr(5, 2), 16)]);
+  }
+  _v710PalRgb[palKey] = out; return out;
+}
+
+// ---------- 3) 수식 (시안 after_fx.py 이식) ----------
+function v710WaveCenter(u, t) {
+  const amp = v78Smooth(clamp(u / 0.35, 0, 1));
+  return amp * (4.4 * Math.sin(V710_TWO_PI * (u * 1.35 - t * 1.9)) + 2.2 * Math.sin(V710_TWO_PI * (u * 2.9 + t * 2.7) + 1.3));
+}
+function v710HalfW(u, t, w0, w1, d) {
+  let hw = w0 + (w1 - w0) * Math.pow(clamp(u, 0, 1), 1.12);
+  hw *= 0.93 + 0.07 * Math.sin(V710_TWO_PI * (t * 5.0 - u * 0.9));
+  hw *= 1.0 - 0.80 * d;
+  return Math.max(hw, 1.1);
+}
+function v710Beat(t, rate) {
+  const ph = ((t * (rate || 2.15)) % 1 + 1) % 1;
+  const b1 = Math.max(0, 1 - Math.abs(ph - 0.10) / 0.14);
+  const b2 = Math.max(0, 1 - Math.abs(ph - 0.36) / 0.16) * 0.6;
+  return Math.max(b1, b2);
+}
+function v710PhaseOf(age) {
+  if (age < V710_FX_T.EXT) return 'extend';
+  if (age < V710_FX_T.RIPPLE) return 'ripple';
+  if (age < V710_FX_T.END) return 'fade';
+  return 'gone';
+}
+
+// ---------- 4) 도트 프리미티브 (정수 픽셀 · 블러 0) ----------
+function v710Line(ctx, x0, y0, x1, y1, thick, col, alpha) {
+  if (alpha <= 0.01) return;
+  const dx = x1 - x0, dy = y1 - y0;
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
+  ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1); ctx.fillStyle = col;
+  const th = Math.max(1, Math.round(thick));
+  for (let i = 0; i <= n; i++) {
+    const u = i / n;
+    ctx.fillRect(Math.round(x0 + dx * u - th / 2), Math.round(y0 + dy * u - th / 2), th, th);
+  }
+  ctx.restore();
+}
+// 1px 톱니 전류 볼트 (tmp/skillfx/lib.py draw_bolt 이식) — 프레임마다 시드가 바뀐다
+function v710Bolt(ctx, x0, y0, x1, y1, segLen, jitter, seed, thick, col, alpha, phase) {
+  if (alpha <= 0.02) return;
+  const dx = x1 - x0, dy = y1 - y0;
+  const L = Math.hypot(dx, dy) + 1e-6;
+  const n = Math.max(2, Math.round(L / Math.max(1, segLen)));
+  const nx = -dy / L, ny = dx / L;
+  let px = x0, py = y0;
+  ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1); ctx.fillStyle = col;
+  const th = Math.max(1, Math.round(thick));
+  for (let i = 1; i <= n; i++) {
+    const u = i / n;
+    let qx, qy;
+    if (i === n) { qx = x1; qy = y1; }
+    else {
+      const j = Math.sin(i * 12.9898 + seed * 7.1 + phase * 6.283) * jitter;
+      qx = x0 + dx * u + nx * j; qy = y0 + dy * u + ny * j;
+    }
+    const sx = qx - px, sy = qy - py;
+    const m = Math.max(1, Math.ceil(Math.max(Math.abs(sx), Math.abs(sy))));
+    for (let k = 0; k <= m; k++) ctx.fillRect(Math.round(px + sx * k / m), Math.round(py + sy * k / m), th, th);
+    px = qx; py = qy;
+  }
+  ctx.restore();
+}
+// 회전하는 점선 룬 링 2겹 이상 (dash: 호 길이 period px 중 onFrac 비율만)
+function v710DashRing(ctx, cx, cy, rx, ry, thick, cols, period, onFrac, phase, alpha) {
+  if (rx <= 1.2 || thick < 0.6 || alpha <= 0.01) return;
+  const rmid = (rx + ry) * 0.5;
+  const steps = Math.max(18, Math.round(rmid * 6.2832 * 0.5));
+  ctx.save();
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * V710_TWO_PI;
+    const s = a * rmid;
+    const u = ((s / period + phase) % 1 + 1) % 1;
+    if (u >= onFrac) continue;
+    const x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry;
+    for (let k = 0; k < cols.length; k++) {
+      const th = thick * cols[k][1];
+      if (th < 0.8) continue;
+      const sz = Math.max(1, Math.round(th));
+      ctx.globalAlpha = clamp(alpha * cols[k][2], 0, 1); ctx.fillStyle = cols[k][0];
+      ctx.fillRect(Math.round(x - sz / 2), Math.round(y - sz / 2), sz, sz);
+    }
+  }
+  ctx.restore();
+}
+function v710ClipBelow(ctx, ymin) {
+  ctx.beginPath(); ctx.rect(0, ymin, V710_RW, Math.max(1, V710_RH - ymin)); ctx.clip();
+}
+
+// =====================================================================
+// 5) ① 차징 (예고 wind 상태) — 입 아래 불티 수렴·맥동 코어 / 무기 끝 룬 링
+// =====================================================================
+function v710WindCharge(ctx, e, geo, k, pal, cfg, now) {
+  if (!e || !geo || k <= 0.01) return;
+  const st = e.st || '';
+  const t = now;
+  if (st === 'fanTel' || st === 'v70breathTel') {
+    // --- 화염 브레스 차징: 입(턱선 아래)으로 불티가 빨려 들어가며 코어가 sin(26t) 로 맥동, 수축 점선 링 2겹
+    const mx = geo.mouth.x, my = geo.mouth.y;
+    const ymin = (geo.id === 'r:100') ? Math.round(my) - 4 : null;
+    const fl = 0.86 + 0.14 * Math.sin(t * 26.0);
+    const rm = 2.0 + 6.2 * k * fl;
+    ctx.save();
+    if (ymin !== null) v710ClipBelow(ctx, ymin);
+    v78DotEllipse(ctx, mx, my, rm * 1.45, rm * 1.30, pal.main, 0.30 * k, 1);
+    v78Blob(ctx, mx, my, rm * 1.15, rm * 1.05, pal.blob, 0.86 * k, 5 + (Math.floor(t * 15) % 2) * 3);
+    v78DotEllipse(ctx, mx, my, rm * 0.30, rm * 0.28, pal.hot, 0.95 * k, 1);
+    v78DotEllipse(ctx, mx, my, rm * 0.14, rm * 0.14, '#ffffff', 0.95 * k, 1);
+    v78Star4(ctx, mx, my, 2 + 4 * k * fl, pal.hot, 0.92 * k);
+    v78Star4(ctx, mx, my, 1 + 2 * k, '#ffffff', 0.92 * k);
+    ctx.restore();
+    // 수축 점선 링 2겹 (역회전) — 턱선 아래 행만
+    const rr = 27.0 * (1.0 - 0.64 * k) + 7.0;
+    ctx.save();
+    if (ymin !== null) v710ClipBelow(ctx, ymin);
+    v710DashRing(ctx, mx, my + 2, rr, rr * 0.92, 3.0, [[pal.main, 1.0, 0.88], [pal.hot, 0.42, 0.95]], 8, 0.5, t * 9.0, 0.9 * k);
+    v710DashRing(ctx, mx, my + 2, rr * 0.62, rr * 0.62 * 0.92, 2.2, [[pal.ember[1], 1.0, 0.88], [pal.hot, 0.45, 0.92]], 5, 0.55, -t * 12.0, 0.85 * k);
+    ctx.restore();
+    // --- 직선 불티 꼬리 9개 (위험 장판 → 입으로)
+    for (let i = 0; i < 9; i++) {
+      const h1 = v78Hash2(i, 23, 1), h2 = v78Hash2(i, 23, 2), h3 = v78Hash2(i, 23, 3);
+      const ph = ((t * 2.0 + h3) % 1 + 1) % 1;
+      const sx_ = mx + (h1 * 2 - 1) * 54, sy_ = Math.min(V710_RH - 8, my + 46 + (h2 * 2 - 1) * 19);
+      const ex = sx_ + (mx - sx_) * ph, ey = sy_ + (my + 2 - sy_) * ph;
+      if ((ymin !== null && ey < ymin) || ph < 0.08) continue;
+      const col = pal.ember[i % 4];
+      const al = 0.9 * (0.4 + 0.6 * ph);
+      ctx.save(); ctx.globalAlpha = clamp(al, 0, 1); ctx.fillStyle = col;
+      ctx.fillRect(Math.round(ex), Math.round(ey), 2, 2);
+      const dl = Math.max(1.0, Math.hypot(sx_ - mx, sy_ - my));
+      for (let kk = 1; kk <= 3; kk++) {
+        const tx = ex + (sx_ - mx) / dl * 2.6 * kk, ty = ey + (sy_ - my) / dl * 2.6 * kk;
+        if (ymin !== null && ty < ymin) continue;
+        ctx.globalAlpha = clamp(al * (0.7 - 0.18 * kk), 0, 1);
+        ctx.fillRect(Math.round(tx), Math.round(ty), 1, 1);
+      }
+      ctx.restore();
+    }
+    // --- 나선 불티 16개 (바깥 → 입으로 빨려 들어감, 꼬리는 바깥쪽)
+    for (let i = 0; i < 16; i++) {
+      const h1 = v78Hash2(i, 11, 1), h2 = v78Hash2(i, 11, 2), h3 = v78Hash2(i, 11, 3);
+      const ph = ((t * 2.3 + h3) % 1 + 1) % 1;
+      const rad = 36.0 * Math.pow(1.0 - ph, 1.4) + 3.0;
+      const ang = h1 * V710_TWO_PI + ph * 2.4 + t * 1.5;
+      const ex = mx + Math.cos(ang) * rad, ey = my + Math.sin(ang) * rad * 0.85;
+      const al = Math.min(1.0, ph / 0.18) * (0.95 - 0.35 * ph);
+      const col = pal.ember[i % 4];
+      const sz = (i % 3) ? 2 : 3;
+      ctx.save(); ctx.fillStyle = col;
+      if (ymin === null || ey >= ymin) { ctx.globalAlpha = clamp(al, 0, 1); ctx.fillRect(Math.round(ex - sz / 2), Math.round(ey - sz / 2), sz, sz); }
+      for (let s_ = 1; s_ <= 3; s_++) {
+        const tx = mx + Math.cos(ang + 0.06 * s_) * (rad + s_ * 3.2 * (0.4 + ph));
+        const ty = my + Math.sin(ang + 0.06 * s_) * (rad + s_ * 3.2 * (0.4 + ph)) * 0.85;
+        if (ymin !== null && ty < ymin) continue;
+        ctx.globalAlpha = clamp(al * (0.66 - 0.2 * s_), 0, 1);
+        ctx.fillRect(Math.round(tx), Math.round(ty), 1, 1);
+      }
+      ctx.restore();
+    }
+    return;
+  }
+  if (st === 'v57sweepTel') {
+    // --- 광선 차징: 무기(가슴) 앞에 회전 룬 링 2겹 + 밖→안 에너지 수렴 선 12개 + 코어 발광
+    const ox = geo.chest.x, oy = geo.chest.y;
+    const rot = t * 5.0;
+    const r1 = 30.0 - 11.0 * k;
+    ctx.save();
+    v710DashRing(ctx, ox, oy, r1, r1, 3.2, [[pal.main, 1.0, 0.95], [pal.hot, 0.42, 0.95]], 10, 0.44, rot / (10 / 1), (0.45 + 0.5 * k));
+    v710DashRing(ctx, ox, oy, r1 * 0.64, r1 * 0.64, 2.2, [[pal.hot, 1.0, 0.95]], 6, 0.5, -rot * 1.8, (0.4 + 0.5 * k));
+    const rr = 9.0 + 12.0 * (1 - k);
+    v710DashRing(ctx, ox, oy, rr, rr, 1.8, [[pal.main, 1.0, 0.9]], 100, 1.0, 0, 0.55 * k);
+    // 룬 눈금 8개 (링 위를 돈다)
+    for (let i = 0; i < 8; i++) {
+      const a = rot + i * (V710_TWO_PI / 8);
+      const rx_ = ox + Math.cos(a) * r1, ry_ = oy + Math.sin(a) * r1;
+      ctx.globalAlpha = 0.7; ctx.fillStyle = pal.dark; ctx.fillRect(Math.round(rx_) - 2, Math.round(ry_) - 2, 4, 4);
+      ctx.globalAlpha = 0.95; ctx.fillStyle = pal.hot; ctx.fillRect(Math.round(rx_) - 1, Math.round(ry_) - 1, 3, 3);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(rx_) - 1, Math.round(ry_) - 1, 1, 1);
+    }
+    // 궤도 불티 10개
+    for (let i = 0; i < 10; i++) {
+      const a = rot * 1.3 + i * (V710_TWO_PI / 10);
+      const rr_ = r1 * (1.14 + 0.06 * Math.sin(t * 9 + i));
+      ctx.globalAlpha = clamp(0.9 * k, 0, 1); ctx.fillStyle = (i % 2) ? pal.main : pal.ember[1];
+      ctx.fillRect(Math.round(ox + Math.cos(a) * rr_), Math.round(oy + Math.sin(a) * rr_), 2, 2);
+    }
+    // 에너지 수렴 선 12개 (밖 → 안)
+    for (let i = 0; i < 12; i++) {
+      const a = i * (V710_TWO_PI / 12) + 0.33;
+      const ph = ((t * (1.7 + 0.9 * k) + i * 0.117) % 1 + 1) % 1;
+      const rad = 50.0 * (1 - ph) + 4.0;
+      const ln = 5.0 + 7.0 * ph;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      v710Line(ctx, ox + ca * (rad + ln), oy + sa * (rad + ln), ox + ca * rad, oy + sa * rad, (i % 2) ? 2 : 1,
+        (i % 3) ? pal.hot : pal.main, (0.35 + 0.6 * ph) * k);
+    }
+    // 무기 끝 코어 (계단 원 + 성광)
+    const fl = 0.86 + 0.14 * Math.sin(t * 30);
+    v78DotEllipse(ctx, ox, oy, 17 * (0.45 + 0.55 * k) * fl, 17 * (0.45 + 0.55 * k) * fl, pal.main, 0.10 * k, 2);
+    v78DotEllipse(ctx, ox, oy, 11 * (0.4 + 0.6 * k) * fl, 11 * (0.4 + 0.6 * k) * fl, pal.main, 0.2 * k, 1);
+    v78DotEllipse(ctx, ox, oy, 6.5 * (0.35 + 0.65 * k) * fl, 6.5 * (0.35 + 0.65 * k) * fl, pal.hot, 0.32 * k, 1);
+    v78Star4(ctx, ox, oy, 3 + 5 * k * fl, pal.hot, 0.92 * k);
+    v78Star4(ctx, ox, oy, 2 + 2 * k, '#ffffff', 0.95 * k);
+    // 밖으로 퍼지는 충전 충격 링
+    const ph2 = ((t * 1.9) % 1 + 1) % 1;
+    v710DashRing(ctx, ox, oy, 5 + 20 * ph2, 5 + 20 * ph2, 2.0 * (1 - 0.5 * ph2), [[pal.main, 1.0, 0.9]], 100, 1.0, 0, (1 - ph2) * 0.7 * k);
+    ctx.restore();
+  }
+}
+
+// v7.10 — 80_v78.js 의 v78DrawWindTop 을 감싼다 (기존 eye/chest 광채·예고 장판·점선 유도선은 그대로 + 위 차징 연출 추가)
+function v78DrawWindTop(ctx, e, geo, k, pal, cfg, now) {
+  v78DrawWindTopBase(ctx, e, geo, k, pal, cfg, now);
+  v710WindCharge(ctx, e, geo, k, pal, cfg, now);
+}
+
+// =====================================================================
+// 6) 화염 스트림 (② 뻗어나감 → ③ 일렁임 → ④ 소멸) — v78DrawConeTop 덮어쓰기
+// =====================================================================
+const _v710Reach = [0.24, 0.62, 0.94, 1.0];
+function v710ConeTop(ctx, f, age, pal, now) {
+  const T = V710_FX_T;
+  const mx = f.mx, my = f.my, ang = f.ang, L = f.L, w0 = f.w0, w1 = f.w1;
+  const ux = Math.cos(ang), uy = Math.sin(ang), pxn = -uy, pyn = ux;
+  const tx = (f.tx !== undefined) ? f.tx : mx + ux * L, ty = (f.ty !== undefined) ? f.ty : my + uy * L;
+  const ymin = (f.ymin === undefined) ? null : f.ymin;
+  const t = now;
+  const d = age <= T.RIPPLE ? 0 : clamp((age - T.RIPPLE) / (T.END - T.RIPPLE), 0, 1);
+  const reach = age < T.EXT ? _v710Reach[Math.min(3, Math.floor(age / (T.EXT / 4)))] : 1.0;
+
+  // ---------- 스트림 필드 (스크래치 캔버스 1장 · 픽셀당 2노이즈) ----------
+  if (age < T.END) {
+    const pad = w1 + 26;
+    const rx0 = Math.max(0, Math.floor(Math.min(mx, tx) - pad)), rx1 = Math.min(V710_RW, Math.ceil(Math.max(mx, tx) + pad));
+    const ry0 = Math.max(0, Math.floor(Math.min(my, ty) - pad)), ry1 = Math.min(V710_RH, Math.ceil(Math.max(my, ty) + pad));
+    if (rx1 > rx0 && ry1 > ry0) {
+      const N = 128;
+      const wcL = _v710Pool.wc, hwL = _v710Pool.hw;
+      for (let i = 0; i <= N; i++) {
+        const u = i / N;
+        wcL[i] = v710WaveCenter(u, t);
+        let hw = w0 + (w1 - w0) * Math.pow(u, 1.12);
+        hw *= 0.93 + 0.07 * Math.sin(V710_TWO_PI * (t * 5.0 - u * 0.9));
+        hw *= 1.0 + 0.14 * clamp((u - 0.86) / 0.14, 0, 1);     // 착탄 직전 폭발적 확산
+        hw *= 1.0 - 0.80 * d;
+        hw = Math.max(hw, 1.1);
+        const e1 = v78Noise(u * 8.5 - t * 7.2 + 1.7, 3.7, 511);   // 외곽 불꽃 혀 — 하프폭 자체가 흐르는 노이즈로 일렁
+        const e2 = v78Noise(u * 17.0 - t * 14.5, 8.9, 523);
+        hwL[i] = Math.max(1.1, hw * (0.72 + 0.52 * e1 + 0.16 * e2));
+      }
+      const bw = rx1 - rx0, bh = ry1 - ry0;
+      const B = v710Scratch(bw, bh);
+      const data = B.data; data.fill(0);
+      const rgb = v710BandRgb(f.palKey, pal);
+      const bands = pal.bands, nb = bands.length;
+      const uCut = d > 0 ? 0.74 * Math.pow(d, 1.15) : 0;
+      const uHi = 1.0 - 0.10 * d;
+      const n3thr = 0.18 + 0.70 * d;
+      for (let j = 0; j < bh; j++) {
+        const py = ry0 + j + 0.5;
+        if (ymin !== null && py < ymin) continue;
+        const dy = py - my;
+        for (let i = 0; i < bw; i++) {
+          const dx = (rx0 + i + 0.5) - mx;
+          const u = (dx * ux + dy * uy) / L;
+          if (u < -0.02 || u > reach + 0.05) continue;
+          let vis = clamp((reach - u) / 0.05, 0, 1);
+          if (vis <= 0.01) continue;
+          const v = dx * pxn + dy * pyn;
+          if (d > 0) {
+            vis *= clamp((u - uCut) / 0.05, 0, 1);
+            vis *= clamp((uHi - u) / 0.06, 0, 1);
+            if (vis <= 0.01) continue;
+            if (v78Noise(u * 10.0 + 2.0, v * 0.22 + t * 4.0, 606) <= n3thr) continue;   // 조각조각 끊김
+          }
+          const idx = Math.max(0, Math.min(N, Math.round(u * N)));
+          const hw = hwL[idx];
+          const dv = v - wcL[idx];
+          const rv = Math.abs(dv) / hw;
+          if (rv >= 1.08) continue;
+          const uc = u < 0 ? 0 : (u > 1 ? 1 : u);
+          const n1 = v78Noise(u * 15.0 - t * 13.0, v * 0.19 + 3.1, 301);
+          const n2 = v78Noise(u * 27.0 - t * 25.0 + 7.0, v * 0.34 + 4.4, 402);
+          const field = (1.0 - rv) * 0.80 + 0.33 * n1 + 0.16 * n2 - 0.07 * uc + 0.03 * (1 - uc) - 0.46 * d;
+          if (field <= 0.012) continue;
+          let bi = -1;
+          for (let b = nb - 1; b >= 0; b--) { if (field >= bands[b][0]) { bi = b; break; } }
+          if (bi < 0) continue;
+          const k = (j * bw + i) * 4;
+          data[k] = rgb[bi][0]; data[k + 1] = rgb[bi][1]; data[k + 2] = rgb[bi][2];
+          data[k + 3] = (field >= 0.95) ? 200 : 240;
+        }
+      }
+      B.ctx.putImageData(B.img, 0, 0);
+      ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(B.cv, rx0, ry0); ctx.restore();
+    }
+  }
+  if (age >= T.END) return;
+
+  // ---------- 외곽으로 계속 뜯겨 나가는 불꽃 혀 14개 (3블롭 = 꼬리→끝, 바깥·위로 표류·축소) ----------
+  if (d < 0.92) {
+    for (let k = 0; k < 14; k++) {
+      const rate = 1.35 + 0.25 * ((k * 7) % 3);
+      const ph = ((t * rate + k * 0.379) % 1 + 1) % 1;
+      const ue = 0.22 + 0.68 * ((k * 0.6180339) % 1);
+      if (ue > reach - 0.02) continue;
+      if (d > 0 && ue < 0.74 * Math.pow(d, 1.15) + 0.03) continue;
+      const side = (k % 2 === 0) ? 1 : -1;
+      const uu = ue + 0.07 * ph;
+      const wcu = v710WaveCenter(uu, t), hwu = v710HalfW(uu, t, w0, w1, d);
+      const rr0 = (2.2 + 1.8 * ((k % 3) / 2.0)) * (0.55 + 0.60 * ph);
+      for (let j = 0; j < 3; j++) {
+        const fj = j / 2.0;
+        const vt = wcu + side * hwu * (0.62 + 0.62 * ph + 0.34 * fj);
+        const uj = uu + 0.012 * fj;
+        const bx = mx + ux * L * uj + pxn * vt;
+        const by = my + uy * L * uj + pyn * vt - (3.0 + 3.5 * fj) * ph;
+        const rr = rr0 * (1.0 - 0.28 * fj);
+        const al = Math.pow(1.0 - ph, 1.05) * (1.0 - 0.65 * d) * (0.90 - 0.12 * fj);
+        if (rr < 1.3 || al < 0.03) continue;
+        if (ymin !== null && by < ymin + 1) continue;
+        v78Blob(ctx, bx, by, rr, rr * (0.95 - 0.1 * fj), pal.blob, al, 41 + (k % 5) * 3 + j * 7 + (Math.floor(ph * 4) % 2) * 3);
+      }
+    }
+  }
+  // ---------- 줄기 스파크 16개 (앞쪽으로 흐르며 꼬리 4px) ----------
+  for (let i = 0; i < 16; i++) {
+    const h1 = v78Hash2(i, 51, 1), h2 = v78Hash2(i, 51, 2);
+    const ph = ((t * 1.55 + h1) % 1 + 1) % 1;
+    const uu = ph * reach;
+    if (d > 0 && uu < 0.74 * Math.pow(d, 1.15)) continue;
+    if ((i + Math.floor(t * 15)) % 4 === 0) continue;
+    const wcu = v710WaveCenter(uu, t), hwu = v710HalfW(uu, t, w0, w1, d);
+    const vv = (h2 * 2 - 1) * 1.02 * hwu;
+    const bx = mx + ux * L * uu + pxn * vv, by = my + uy * L * uu + pyn * vv;
+    if (ymin !== null && by < ymin) continue;
+    const col = pal.ember[i % 4];
+    const s_ = (i % 3 === 0) ? 2 : 1;
+    const al = 0.9 * (1 - 0.5 * d);
+    ctx.save(); ctx.fillStyle = col;
+    for (let kk = 0; kk < 4; kk++) {
+      ctx.globalAlpha = clamp(al * (1 - 0.22 * kk), 0, 1);
+      ctx.fillRect(Math.round(bx - ux * kk * 2.3), Math.round(by - uy * kk * 2.3), kk === 0 ? s_ : 1, kk === 0 ? s_ : 1);
+    }
+    ctx.restore();
+  }
+  // ---------- 입 앞 하얀 열기 (턱선 아래로 클립) ----------
+  const rjb = Math.max(2.2, w0 * 1.55 * (0.82 + 0.18 * Math.sin(t * 40)));
+  const bjb = Math.max(2.0, w0 * 1.3);
+  ctx.save();
+  if (ymin !== null) v710ClipBelow(ctx, ymin);
+  v78Blob(ctx, mx + ux * 2, my + uy * 2 + 1.5, rjb, bjb, [[pal.hot, 1], ['#ffffff', 0.45]], 0.95 * (1 - 0.5 * d), 5);
+  ctx.restore();
+
+  // ---------- 뻗어 나가는 선단부 폭발 플래시 (reach < 1 일 때만) ----------
+  if (reach < 0.999) {
+    const uu = reach, bx = mx + ux * L * uu, by = my + uy * L * uu;
+    const arrive = clamp((uu - 0.78) / 0.22, 0, 1);
+    const rr = w1 * (0.36 + 0.44 * uu) * 1.08 * (1.0 - 0.58 * arrive);
+    v78Blob(ctx, bx, by, rr, rr * 0.92, pal.blob, 0.96, 5 + (Math.floor(t * 30) % 2));
+    v78Star4(ctx, bx, by, rr * 0.56, pal.hot, 0.95);
+    v78Star4(ctx, bx, by, rr * 0.30, '#ffffff', 0.95);
+    const back = Math.atan2(-uy, -ux);
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const h1 = v78Hash2(i, 77, 1);
+      const a2 = back + (h1 - 0.5) * 1.6;
+      const dd = 4 + 16 * (((t * 20 + i * 0.3) % 1 + 1) % 1);
+      ctx.globalAlpha = 0.9; ctx.fillStyle = pal.ember[i % 4];
+      ctx.fillRect(Math.round(bx + Math.cos(a2) * dd), Math.round(by + Math.sin(a2) * dd), 2, 2);
+    }
+    ctx.restore();
+  }
+
+  // ---------- 착탄점: 바닥 불 웅덩이 + 스파크 분수 + 상승 불티 + 연기 + 소멸 잔불 ----------
+  if (age >= V710_ARRIVE) v710FireImpactTop(ctx, f, age, pal, now, tx, ty);
+}
+
+function v710FireImpactTop(ctx, f, age, pal, now, ix, iy) {
+  const T = V710_FX_T;
+  const t = now;
+  const fxs = f.fxs || 1;
+  const d = age <= T.RIPPLE ? 0 : clamp((age - T.RIPPLE) / (T.END - T.RIPPLE), 0, 1);
+  const ageA = age - V710_ARRIVE;
+  const g = v78EaseOut(clamp(ageA / 0.16, 0, 1));
+  const fade = Math.max(0.0, 1.0 - 1.02 * d);
+  if (age < T.END) {
+    // 바닥 불 웅덩이
+    const pools = [[-17, 13, 5.2, 3], [17, 12, 5.0, 5], [0, 19, 7.0, 7]];
+    for (let j = 0; j < 3; j++) {
+      const fl = 0.9 + 0.1 * Math.sin(t * 13 + j * 2.1);
+      v78Blob(ctx, ix + pools[j][0] * fxs, iy + (2 + (j === 2 ? 1 : 0)) * fxs, pools[j][1] * fxs * fl * g, pools[j][2] * fxs * g,
+        pal.blob, 0.9 * fade, pools[j][3] + (Math.floor(t * 15) % 2) * 3);
+    }
+    v78Blob(ctx, ix, iy + 1, 9.5 * g * fxs, 4.2 * g * fxs, pal.core, 0.95 * fade, 11 + (Math.floor(t * 15) % 2));
+  }
+  // 탄도 스파크 26개 (루프 방출 · 꼬리 2px)
+  const life = 0.52;
+  for (let i = 0; i < 26; i++) {
+    const ph = (((ageA + i * 0.131) % life) / life + 1) % 1;
+    const ang = -Math.PI * (0.06 + 0.88 * v78Hash2(i, 91, 1));
+    const sp = (38 + 62 * v78Hash2(i, 91, 2)) * fxs;
+    const bx = ix + Math.cos(ang) * sp * ph * life, by = iy + Math.sin(ang) * sp * ph * life * 0.9 + 62 * Math.pow(ph * life, 2);
+    const al = Math.pow(1 - ph, 0.75) * 0.95 * (1 - 0.5 * d);
+    if (al < 0.03) continue;
+    const col = pal.ember[i % 4];
+    const sz = (i % 4) ? 2 : 3;
+    ctx.save(); ctx.fillStyle = col;
+    ctx.globalAlpha = clamp(al, 0, 1); ctx.fillRect(Math.round(bx), Math.round(by), sz, sz);
+    const vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp * 0.9 + 124 * ph * life;
+    const nl = Math.hypot(vx, vy) + 1e-6;
+    for (let k = 1; k <= 2; k++) {
+      ctx.globalAlpha = clamp(al * (0.6 - 0.2 * k), 0, 1);
+      ctx.fillRect(Math.round(bx - vx / nl * 2.6 * k), Math.round(by - vy / nl * 2.6 * k), 1, 1);
+    }
+    ctx.restore();
+  }
+  // 천천히 떠오르는 불티 16개 (반짝임)
+  for (let i = 0; i < 16; i++) {
+    const ph = (((ageA * 0.8 + i * 0.083) % 1) + 1) % 1;
+    const h1 = v78Hash2(i, 31, 1), h2 = v78Hash2(i, 31, 2);
+    if ((i + Math.floor(t * 15)) % 5 === 0) continue;
+    const bx = ix + (h1 * 2 - 1) * 30 * fxs + Math.sin(t * 5 + i) * 3;
+    const by = iy - 4 - ph * 46 * fxs * (0.6 + 0.4 * h2);
+    const al = (1 - ph) * 0.9 * (1 - 0.45 * d);
+    const sz = (i % 5 === 0) ? 2 : 1;
+    ctx.save(); ctx.globalAlpha = clamp(al, 0, 1); ctx.fillStyle = pal.ember[i % 4];
+    ctx.fillRect(Math.round(bx), Math.round(by), sz, sz); ctx.restore();
+  }
+  // 검은 연기 퍼프 (소멸할수록 짙게)
+  if (ageA > 0.18) {
+    const u = clamp((ageA - 0.18) / 1.1 + 0.25 * d, 0, 1);
+    if (u < 1) v78Smoke(ctx, ix, iy - 6, 6, 13, u, 38 * fxs, 8.0 * fxs + 2 * d, 0.5 * (0.7 + 0.5 * d), pal.smoke);
+  }
+  // 소멸 중: 스트림이 있던 자리를 따라 위로 떠오르는 붉은 잔불 블롭
+  if (d > 0.05 && d < 1) {
+    const fxs2 = fxs;
+    for (let k = 0; k < 7; k++) {
+      const h1 = v78Hash2(k, 71, 1), h2 = v78Hash2(k, 71, 2);
+      const ph = (((d * 1.6 + k * 0.19) % 1) + 1) % 1;
+      const uu = 0.22 + 0.62 * h1;
+      const bx = ix + (uu - 0.5) * 8 + (h2 - 0.5) * 14 + Math.sin(t * 7 + k) * 2;
+      const by = iy - 4 - uu * 104 * fxs2 - ph * 16;
+      const rr = (4.2 - 2.6 * ph) * (0.8 + 0.4 * h2) * fxs2;
+      const al = (1 - ph) * 0.8 * (1 - 0.35 * d);
+      if (al > 0.05 && rr > 1.2 && by > V710_RH * 0.48) {
+        v78Blob(ctx, bx, by, rr, rr * 0.95, pal.blob, al, 61 + k + (Math.floor(t * 15) % 2) * 3);
+      }
+    }
+  }
+}
+
+// v78FxStrike 가 넣은 착탄 불꽃기둥 3개(v710) — 높이가 sin(12t)+sin(27t) 로 호흡하고 소멸 d 에 따라 줄어든다
+function v710ImpactPillar(ctx, f, age, pal, now) {
+  const T = V710_FX_T;
+  const strikeAge = now - (f.t0s === undefined ? f.t0 : f.t0s);
+  if (strikeAge >= T.END) return;
+  const d = strikeAge <= T.RIPPLE ? 0 : clamp((strikeAge - T.RIPPLE) / (T.END - T.RIPPLE), 0, 1);
+  const g = v78EaseOut(clamp(age / 0.16, 0, 1));
+  const fade = Math.max(0.0, 1.0 - 1.02 * d);
+  const seed = f.seed || 1;
+  const hb = 0.80 + 0.20 * Math.sin(now * 12.0 + seed * 1.9) + 0.06 * Math.sin(now * 27.0 + seed);
+  const h = f.h * g * hb * (1.0 - 0.45 * d);
+  if (h > 2 && fade > 0.01) v78PillarDraw(ctx, f.x, f.y, h, now + seed * 0.37, seed, f.w, pal, fade);
+}
+
+// v7.10 — 80_v78.js 의 v78DrawConeTop 덮어쓰기 (모든 콘 FX 는 v710 스트림 렌더러로)
+function v78DrawConeTop(ctx, f, age, pal) {
+  if (age > V710_FX_T.SMOKE) return;
+  v710ConeTop(ctx, f, age, pal, v78Now());
+}
+
+// =====================================================================
+// 7) 룬 광선 (② 백색 코어 실 → 관통 팽창 → ③ 맥동 나선 + 전류 아크 → ④ 조각 소멸)
+// =====================================================================
+function v710DrawSweep(ctx, f, age, pal, now) {
+  const T = V710_BM_T;
+  const t = now;
+  const ox = f.x, oy = f.y, ang = f.ang, len = f.len;
+  const fxs = f.fxs || 1;
+  const ca = Math.cos(ang), sa = Math.sin(ang), pxn = -sa, pyn = ca;
+  const D = clamp(f.dip === undefined ? len * 0.62 : f.dip, 20, len);
+  const ix = ox + ca * D, iy = oy + sa * D;
+  const Wmax = V710_BM_W * fxs;
+  if (age > T.END + 0.45) return;
+
+  // ② 백색 코어 실 — 순식간에 경로 전체를 관통 (+금색 헤일로)
+  if (age < T.THREAD) {
+    const xe = ox + ca * len, ye = oy + sa * len;
+    v710Line(ctx, ox, oy, xe, ye, 4, pal.main, 0.42);
+    v710Line(ctx, ox, oy, xe, ye, 2, '#ffffff', 0.97);
+    v710Line(ctx, ox, oy, ox + ca * 26, oy + sa * 26, 5, pal.main, 0.35);
+    v78Star4(ctx, ix, iy, 7, '#ffffff', 0.95);
+    v78Star4(ctx, ix, iy, 4, pal.hot, 0.95);
+    return;
+  }
+
+  // ③ 맥동 / ④ 소멸 파라미터
+  const beat = v710Beat(t);
+  let wfac, alpha = 1, d = 0;
+  if (age < T.EXP1) wfac = 0.42;
+  else if (age < T.EXP2) wfac = 0.78;
+  else if (age < T.PULSE) wfac = 0.86 + 0.24 * beat;
+  else {
+    d = clamp((age - T.PULSE) / (T.END - T.PULSE), 0, 1);
+    wfac = Math.max(0.0, 1.0 - 0.84 * d) * (0.86 + 0.24 * beat);
+    alpha = Math.max(0.0, 1.0 - 0.55 * d);
+  }
+  if (wfac <= 0.001 || alpha <= 0.01) {
+    // 소멸 끝: 착탄 잔광만 잠시
+    v78Star4(ctx, ix, iy, 3, pal.hot, 0.4 * (1 - clamp((age - T.END) / 0.45, 0, 1)));
+    return;
+  }
+
+  // ---------- 광선 필드 (세그먼트 바운딩박스 → 스크래치 캔버스 1장) ----------
+  {
+    const pad = Wmax * 1.8 + 8;
+    const xe = ox + ca * len, ye = oy + sa * len;
+    const rx0 = Math.max(0, Math.floor(Math.min(ox, xe) - pad)), rx1 = Math.min(V710_RW, Math.ceil(Math.max(ox, xe) + pad));
+    const ry0 = Math.max(0, Math.floor(Math.min(oy, ye) - pad)), ry1 = Math.min(V710_RH, Math.ceil(Math.max(oy, ye) + pad));
+    if (rx1 > rx0 && ry1 > ry0) {
+      const bw = rx1 - rx0, bh = ry1 - ry0;
+      const B = v710Scratch(bw, bh);
+      const data = B.data; data.fill(0);
+      const rgb = v710BandRgb(f.palKey, pal);
+      const bands = pal.bands, nb = bands.length;
+      const n3thr = 0.26 + 0.70 * d;
+      for (let j = 0; j < bh; j++) {
+        const py = ry0 + j + 0.5;
+        const dy = py - oy;
+        for (let i = 0; i < bw; i++) {
+          const dx = (rx0 + i + 0.5) - ox;
+          const a = dx * ca + dy * sa;
+          if (a < 0 || a > len) continue;
+          const b = -dx * sa + dy * ca;
+          const u = a / len;
+          const wc = 1.3 * Math.sin(V710_TWO_PI * (u * 1.7 - t * 2.3)) * clamp(u / 0.14, 0, 1);
+          const pr = v78Smooth(clamp(u / 0.24, 0, 1));
+          const prof = 0.50 + 0.50 * pr;
+          let W = Wmax * wfac * prof * (1.0 + 0.045 * Math.sin(V710_TWO_PI * (u * 3.0 - t * 5.0)));
+          W *= 1.0 + 0.10 * Math.exp(-Math.pow((a - D) / 26.0, 2));
+          if (W < 0.9) W = 0.9;
+          const dv = b - wc;
+          const rv = Math.abs(dv) / W;
+          if (rv >= 1.0) {
+            // 바깥 림(aurora 1~2px)
+            if (rv < 1.0 + 0.22 / Math.max(W, 1) && rv < 1.4) {
+              const k = (j * bw + i) * 4;
+              data[k] = rgb[Math.min(nb - 1, 6)][0]; data[k + 1] = rgb[Math.min(nb - 1, 6)][1]; data[k + 2] = rgb[Math.min(nb - 1, 6)][2];
+              data[k + 3] = Math.round(255 * 0.20 * alpha * (1 - 0.6 * d));
+            }
+            continue;
+          }
+          const n1 = v78Noise(a * 0.17 - t * 24.0, b * 0.42 + 2.0, 711);
+          const field = (1.0 - rv) * 1.0 + 0.14 * (n1 - 0.5) - 0.52 * d;
+          if (field <= 0) continue;
+          if (d > 0 && v78Noise(a * 0.085 + t * 15.0, 0.5 + b * 0.05, 808) <= n3thr) continue;
+          let bi = 0;
+          for (let bb = nb - 1; bb >= 0; bb--) { if (field >= bands[bb][0]) { bi = bb; break; } }
+          const k = (j * bw + i) * 4;
+          let cr = rgb[bi][0], cg = rgb[bi][1], cb = rgb[bi][2], ca2 = 0.96 * alpha;
+          // 나선 코어 — 위상 π 다른 밝은 띠 2개가 빔을 따라 흐른다
+          if (d < 0.8 && wfac > 0.5) {
+            const A = 0.56 * W;
+            const vh1 = A * Math.sin(V710_TWO_PI * (u * 2.1 - t * 3.6));
+            if (Math.abs(dv - vh1) < 1.8 && rv < 0.94) { cr = 255; cg = 248; cb = 204; ca2 = 0.70 * alpha; }
+            if (Math.abs(dv - vh1) < 0.8 && rv < 0.90) { cr = 255; cg = 255; cb = 255; ca2 = 0.85 * alpha; }
+            if (Math.abs(dv + vh1) < 1.4 && rv < 0.90) { cr = 255; cg = 226; cb = 122; ca2 = 0.62 * alpha; }
+          }
+          data[k] = cr; data[k + 1] = cg; data[k + 2] = cb; data[k + 3] = Math.round(255 * clamp(ca2, 0, 1));
+        }
+      }
+      B.ctx.putImageData(B.img, 0, 0);
+      ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(B.cv, rx0, ry0); ctx.restore();
+    }
+  }
+
+  // ---------- 전류 아크 3~4개 (프레임마다 시드가 바뀌어 빔 좌우를 튄다) ----------
+  if (d < 0.75 && wfac > 0.45) {
+    const frame = Math.floor(t * 30);
+    for (let j = 0; j < 3; j++) {
+      const h1 = v78Hash2(frame * 7 + j, 5, 1), h2 = v78Hash2(frame * 7 + j, 5, 2), h3 = v78Hash2(frame * 7 + j, 5, 3);
+      const a0 = 14 + h1 * (D + 20);
+      let a1 = a0 + 24 + 30 * h2; if (a1 > len) a1 = len;
+      const sd0 = (j % 2 === 0) ? 1.0 : -1.0;
+      const o0 = sd0 * (h3 * 0.9 - 0.15) * Wmax * wfac * 1.15;
+      const o1 = -sd0 * (h1 * 1.0 + 0.25) * Wmax * wfac * 1.15;
+      const p0x = ox + ca * a0 + pxn * o0, p0y = oy + sa * a0 + pyn * o0;
+      const p1x = ox + ca * a1 + pxn * o1, p1y = oy + sa * a1 + pyn * o1;
+      v710Bolt(ctx, p0x, p0y, p1x, p1y, 7.0, 6.5, (frame * 13 + j * 5) % 97, 1,
+        (j !== 1) ? '#ffffff' : pal.hot, 0.92 * alpha * (1 - d), frame * 0.317 + j * 0.21);
+      if (j === 0) v710Bolt(ctx, p0x, p0y, p1x, p1y, 9.0, 4.0, (frame * 11 + j * 3) % 89, 1, pal.main, 0.55 * alpha * (1 - d), frame * 0.53 + 0.4);
+    }
+  }
+  // ---------- 빔을 따라 바깥으로 흐르는 스파크 18개 ----------
+  for (let i = 0; i < 18; i++) {
+    const h1 = v78Hash2(i, 61, 1), h2 = v78Hash2(i, 61, 2);
+    const ph = ((t * 1.7 + h1) % 1 + 1) % 1;
+    if ((i + Math.floor(t * 30)) % 4 === 0) continue;
+    const aa = ph * len;
+    const vv = (h2 * 2 - 1) * 1.35 * Wmax * wfac;
+    const bx = ox + ca * aa + pxn * vv, by = oy + sa * aa + pyn * vv;
+    const col = pal.ember[i % 4];
+    const al = 0.9 * alpha * (1 - 0.55 * d);
+    const sz = (i % 3 === 0) ? 2 : 1;
+    ctx.save(); ctx.fillStyle = col;
+    ctx.globalAlpha = clamp(al, 0, 1); ctx.fillRect(Math.round(bx), Math.round(by), sz, sz);
+    for (let kk = 1; kk <= 2; kk++) {
+      ctx.globalAlpha = clamp(al * (0.6 - 0.2 * kk), 0, 1);
+      ctx.fillRect(Math.round(bx - ca * 2.4 * kk), Math.round(by - sa * 2.4 * kk), 1, 1);
+    }
+    ctx.restore();
+  }
+  // ---------- 무기 끝 발광 (발사 중) ----------
+  if (age < T.PULSE) {
+    const fl = 0.86 + 0.14 * Math.sin(t * 30);
+    v78DotEllipse(ctx, ox, oy, 9 * fl, 9 * fl, pal.main, 0.22, 1);
+    v78DotEllipse(ctx, ox, oy, 5 * fl, 5 * fl, pal.hot, 0.30, 1);
+  }
+  // ---------- 착탄점 불꽃 (심장박동 성광 · 확산 링 · 스파크 분수 · 상승 불티) ----------
+  v710BeamImpact(ctx, ix, iy, now, age, pal, fxs, d, alpha);
+}
+
+function v710BeamImpact(ctx, ix, iy, now, age, pal, fxs, d, alpha) {
+  const T = V710_BM_T;
+  const t = now;
+  const power = age <= T.PULSE ? 1.0 : Math.max(0.0, 1.0 - 0.75 * clamp((age - T.PULSE) / (T.END - T.PULSE), 0, 1));
+  if (power <= 0.01) return;
+  const hb = v710Beat(t);
+  const fl = 0.85 + 0.15 * Math.sin(t * 31);
+  const fade = (1 - 0.5 * d) * power;
+  v78DotEllipse(ctx, ix, iy, 24 * (0.8 + 0.2 * hb) * fl * fxs, 24 * (0.8 + 0.2 * hb) * fl * fxs, pal.main, 0.10 * fade, 2);
+  v78DotEllipse(ctx, ix, iy, 15 * (0.8 + 0.2 * hb) * fl * fxs, 15 * (0.8 + 0.2 * hb) * fl * fxs, pal.main, 0.22 * fade, 1);
+  v78DotEllipse(ctx, ix, iy, 8 * fl * fxs, 8 * fl * fxs, pal.hot, 0.30 * fade, 1);
+  v78Star4(ctx, ix, iy, 5 + 5 * hb * power, pal.hot, 0.95 * power * (1 - 0.6 * d));
+  v78Star4(ctx, ix, iy, 3 + 2 * hb, '#ffffff', 0.95 * power * (1 - 0.6 * d));
+  // 대각 싱글 글린트
+  const gl = Math.round(3 + 9 * hb);
+  ctx.save(); ctx.fillStyle = pal.hot;
+  for (let k = 1; k <= gl; k++) {
+    const al = clamp(0.75 * power * (1 - 0.6 * d) * (1 - k / (gl + 1.0)), 0, 1);
+    ctx.globalAlpha = al;
+    ctx.fillRect(Math.round(ix + k), Math.round(iy + k), 1, 1); ctx.fillRect(Math.round(ix - k), Math.round(iy - k), 1, 1);
+    ctx.fillRect(Math.round(ix + k), Math.round(iy - k), 1, 1); ctx.fillRect(Math.round(ix - k), Math.round(iy + k), 1, 1);
+  }
+  ctx.restore();
+  // 확산 충격 링 2개 (2:1 타원 · 심장박동 주기)
+  for (let w = 0; w < 2; w++) {
+    const ph = ((t * 2.3 + w * 0.5) % 1 + 1) % 1;
+    const rx = (5 + 20 * ph) * fxs;
+    v78Ring(ctx, ix, iy + 6, rx, rx * 0.40, 2.6 * (1 - 0.55 * ph), [[pal.main, 1.0], [pal.hot, 0.4]], (1 - ph) * 0.8 * power * (1 - 0.5 * d));
+  }
+  // 스파크 분수 22개
+  const life = 0.46;
+  for (let i = 0; i < 22; i++) {
+    const ph = (((t + i * 0.137) % life) / life + 1) % 1;
+    const h1 = v78Hash2(i, 93, 1), h2 = v78Hash2(i, 93, 2);
+    const ang = -Math.PI / 2 + (h1 - 0.5) * 3.0;
+    const sp = (30 + 46 * h2) * fxs;
+    const bx = ix + Math.cos(ang) * sp * ph * life * 1.9;
+    const by = iy + Math.sin(ang) * sp * ph * life * 1.3 + 58 * Math.pow(ph * life * 1.9, 2);
+    const al = Math.pow(1 - ph, 0.8) * 0.95 * power * (1 - 0.5 * d);
+    if (al < 0.03) continue;
+    const col = pal.ember[i % 4];
+    ctx.save(); ctx.fillStyle = col;
+    ctx.globalAlpha = clamp(al, 0, 1); ctx.fillRect(Math.round(bx), Math.round(by), 2, 2);
+    ctx.globalAlpha = clamp(al * 0.6, 0, 1); ctx.fillRect(Math.round(bx - Math.cos(ang) * 2.2), Math.round(by - Math.sin(ang) * 2.2), 1, 1);
+    ctx.restore();
+  }
+  // 상승 불티 12개
+  for (let i = 0; i < 12; i++) {
+    const ph = ((t * 0.85 + i * 0.097) % 1 + 1) % 1;
+    const h1 = v78Hash2(i, 47, 1), h2 = v78Hash2(i, 47, 2);
+    if ((i + Math.floor(t * 30)) % 5 === 0) continue;
+    const bx = ix + (h1 * 2 - 1) * 26 * fxs + Math.sin(t * 5 + i) * 3;
+    const by = iy - 3 - ph * 44 * fxs * (0.6 + 0.4 * h2);
+    const sz = (i % 5 === 0) ? 2 : 1;
+    ctx.save(); ctx.globalAlpha = clamp((1 - ph) * 0.88 * power * (1 - 0.5 * d), 0, 1); ctx.fillStyle = pal.ember[i % 2 ? 3 : 1];
+    ctx.fillRect(Math.round(bx), Math.round(by), sz, sz); ctx.restore();
+  }
+}
+
+// v7.10 — 80_v78.js 의 v78Beam(스티커식 5px 계단 빔)은 이제 쓰지 않는다. 호환을 위해 이름만 남겨 둔다
+function v78BeamLegacy(ctx, x0, y0, ang, len, wid, p, pal, alpha) {
+  const g = v78EaseOut(clamp(p / 0.22, 0, 1));
+  const fade = clamp((1 - p) / 0.35, 0, 1);
+  const L = len * g; if (L < 4 || fade <= 0.01) return;
+  ctx.save(); ctx.translate(Math.round(x0), Math.round(y0)); ctx.rotate(ang);
+  const layers = [[wid, pal.beam, 0.55], [wid * 0.55, pal.hot, 0.7], [wid * 0.22, '#ffffff', 0.95]];
+  for (let li = 0; li < layers.length; li++) {
+    const w = layers[li][0] * (0.55 + 0.45 * Math.sin(clamp(p * 2.2, 0, 1) * Math.PI / 2));
+    ctx.globalAlpha = clamp(alpha * fade * layers[li][2], 0, 1); ctx.fillStyle = layers[li][1];
+    for (let s = 0; s < L; s += 5) {
+      const t = s / Math.max(1, L);
+      const prof = Math.pow(Math.sin(Math.min(1, t * 1.06) * Math.PI * 0.94 + 0.08), 0.55);
+      const jit = 0.82 + 0.36 * v78Hash2(Math.floor(s / 5), Math.floor(p * 29), 77);
+      const hw = Math.max(1, w * prof * jit);
+      ctx.fillRect(s, -hw, 5, hw * 2);
+    }
+  }
+  ctx.restore();
+}
+
+// ---------- 검증용 조회 훅 ----------
+function v710FxInfo() {
+  const fx = (typeof v78GetFx === 'function') ? v78GetFx() : [];
+  const cones = [], sweeps = [];
+  for (let i = 0; i < fx.length; i++) {
+    if (fx[i].kind === 'cone' && fx[i].v710) cones.push({ mx: Math.round(fx[i].mx), my: Math.round(fx[i].my), L: Math.round(fx[i].L), w0: fx[i].w0, w1: fx[i].w1, ymin: fx[i].ymin, t0: fx[i].t0 });
+    if (fx[i].kind === 'sweep' && fx[i].v710) sweeps.push({ x: Math.round(fx[i].x), y: Math.round(fx[i].y), ang: fx[i].ang, len: fx[i].len, dip: fx[i].dip, fxs: fx[i].fxs, t0: fx[i].t0 });
+  }
+  return { cones: cones, sweeps: sweeps, bufW: _v710Buf.w, bufH: _v710Buf.h, hasBuf: !!_v710Buf.cv };
+}
 
 /* =====================================================================
    v7.4 [#83] 지인 테스트 익명 로그 — Google Apps Script(구글 시트) 연결
