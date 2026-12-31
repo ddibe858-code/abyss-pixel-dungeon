@@ -27105,9 +27105,11 @@ function bagEquipState() {
 function applyTitleEquipToPlayer(P) {
   if (!P) return;
   const te = titleEquip || {};
-  if (te.weapon && WEAPON_DEFS[te.weapon] && bagIsOwned(te.weapon)) P.weapon = makeItem('weapon', te.weapon, 1);
-  if (te.armor && ARMOR_DEFS[te.armor] && bagIsOwned(te.armor)) P.armor = makeItem('armor', te.armor, 1);
-  if (te.ring && RING_DEFS[te.ring] && bagIsOwned(te.ring)) P.ring = makeItem('ring', te.ring, 1);
+  // v7.10.1 (핫픽스) — 타이틀 가방에서 고른 장비도 저장된 드롭 층수(lvl) 를 그대로 유지 (같은 id 의 pd_run_save → pd_ng_gear → pd_last_floor lvl · 없으면 1)
+  const teLvl = function (kind, id) { return (typeof v7101GearLvlFor === 'function') ? v7101GearLvlFor(kind, id, { player: null }) : 1; };
+  if (te.weapon && WEAPON_DEFS[te.weapon] && bagIsOwned(te.weapon)) P.weapon = makeItem('weapon', te.weapon, teLvl('weapon', te.weapon));
+  if (te.armor && ARMOR_DEFS[te.armor] && bagIsOwned(te.armor)) P.armor = makeItem('armor', te.armor, teLvl('armor', te.armor));
+  if (te.ring && RING_DEFS[te.ring] && bagIsOwned(te.ring)) P.ring = makeItem('ring', te.ring, teLvl('ring', te.ring));
   titleEquip = { weapon: null, armor: null, ring: null };
 }
 function clearTitleEquip() { titleEquip = { weapon: null, armor: null, ring: null }; }
@@ -30598,6 +30600,8 @@ function init() {
     V78_IGN_POSES: (typeof V78_IGN_POSES !== 'undefined' ? V78_IGN_POSES : null),
     // v7.10 (#91 불·빔 자연화 · #93-1/2/3 캡 잠금·스킬 쿨 하한·스킬 피해 상한·빠른 무기 4종) 검증용 훅
     v710VERSION: (typeof V710_VERSION !== 'undefined' ? V710_VERSION : '7.10'),
+    v7101VERSION: (typeof V7101_VERSION !== 'undefined' ? V7101_VERSION : '7.10.1'),
+    v7101GearLvlFor: (typeof v7101GearLvlFor === 'function' ? v7101GearLvlFor : null), v7101GearLvlNum: (typeof v7101GearLvlNum === 'function' ? v7101GearLvlNum : null),
     V711_GALE_DMG_PER_LV: (typeof V711_GALE_DMG_PER_LV !== 'undefined' ? V711_GALE_DMG_PER_LV : null),
     V711_SKILL_CD_FLOOR: (typeof V711_SKILL_CD_FLOOR !== 'undefined' ? V711_SKILL_CD_FLOOR : null),
     V711_SKILLDMG_CAP: (typeof V711_SKILLDMG_CAP !== 'undefined' ? V711_SKILLDMG_CAP : null),
@@ -35389,6 +35393,10 @@ function v79RecordNgGear(diffKey, P) {
     weapon: P.weapon.def.id,
     armor: (P.armor && P.armor.def) ? P.armor.def.id : null,
     ring: (P.ring && P.ring.def) ? P.ring.def.id : null,
+    // v7.10.1 (핫픽스) — 장비 드롭 층수(lvl) 도 함께 기록 (예: 연발 석궁 450). lvl 이 1 로 리셋되면 item.dmg = def.dmg × atkScale(lvl) 가 ÷71.6 된다
+    weaponLvl: v7101GearLvlNum(P.weapon && P.weapon.lvl),
+    armorLvl: v7101GearLvlNum(P.armor && P.armor.lvl),
+    ringLvl: v7101GearLvlNum(P.ring && P.ring.lvl),
     // v7.10 — 500F 클리어 시점의 장착 스킬 · 런 패시브 전부 · 5층 누적 micro 도 함께 기록 (다음 난이도 NG+ 계승)
     skill: v79SnapSkill(),
     passives: v79SnapPassives(P.passives),
@@ -35406,6 +35414,31 @@ function v79BestOwned(kind) {
     if (sc > bs) { bs = sc; best = id; }
   }
   return best;
+}
+// v7.10.1 (핫픽스) — 장비 '드롭 층수(lvl)' 값 정규화(1 이상 정수 · MAX_FLOOR 상한 · 없으면 0)
+function v7101GearLvlNum(v) {
+  const n = Math.floor(numOr(v, 0));
+  if (!(n >= 1)) return 0;
+  return Math.min(n, MAX_FLOOR);
+}
+// v7.10.1 (핫픽스) — 같은 장비 id 의 드롭 층수(lvl) 를 ①저장 런(pd_run_save) ②클리어 기록(pd_ng_gear) ③체크포인트(pd_last_floor) ④현재 플레이어(G.player) 순으로 찾고, 없으면 1
+//   (v7.9/v7.10 은 NG+ 계승 · 타이틀 가방 장착에서 makeItem(kind, id, 1) 로 lvl 을 1 로 되돌려 무기 공격력이 ÷71.6 이 됐다)
+function v7101GearLvlFor(kind, defId, src) {
+  if (!defId) return 1;
+  const s = src || {};
+  const run = (s.run !== undefined) ? s.run : (function () { try { const r = loadRunData(); return (r && r.v === 2) ? r : null; } catch (e) { return null; } })();
+  if (run && run[kind] && run[kind].id === defId) { const n = v7101GearLvlNum(run[kind].lvl); if (n) return n; }
+  const rec = (s.rec !== undefined) ? s.rec : null;
+  if (rec && rec[kind] === defId) { const n = v7101GearLvlNum(rec[kind + 'Lvl']); if (n) return n; }
+  const recs = (s.recs !== undefined) ? s.recs : ((s.rec === undefined && typeof v79NgGearRecord === 'function') ? v79NgGearRecord() : null);
+  if (recs && typeof recs === 'object') {
+    for (const k in recs) { const r = recs[k]; if (r && r[kind] === defId) { const n = v7101GearLvlNum(r[kind + 'Lvl']); if (n) return n; } }
+  }
+  const cp = (s.cp !== undefined) ? s.cp : ((typeof loadLastFloorCheckpoint === 'function') ? loadLastFloorCheckpoint() : null);
+  if (cp && cp[kind] && cp[kind].id === defId) { const n = v7101GearLvlNum(cp[kind].lvl); if (n) return n; }
+  const pl = (s.player !== undefined) ? s.player : ((typeof G !== 'undefined' && G) ? G.player : null);
+  if (pl && pl[kind] && pl[kind].def && pl[kind].def.id === defId) { const n = v7101GearLvlNum(pl[kind].lvl); if (n) return n; }
+  return 1;
 }
 // NG+ 시작 장착 세트 — ①가방에서 미리 고른 장비(titleEquip) ②저장 런의 장착 장비(기존에 차고 있는 아이템)
 //   ③클리어 시점 기록(pd_ng_gear) ④마지막 도전 체크포인트 ⑤보유 중 최고 등급·강화 장비
@@ -35429,10 +35462,15 @@ function v79NgGearFor(diffKey) {
   const mc = hasKeys(rec && rec.micro) ? rec.micro : hasKeys(run && run.micro) ? run.micro : hasKeys(cp && cp.micro) ? cp.micro : {};
   const sk = (rec && rec.skill && rec.skill.id && SKILL_DEFS[rec.skill.id]) ? rec.skill
     : ((run && run.skill && run.skill.id && SKILL_DEFS[run.skill.id]) ? run.skill : v79SnapSkill());
+  const wId = pick('weapon', WEAPON_DEFS) || v79BestOwned('weapon');
+  const aId = pick('armor', ARMOR_DEFS) || v79BestOwned('armor');
+  const rId = pick('ring', RING_DEFS) || v79BestOwned('ring');
+  // v7.10.1 (핫픽스) — 고른 id 와 같은 장비의 드롭 층수(lvl) 를 함께 돌려준다 (pd_run_save → pd_ng_gear → pd_last_floor → 현재 G.player → 1)
+  const lsrc = { run: run, rec: rec, recs: v79NgGearRecord(), cp: cp };
   return {
-    weapon: pick('weapon', WEAPON_DEFS) || v79BestOwned('weapon'),
-    armor: pick('armor', ARMOR_DEFS) || v79BestOwned('armor'),
-    ring: pick('ring', RING_DEFS) || v79BestOwned('ring'),
+    weapon: wId, weaponLvl: v7101GearLvlFor('weapon', wId, lsrc),
+    armor: aId, armorLvl: v7101GearLvlFor('armor', aId, lsrc),
+    ring: rId, ringLvl: v7101GearLvlFor('ring', rId, lsrc),
     skill: sk,
     passives: v79SnapPassives(pv),
     micro: v79SnapMicro(mc)
@@ -35440,9 +35478,11 @@ function v79NgGearFor(diffKey) {
 }
 function v79NgApplyGear(P, gear) {
   if (!P || !gear) return;
-  if (gear.weapon && WEAPON_DEFS[gear.weapon] && bagIsOwned(gear.weapon)) P.weapon = makeItem('weapon', gear.weapon, 1);
-  if (gear.armor && ARMOR_DEFS[gear.armor] && bagIsOwned(gear.armor)) P.armor = makeItem('armor', gear.armor, 1);
-  if (gear.ring && RING_DEFS[gear.ring] && bagIsOwned(gear.ring)) P.ring = makeItem('ring', gear.ring, 1);
+  // v7.10.1 (핫픽스) — 장비 드롭 층수(lvl) 유지: gear.weaponLvl || 같은 id 의 저장 lvl || 1 (예전엔 무조건 1 → 연발 석궁 공격력 14,475 → 202)
+  const gLvl = function (kind, id, l) { const n = v7101GearLvlNum(l); return n ? n : v7101GearLvlFor(kind, id, {}); };
+  if (gear.weapon && WEAPON_DEFS[gear.weapon] && bagIsOwned(gear.weapon)) P.weapon = makeItem('weapon', gear.weapon, gLvl('weapon', gear.weapon, gear.weaponLvl));
+  if (gear.armor && ARMOR_DEFS[gear.armor] && bagIsOwned(gear.armor)) P.armor = makeItem('armor', gear.armor, gLvl('armor', gear.armor, gear.armorLvl));
+  if (gear.ring && RING_DEFS[gear.ring] && bagIsOwned(gear.ring)) P.ring = makeItem('ring', gear.ring, gLvl('ring', gear.ring, gear.ringLvl));
   // v7.10 — 장착 스킬 계승 (무기에 맞지 않으면 startRun 끝의 v60SyncSkillWithWeapon 이 안전 대체)
   if (gear.skill && gear.skill.id && typeof SKILL_DEFS !== 'undefined' && SKILL_DEFS[gear.skill.id] &&
       (typeof isSkillUnlocked !== 'function' || isSkillUnlocked(gear.skill.id))) {
@@ -35742,6 +35782,7 @@ else v79InitDom();
    · 50F 이그니르(r:100) 얼굴 불가침: 입·브레스 쪽 픽셀은 모두 턱선(ymin = round(mouthY) − 4) 아래 행만 그린다
    ===================================================================== */
 const V710_VERSION = '7.10';
+const V7101_VERSION = '7.10.1';   // v7.10.1 핫픽스 — NG+ 계승 · 타이틀 가방 장착 시 장비 드롭 층수(lvl) 유지 (81_v79.js · 60_ui.js)
 
 // ---------- 1) 단계 타임라인 (발동 t0 기준 경과 age, 초) ----------
 const V710_FX_T = { EXT: 0.25, RIPPLE: 0.95, END: 1.50, SMOKE: 2.30 };   // 화염 스트림: ② 뻗어나감 0~0.25 · ③ 일렁임 0.25~0.95 · ④ 소멸 0.95~1.50(+잔불·연기)
