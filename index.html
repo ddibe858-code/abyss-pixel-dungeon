@@ -1765,7 +1765,7 @@
   .title-hearts.mid .th-val { color:#ffd15c; }
   .title-hearts.zero .th-val { color:#ff6b6b; }
   .title-hearts .th-next { color:#bfb3de; font-size:10.5px; }
-  .title-hearts .th-plus { margin-left:auto; width:26px; height:22px; padding:0; border:2px solid #0d2408; background:linear-gradient(#a8f080,#5fc25a); color:#12280c; font-weight:900; font-size:13px; line-height:1; cursor:pointer; box-shadow: inset 0 1px 0 rgba(255,255,255,.45); }
+  .title-hearts .th-plus { margin-left:auto; width:36px; height:36px; margin-top:-5px; margin-bottom:-5px; padding:0; border:2px solid #0d2408; background:linear-gradient(#a8f080,#5fc25a); color:#12280c; font-weight:900; font-size:13px; line-height:1; cursor:pointer; box-shadow: inset 0 1px 0 rgba(255,255,255,.45); }
   .title-hearts .th-plus:active { transform:translateY(1px); }
 
   /* 일시정지 하트 행 */
@@ -1774,7 +1774,7 @@
   .pause-hearts .ph-icons { color:#ff6b8a; letter-spacing:1px; }
   .pause-hearts .ph-next { color:#bfb3de; font-size:10px; }
   .pause-hearts .ph-btns { display:flex; gap:5px; }
-  .pause-hearts .ph-btns .btn { flex:1 1 0; min-height:32px; padding:4px 6px; font-size:10.5px; }
+  .pause-hearts .ph-btns .btn { flex:1 1 0; min-height:36px; padding:4px 6px; font-size:10.5px; }
 
   /* 오프닝 스플래시 */
   #splashScreen { z-index:300; background:#050a08; padding:0; overflow:hidden; opacity:1; transition:opacity .4s ease, background-color .45s ease; }
@@ -1828,6 +1828,20 @@
   .st-row-btn:active { transform:translateY(1px); }
   .st-row-btn:disabled { filter:grayscale(.75) brightness(.62); cursor:default; }
   .st-row-btn span { color:#ffe28a; font-weight:800; }
+  /* v8.0.3 #110 — 캐시 하트 4단 묶음 (2×2 그리드) */
+  .heart-tiers { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+  .ht-btn { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; min-height:54px; padding:5px 4px; font-family:inherit; color:#fff6dc; background:linear-gradient(180deg,#3a3068,#241c48); border:2px solid var(--edge); box-shadow: inset 0 0 0 1px #4a3c8a, 0 2px 0 var(--edge); cursor:pointer; line-height:1.2; min-width:0; }
+  .ht-btn:active { transform:translateY(1px); }
+  .ht-btn .ht-top { font-size:10.5px; font-weight:800; color:#cfe6ff; white-space:nowrap; }
+  .ht-btn .ht-price { font-size:13px; font-weight:900; color:#ffe28a; white-space:nowrap; }
+  .ht-btn .ht-sub { font-size:8.5px; font-weight:600; color:#bfb3de; white-space:nowrap; }
+  .ht-btn .ht-sub b { color:#8cff8c; font-weight:800; }
+  .ht-btn .ht-badge { position:absolute; top:-7px; right:0; font-size:8px; font-weight:800; padding:0 4px; color:#2a1604; background:#ffd15c; border:1px solid #3a2204; white-space:nowrap; }
+  .ht-btn.hot { border-color:#7a5a1a; box-shadow: inset 0 0 0 1px #ffd15c, 0 2px 0 var(--edge); background:linear-gradient(180deg,#4a3a72,#2c2050); }
+  .ht-btn.best { border-color:#2e7a4a; box-shadow: inset 0 0 0 1px #8cff8c, 0 2px 0 var(--edge); background:linear-gradient(180deg,#2c4a5a,#1c2c48); }
+  .ht-btn.best .ht-badge { background:#8cff8c; }
+  /* v8.0.3 — 작은 터치 타깃 36px 보장 (#110 경미-4) */
+  #btnStoreX, #rankRefresh { width:36px; height:36px; min-width:36px; min-height:36px; font-size:15px; }
   .store-mode { text-align:center; font-size:9.5px; font-weight:700; color:#1f2a12; background:#ffd15c; padding:4px 6px; border:2px solid #3a2204; }
   .store-foot { display:flex; gap:6px; align-items:stretch; }
   .store-foot .btn { flex:1 1 0; }
@@ -2517,9 +2531,13 @@
       <div class="store-card">
         <div class="stc-title">💗 하트 충전</div>
         <button id="stHeartAd" class="st-row-btn">📺 광고 보고 하트 +1 <span id="stHeartAdCnt">(오늘 0/5)</span></button>
-        <button id="stHeartGold" class="st-row-btn">🪙 골드로 하트 +1 <span id="stHeartGoldPrice">500🪙</span></button>
-        <div class="stc-note" id="stGoldNote">보유 골드 🪙 0 · 골드 하트는 하루 5회 (500→1,000→2,000→3,500→5,000🪙)</div>
-        <button id="stHeartIap" class="btn blue block">💎 하트 +5 즉시 충전 · 1,100원</button>
+        <div class="stc-note" id="stHeartNote">캐시로 산 하트는 5개를 넘어도 보관돼요 (5/5 에서 +30 → 35/5) · 자동 충전은 5개 미만일 때만</div>
+        <div class="heart-tiers" id="stHeartTiers">
+          <button id="stHeart5" class="ht-btn" data-pid="hearts_5"><span class="ht-top">💎 하트 5개</span><span class="ht-price">1,100원</span><span class="ht-sub">220원/개</span></button>
+          <button id="stHeart15" class="ht-btn" data-pid="hearts_15"><span class="ht-top">💎 하트 15개</span><span class="ht-price">2,900원</span><span class="ht-sub">193원/개 · <b>−12%</b></span></button>
+          <button id="stHeart30" class="ht-btn hot" data-pid="hearts_30"><span class="ht-badge">인기</span><span class="ht-top">💎 하트 30개</span><span class="ht-price">4,900원</span><span class="ht-sub">163원/개 · <b>−26%</b></span></button>
+          <button id="stHeart100" class="ht-btn best" data-pid="hearts_100"><span class="ht-badge">최고 효율</span><span class="ht-top">💎 하트 100개</span><span class="ht-price">11,900원</span><span class="ht-sub">119원/개 · <b>−46%</b></span></button>
+        </div>
       </div>
       <div class="store-mode" id="stMode">웹 테스트 모드 — 실제 결제 없이 체험용으로 동작합니다 (실제 청구 0원)</div>
       <div class="store-foot">
@@ -34491,6 +34509,8 @@ function v78NewCv(w, h) { const c = document.createElement('canvas'); c.width = 
 //   parts: kind 'wing'(날개 확장) · 'limb'(주먹·방패·다리·손) · 'weapon'(그립 기준 회전)
 //   off.eye / off.mouth / off.chest : 발바닥 앵커 기준 스프라이트 px 오프셋 (y 음수 = 위)
 //   fx: 이펙트 크기 배율 · strike: 기본 발동 이펙트 계열
+//   guard: [x0,y0,x1,y1] — v8.0.3 #109 얼굴·머리·뿔·왕관·후광·몸통 보호 박스(스프라이트 px).
+//          이 안의 픽셀은 어떤 파츠(무기·날개·팔다리)에도 넘어가지 않고 항상 몸통(body)으로 그려진다
 const V78_BOSS_CFG = {
   // ===== 일반 보스 9종 (baseSprite 키) =====
   bone_knight: { rig: 'bk', fam: 'crimson', fx: 0.80, strike: 'slash', shake: 4.2, noCore: true,
@@ -34498,44 +34518,46 @@ const V78_BOSS_CFG = {
   crypt_bishop: { fam: 'crypt', fx: 0.80, strike: 'cone', shake: 3.2,
     off: { eye: [0.5, -36], mouth: [0.5, -31], chest: [-1.5, -21] },
     parts: [{ id: 'weapon', kind: 'weapon', rect: [33, 0, 46, 55], pivot: [36, 37], ang: 32 }] },
-  ignir: { fam: 'fire', fx: 0.84, strike: 'cone', shake: 3.8,
-    off: { eye: [-1, -31], mouth: [0, -26], chest: [-1, -16] },
+  // v8.0.3 #109 — 이그니르(일반): wingR 이 주둥이·입(얼굴 오른쪽)을 물던 문제 → guard [18,10,46,32].
+  //   브레스·충전 원점을 실제 주둥이 위치로 보정 (mouth [8,-22] · eye [4,-30])
+  ignir: { fam: 'fire', fx: 0.84, strike: 'cone', shake: 3.8, guard: [18, 10, 44, 32],
+    off: { eye: [4, -30], mouth: [8, -22], chest: [-1, -16] },
     parts: [{ id: 'wingL', kind: 'wing', side: -1, rect: [0, 11, 17, 31], pivot: [17, 20] },
-            { id: 'wingR', kind: 'wing', side: 1, rect: [36, 11, 55, 32], pivot: [37, 20] }] },
-  crystalla: { fam: 'ice', fx: 0.80, strike: 'cone', shake: 3.2,
+            { id: 'wingR', kind: 'wing', side: 1, rect: [36, 11, 55, 32], pivot: [46, 21], dx: 1.0, dy: -4.0, sg: 0.34 }] },
+  crystalla: { fam: 'ice', fx: 0.80, strike: 'cone', shake: 3.2, guard: [8, 4, 36, 30],
     off: { eye: [-2, -25], mouth: [-2, -20], chest: [-2, -14] },
     parts: [{ id: 'weapon', kind: 'weapon', rect: [33, 2, 47, 52], pivot: [37, 36], ang: 30 }] },
-  arcas: { fam: 'void', fx: 0.84, strike: 'burst', shake: 4.0,
+  arcas: { fam: 'void', fx: 0.84, strike: 'burst', shake: 4.0, guard: [14, 6, 42, 32],
     off: { eye: [-4, -29], mouth: [-4, -23], chest: [-4, -15] },
-    parts: [{ id: 'wingL', kind: 'wing', side: -1, rect: [0, 16, 17, 37], pivot: [17, 24] },
-            { id: 'wingR', kind: 'wing', side: 1, rect: [37, 16, 51, 37], pivot: [38, 24] },
+    parts: [{ id: 'wingL', kind: 'wing', side: -1, rect: [0, 16, 17, 37], pivot: [13, 24], dx: -1.0, dy: -4.0, sg: 0.26 },
+            { id: 'wingR', kind: 'wing', side: 1, rect: [37, 16, 51, 37], pivot: [43, 24], dx: 1.0, dy: -4.0, sg: 0.26 },
             { id: 'hand', kind: 'limb', rect: [41, 35, 55, 49], pivot: [43, 38], lift: 6, dx: 2, sc: 0.06 }] },
-  steel_warden: { fam: 'steel', fx: 0.82, strike: 'slam', shake: 4.6,
+  steel_warden: { fam: 'steel', fx: 0.82, strike: 'slam', shake: 4.6, guard: [10, 2, 27, 40],
     off: { eye: [-2, -27], mouth: [-2, -21], chest: [-2, -14] },
     parts: [{ id: 'shield', kind: 'limb', rect: [26, 14, 39, 44], pivot: [28, 28], lift: 5, dx: 4, sc: 0.06 }] },
-  venom_queen: { fam: 'poison', fx: 0.90, strike: 'slash', shake: 3.6,
+  venom_queen: { fam: 'poison', fx: 0.90, strike: 'slash', shake: 3.6, guard: [34, 10, 53, 27],
     off: { eye: [8, -17], mouth: [8, -12], chest: [-6, -22] },
     parts: [{ id: 'legL', kind: 'limb', rect: [0, 21, 17, 36], pivot: [16, 22], lift: 5, dx: -2, rot: 0.18 },
             { id: 'legR', kind: 'limb', rect: [36, 20, 55, 36], pivot: [38, 22], lift: 5, dx: 2, rot: -0.18 }] },
-  storm_crow: { fam: 'storm', fx: 0.86, strike: 'slash', shake: 3.6,
+  storm_crow: { fam: 'storm', fx: 0.86, strike: 'slash', shake: 3.6, guard: [12, 4, 32, 30],
     off: { eye: [0.5, -25], mouth: [5.5, -22], chest: [-0.5, -16] },
-    parts: [{ id: 'wingL', kind: 'wing', side: -1, rect: [0, 5, 16, 34], pivot: [16, 16] },
-            { id: 'wingR', kind: 'wing', side: 1, rect: [27, 5, 43, 31], pivot: [28, 16] }] },
-  clock_knight: { fam: 'clock', fx: 0.82, strike: 'slam', shake: 4.0,
+    parts: [{ id: 'wingL', kind: 'wing', side: -1, rect: [0, 5, 16, 34], pivot: [12, 17], dx: -1.0, dy: -4.0, sg: 0.26 },
+            { id: 'wingR', kind: 'wing', side: 1, rect: [27, 5, 43, 31], pivot: [32, 17], dx: 1.0, dy: -4.0, sg: 0.26 }] },
+  clock_knight: { fam: 'clock', fx: 0.82, strike: 'slam', shake: 4.0, guard: [20, 17, 40, 34],
     off: { eye: [-3, -33], mouth: [-3, -27], chest: [-2, -22] },
     parts: [{ id: 'weapon', kind: 'weapon', rect: [36, 0, 53, 52], pivot: [39, 33], ang: 30 }] },
   // ===== 레이드 보스 6종 (artKey) =====
   'r:100': { rig: 'ignir', fam: 'fire', fx: 1.00, strike: 'cone', shake: 5.0,
     off: { eye: [-3, -37], mouth: [2, -27.4], chest: [0, -17] } },
-  'r:300': { fam: 'ice', fx: 1.04, strike: 'cone', shake: 4.8,
+  'r:300': { fam: 'ice', fx: 1.04, strike: 'cone', shake: 4.8, guard: [16, 2, 40, 30],
     off: { eye: [1, -39], mouth: [1, -33], chest: [1, -21] },
     parts: [{ id: 'fistL', kind: 'limb', rect: [0, 18, 19, 51], pivot: [18, 24], lift: 6, dx: -1.5, sc: 0.05, rot: 0.16 },
             { id: 'fistR', kind: 'limb', rect: [36, 18, 55, 51], pivot: [38, 24], lift: 6, dx: 1.5, sc: 0.05, rot: -0.16 }] },
-  'r:500': { fam: 'void', fx: 1.04, strike: 'slash', shake: 5.0,
+  'r:500': { fam: 'void', fx: 1.04, strike: 'slash', shake: 5.0, guard: [14, 0, 46, 30],
     off: { eye: [-0.5, -37], mouth: [-0.5, -30], chest: [-0.5, -23] },
     parts: [{ id: 'weapon', kind: 'weapon', rect: [41, 7, 58, 57], pivot: [45, 32], ang: 34 },
             { id: 'shield', kind: 'limb', rect: [4, 29, 25, 55], pivot: [20, 30], lift: 4, dx: 4, sc: 0.03 }] },
-  'r:700': { fam: 'gold', fx: 1.04, strike: 'slash', shake: 5.2,
+  'r:700': { fam: 'gold', fx: 1.04, strike: 'slash', shake: 5.2, guard: [16, 6, 46, 24],
     off: { eye: [1, -33], mouth: [1, -28], chest: [1, -21] },
     parts: [{ id: 'weapon', kind: 'weapon', rect: [0, 0, 60, 60], pred: 'scythe', pivot: [14, 32], ang: 26 },
             { id: 'wingL', kind: 'wing', side: -1, rect: [2, 15, 20, 43], pivot: [19, 26] },
@@ -34544,10 +34566,10 @@ const V78_BOSS_CFG = {
     off: { eye: [0, -36], mouth: [0, -29], chest: [0, -22] },
     parts: [{ id: 'wingL', kind: 'wing', side: -1, rect: [0, 19, 19, 37], pivot: [18, 25] },
             { id: 'wingR', kind: 'wing', side: 1, rect: [40, 19, 59, 37], pivot: [41, 25] }] },
-  'r:1000': { fam: 'origin', fx: 1.04, strike: 'slashx', shake: 5.4,
+  'r:1000': { fam: 'origin', fx: 1.04, strike: 'slashx', shake: 5.4, guard: [17, 0, 43, 30],
     off: { eye: [0, -39], mouth: [0, -32], chest: [0, -25] },
-    parts: [{ id: 'wingL', kind: 'wing', side: -1, rect: [0, 1, 23, 40], pivot: [22, 20] },
-            { id: 'wingR', kind: 'wing', side: 1, rect: [38, 1, 59, 40], pivot: [37, 20] }] }
+    parts: [{ id: 'wingL', kind: 'wing', side: -1, rect: [0, 1, 23, 40], pivot: [16, 20], dx: -1.0, dy: -4.0, sg: 0.26 },
+            { id: 'wingR', kind: 'wing', side: 1, rect: [38, 1, 59, 40], pivot: [44, 20], dx: 1.0, dy: -4.0, sg: 0.26 }] }
 };
 function v78CfgOf(e) {
   if (!e || e.kind !== 'boss') return null;
@@ -34582,7 +34604,8 @@ function v78SrcInfo(id) {
   return info;
 }
 function v78PartPred(p) {
-  if (p.pred === 'scythe') return function (x, y) { return (y <= 12 && x >= 3) || (x >= 11 && x <= 18 && y >= 4); };
+  // v8.0.3 #109 — 낫: 블레이드 아크(y≤9, x 3..30)와 자루(x 10..19)만. 예전 y≤12·x≥3 은 머리 뒤 후광 상단(광선)까지 무기로 가져갔다
+  if (p.pred === 'scythe') return function (x, y) { return (y <= 9 && x >= 3 && x <= 30) || (x >= 10 && x <= 19 && y >= 4 && y <= 56); };
   const r = p.rect;
   return function (x, y) { return x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]; };
 }
@@ -34600,6 +34623,17 @@ function v78PartsOf(id, info, cfg) {
       const i = y * W + x;
       if (owner[i] !== -1 || sd[i * 4 + 3] < 128) continue;
       if (fn(x, y)) owner[i] = pi;
+    }
+  }
+  // v8.0.3 #109 — guard(얼굴·머리·뿔·왕관·후광·몸통) 픽셀은 파츠에서 회수해 항상 body 로 (owner -1)
+  //   guard: [x0,y0,x1,y1] 또는 사각형 여러 개 [[..],[..]]
+  const g = cfg.guard;
+  if (g) {
+    const gs = (typeof g[0] === 'number') ? [g] : g;
+    for (let gi = 0; gi < gs.length; gi++) {
+      const gr = gs[gi];
+      for (let y = Math.max(0, gr[1]); y <= Math.min(H - 1, gr[3]); y++)
+        for (let x = Math.max(0, gr[0]); x <= Math.min(W - 1, gr[2]); x++) owner[y * W + x] = -1;
     }
   }
   const bodyCv = v78NewCv(W, H), bc = bodyCv.getContext('2d');
@@ -34632,13 +34666,19 @@ function v78GenericPose(id, lv) {
   for (let i = 0; i < pd.parts.length; i++) {
     const p = pd.parts[i];
     let sc = 1, dx = 0, dy = 0, rotRad = 0;
-    if (p.kind === 'wing') { sc = 1 + 0.28 * lv; dx = (p.side || 1) * 4.0 * lv; dy = -5.0 * lv; }
+    if (p.kind === 'wing') {
+      // v8.0.3 #109 — 날개별로 뿌리 고정(pivot)·이동(dx/dy)·확대(sg) 를 지정할 수 있다 (기본은 기존값)
+      sc = 1 + (p.sg !== undefined ? p.sg : 0.28) * lv;
+      dx = (p.dx !== undefined ? p.dx : (p.side || 1) * 4.0) * lv;
+      dy = (p.dy !== undefined ? p.dy : -5.0) * lv;
+    }
     else if (p.kind === 'limb') { sc = 1 + (p.sc || 0.05) * lv; dx = (p.dx || 0) * lv; dy = -(p.lift || 4) * lv; rotRad = (p.rot || 0) * lv; }
     else if (p.kind === 'weapon') { rotRad = (p.ang || 30) * lv * Math.PI / 180; dy = -1.2 * lv; sc = 1 + 0.02 * lv; }
     if (sc === 1 && dx === 0 && dy === 0 && rotRad === 0) { c.drawImage(p.cv, ox, padTop); continue; }
     c.save();
     c.translate(ox + p.pivot[0] + dx, padTop + p.pivot[1] + dy);
-    c.rotate(-rotRad);
+    // v8.0.3 #109 — 무기(weapon)는 바깥쪽으로 회전(얼굴 침범 해소) · 날개·팔다리는 기존 회전 방향 유지
+    c.rotate(p.kind === 'weapon' ? rotRad : -rotRad);
     c.scale(sc, sc);
     c.translate(-p.pivot[0], -p.pivot[1]);
     c.drawImage(p.cv, 0, 0);
@@ -34851,7 +34891,40 @@ function v78BkMasks() {
     }
     c.putImageData(img, 0, 0); return cv;
   };
-  _v78BkM = { W: W, H: H, armCv: mk('arm'), swordCv: mk('sword'), bodyCv: mk('body'), PHI0: PHI0, TH0: TH0, armN: ARM.reduce(function (a, b) { return a + b; }, 0), swordN: SWORD.reduce(function (a, b) { return a + b; }, 0), bodyN: 0 };
+  _v78BkM = { W: W, H: H, armCv: mk('arm'), swordCv: mk('sword'), bodyCv: mk('body'), hipsCv: null, PHI0: PHI0, TH0: TH0, armN: ARM.reduce(function (a, b) { return a + b; }, 0), swordN: SWORD.reduce(function (a, b) { return a + b; }, 0), bodyN: 0 };
+  // v8.0.3 #109 — 20F 해골 기사: 대검 블레이드가 허리·다리를 가리고 있어서 칼을 들면 하반신이 사라졌다.
+  //   블레이드가 차지했던 픽셀(SWORD owner) 안에만 허리·다리(골반·허벅지·부츠 윗부분)를 그린 'hipsCv' 레이어를 따로 베이크한다.
+  //   → idle 에서는 블레이드가 그 위를 그대로 덮어 원본 아트와 100% 동일 · w/s/r 포즈에서 칼이 들리면 하반신이 온전히 보인다.
+  const HIPS_ART = {
+    28: '   cccclcclcccccc c cdd    ',
+    29: '   ddddsddddddhdsdddddddd  ',
+    30: '  dclccccccccccclcccccdd   ',
+    31: ' dclcccdcccccdcccdcccdcc   ',
+    32: ' dcccdccccddddccccdcccdccd ',
+    33: ' dclcdcddddoddddcdclcdcddd ',
+    34: ' dclccdd       dclccddd    ',
+    35: ' dclccdd       dclccccdd   ',
+    36: ' dcccddd       dclccccdd   ',
+    37: '  dd  d        dclccccdd   ',
+    38: ' dc   d        dclccccdd   ',
+    39: ' d    d        dcdccccdd   ',
+    40: '               d dcc ddd   '
+  };
+  const HIPS_PAL = { o: [0x2a, 0x16, 0x26], d: [0x2d, 0x16, 0x27], s: [0x56, 0x56, 0x75], a: [0x5a, 0x5c, 0x7b], c: [0x6d, 0x7e, 0x95], l: [0xa3, 0xaf, 0xb5], h: [0xeb, 0xda, 0xc3] };
+  const hipsCv = v78NewCv(W, H), hipsCtx = hipsCv.getContext('2d');
+  const hipsImg = hipsCtx.createImageData(W, H), hp = hipsImg.data;
+  for (const ys in HIPS_ART) {
+    const y = parseInt(ys, 10), row = HIPS_ART[ys];
+    for (let i = 0; i < row.length; i++) {
+      const ch = row.charAt(i); if (ch === ' ' || ch === '.') continue;
+      const x = 10 + i; if (x < 0 || x >= W || y < 0 || y >= H) continue;
+      const idx = y * W + x; if (!SWORD[idx]) continue;   // 블레이드가 덮고 있던 픽셀에만 (idle 원본 아트 보존)
+      const col = HIPS_PAL[ch]; if (!col) continue;
+      hp[idx * 4] = col[0]; hp[idx * 4 + 1] = col[1]; hp[idx * 4 + 2] = col[2]; hp[idx * 4 + 3] = 255;
+    }
+  }
+  hipsCtx.putImageData(hipsImg, 0, 0);
+  _v78BkM.hipsCv = hipsCv;
   let bn = 0; for (let i = 0; i < N; i++) if (A[i] && !ARM[i] && !SWORD[i]) bn++;
   _v78BkM.bodyN = bn;
   return _v78BkM;
@@ -34888,8 +34961,10 @@ function v78BkCompose(tag, p) {
   const dBody = function () { c.drawImage(mk.bodyCv, 0, 0); };
   const dArm = function () { c.save(); c.translate(Px, Py); c.rotate(-da * Math.PI / 180); c.translate(-Px, -Py); c.drawImage(mk.armCv, 0, 0); c.restore(); };
   const dSword = function () { c.save(); c.translate(Gx, Gy); c.rotate(-beta * Math.PI / 180); c.scale(bladeScale, bladeScale); c.translate(-G0x, -G0y); c.drawImage(mk.swordCv, 0, 0); c.restore(); };
+  // v8.0.3 #109 — 하반신(허리·다리) 레이어는 항상 맨 아래: idle 에서는 대검이 그대로 덮고, 칼이 들리면 모습을 드러낸다
+  const dHips = function () { if (mk.hipsCv) c.drawImage(mk.hipsCv, 0, 0); };
   const swordBack = (bladePhi < 12 && bladePhi > -68);
-  if (swordBack) { dSword(); dBody(); dArm(); } else { dBody(); dSword(); dArm(); }
+  if (swordBack) { dHips(); dSword(); dBody(); dArm(); } else { dHips(); dBody(); dSword(); dArm(); }
   c.restore();
   const meta = { cv: cv, ax: V78_BK.ANCHOR_X, ay: V78_BK.ANCHOR_Y, w: V78_BK.W, h: V78_BK.H };
   _v78PoseCache[ck] = meta; _v78PoseCount.n++;
@@ -35486,7 +35561,9 @@ function v78BossGeo(e, now) {
     wx = e.x + bp.ox; wy = e.y + e.r; rot = bp.rot; sc = rsc * (bp.sx + bp.sy) / 2;
   }
   const cr = Math.cos(rot), sr = Math.sin(rot);
-  const pt = function (o) { const lx = o[0] * sc, ly = o[1] * sc; return { x: wx + lx * cr - ly * sr, y: wy + lx * sr + ly * cr }; };
+  // v8.0.3 #109 — 비레이드 보스가 왼쪽을 볼 때(e.face < 0) 스프라이트가 좌우 반전되므로 오프셋 x 도 반전해야 한다
+  const fsx = (!e.raidBoss && e.face < 0) ? -1 : 1;
+  const pt = function (o) { const lx = o[0] * fsx * sc, ly = o[1] * sc; return { x: wx + lx * cr - ly * sr, y: wy + lx * sr + ly * cr }; };
   const off = cfg.off || {};
   // v7.9 (#92) 이그니르는 포즈마다 몸이 내려앉므로(oy) 포즈별 FX 기준점을 따로 계산 — 예전 고정 오프셋은
   //   공격 포즈에서 브레스 시작점·충전 광채가 눈가(얼굴 한가운데)를 덮어 "얼굴이 갈라져" 보였다
@@ -37620,19 +37697,21 @@ if (typeof window !== 'undefined') {
 /* =====================================================================
    v8.0 시스템 2 — 생명력(하트) 5개 · 10분당 1개 충전
      · 최대 5개 · 10분(600,000ms)당 1개 · 오프라인 경과 시각(Date.now() - pd_heart_ts) 기반 충전
+     · v8.0.3 #110 — 캐시(인앱결제) 묶음 구매로 지급된 하트는 5개를 초과해 보관 가능 (예: 5/5 + 하트 30 → 35/5)
+         · 10분 자동 충전·광고 하트 +1 은 하트가 5개 미만일 때만 (5개 이상이면 타이머 정지 · 초과 보관분을 5로 깎지 않는다)
+         · 골드로 하트 +1 판매는 삭제 (기존 세이브의 pd_heart_gold 키는 읽지도 지우지도 않음)
      · 새 도전 시작에만 1개 소모 (이어하기·부활 0개) · 신규 첫 도전 무료 + 1~5층 사망 구제(플래그)
      · 0개이면 하트 부족 모달(기다리기 / 광고 보고 +1 / 상점)
-     · 시계 되돌림 감지(60초 이상 과거 → 보상 0 · 기준 시각 리셋)
-     · 신규 키: pd_hearts · pd_heart_ts · pd_heart_seen · pd_heart_ads · pd_heart_gold · pd_heart_relief · pd_first_free_used
+     · 시계 되돌림 감지(60초 이상 과거 → 보상 0 · 기준 시각 리셋) · 미래 기준 시각은 지금으로 클램프 (#110 경미-3)
+     · 신규 키: pd_hearts · pd_heart_ts · pd_heart_seen · pd_heart_ads · pd_heart_relief · pd_first_free_used
      · API: window.PDHearts
    ===================================================================== */
 const V80_HEART_MAX = 5;
+const V80_HEART_STORE_MAX = 999;   // v8.0.3 #110 — 캐시 구매 초과 보관 상한 (저장값 안전 범위)
 const V80_HEART_REGEN_MS = 10 * 60 * 1000;
 const V80_CLOCK_BACK_TOL = 60 * 1000;
 const V80_HEART_SEEN_WRITE_MS = 5000;
-const V80_GOLD_HEART_PRICES = [500, 1000, 2000, 3500, 5000];
 const V80_HEART_AD_PER_DAY = 5;
-const V80_HEART_GOLD_PER_DAY = 5;
 
 function v80TodayStr(d) {
   const x = d || new Date();
@@ -37671,21 +37750,23 @@ function v80HeartsPersist(h, ts, now, forceSeen) {
 // 오프라인 충전 포함 동기화 — { hearts, ts, nextInMs }
 function v80HeartsSync(now, forceSeen) {
   now = (typeof now === 'number') ? now : Date.now();
-  let h = clamp(Math.floor(numOr(LS.get('pd_hearts', V80_HEART_MAX), V80_HEART_MAX)), 0, V80_HEART_MAX);
+  // v8.0.3 #110 — 저장된 하트는 5를 넘을 수 있다 (캐시 묶음 구매 초과 보관). 상한은 저장 안전 범위까지만
+  let h = clamp(Math.floor(numOr(LS.get('pd_hearts', V80_HEART_MAX), V80_HEART_MAX)), 0, V80_HEART_STORE_MAX);
   let ts = numOr(LS.get('pd_heart_ts', now), now);
   const seen = numOr(LS.get('pd_heart_seen', 0), 0);
   // ① 시계 되돌림 감지: 마지막 확인보다 60초 넘게 과거면 → 보상 없이 기준 시각만 지금으로 리셋
   if (now + V80_CLOCK_BACK_TOL < seen) ts = now;
-  // ② 꽉 차 있으면 타이머 없음
-  if (h >= V80_HEART_MAX) { h = V80_HEART_MAX; ts = now; }
-  else {
+  // ④ 시계 조작 방어 (#110 경미-3): 기준 시각이 미래면 지금으로 클램프 ("다음 하트 20:00" 방지)
+  if (ts > now) ts = now;
+  // ② 5개 이상이면 자동 충전 타이머 없음 — 초과 보관분(h>5)은 그대로 두고 ts 를 매초 새로 쓰지도 않는다 (#110 경미-1)
+  if (h < V80_HEART_MAX) {
     const elapsed = Math.max(0, now - ts);
     const gain = Math.min(V80_HEART_MAX - h, Math.floor(elapsed / V80_HEART_REGEN_MS));
     if (gain > 0) {
       h += gain;
       ts += gain * V80_HEART_REGEN_MS;   // 나머지 초 단위는 버리지 않고 이어감
     }
-    if (h >= V80_HEART_MAX) { h = V80_HEART_MAX; ts = now; }   // 가득 차면 타이머 정지
+    if (h >= V80_HEART_MAX) h = V80_HEART_MAX;   // 자동 충전은 5에서 멈춘다
   }
   v80HeartsPersist(h, ts, now, forceSeen);
   return { hearts: h, ts: ts, nextInMs: h >= V80_HEART_MAX ? 0 : Math.max(0, ts + V80_HEART_REGEN_MS - now) };
@@ -37696,9 +37777,9 @@ function v80HeartsConsume(n, reason) {
   const st = v80HeartsSync();
   if (st.hearts < n) return false;               // 부족 → 호출부가 하트 부족 모달을 띄움
   const now = Date.now();
-  const wasFull = st.hearts === V80_HEART_MAX;
+  const wasFull = st.hearts >= V80_HEART_MAX;
   st.hearts -= n;
-  if (wasFull) st.ts = now;                      // 꽉 차 있던 상태에서 쓰면 이 순간부터 10분 타이머 시작
+  if (wasFull || st.hearts >= V80_HEART_MAX) st.ts = now;   // 5개 이상에서 쓰면 이 순간부터 10분 타이머 (초과 보관 중에는 타이머 정지 유지)
   LS.set('pd_hearts', String(st.hearts));
   LS.set('pd_heart_ts', String(st.ts));
   LS.set('pd_heart_seen', String(now));
@@ -37707,12 +37788,20 @@ function v80HeartsConsume(n, reason) {
   return true;
 }
 
-function v80HeartsAdd(n, source) {
+// allowOverflow = true: 캐시(인앱결제) 묶음 지급 — 5개를 넘겨서 보관 (상한 V80_HEART_STORE_MAX)
+// allowOverflow 없음: 광고 하트 +1 등 — 5개 미만일 때만, 5에서 멈춤
+function v80HeartsAdd(n, source, allowOverflow) {
   n = Math.max(1, Math.floor(n || 1));
   const st = v80HeartsSync();
   const before = st.hearts;
-  const after = Math.min(V80_HEART_MAX, before + n);
-  if (after === before) return { ok: false, added: 0, left: before, reason: 'full' };   // 이미 가득
+  let after;
+  if (allowOverflow) {
+    after = Math.min(V80_HEART_STORE_MAX, before + n);
+  } else {
+    if (before >= V80_HEART_MAX) return { ok: false, added: 0, left: before, reason: 'full' };   // 이미 가득
+    after = Math.min(V80_HEART_MAX, before + n);
+  }
+  if (after === before) return { ok: false, added: 0, left: before, reason: 'limit' };
   const now = Date.now();
   if (before >= V80_HEART_MAX) st.ts = now;
   LS.set('pd_hearts', String(after));
@@ -37731,8 +37820,8 @@ function v80HeartsFmt(ms) {
 
 const PDHearts = {
   MAX: V80_HEART_MAX,
+  STORE_MAX: V80_HEART_STORE_MAX,
   REGEN_MS: V80_HEART_REGEN_MS,
-  GOLD_PRICES: V80_GOLD_HEART_PRICES.slice(),
   sync: function (now) { return v80HeartsSync(now); },
   count: function () { return v80HeartsSync().hearts; },
   msToNext: function () { return v80HeartsSync().nextInMs; },
@@ -37756,28 +37845,7 @@ const PDHearts = {
     v80RefreshHeartUI(true);
     return { ok: true, added: 1, left: r.left, today: d.n };
   },
-  goldHeartToday: function () { return v80HeartDailyGet('pd_heart_gold').n; },
-  goldHeartPrice: function () {
-    const n = v80HeartDailyGet('pd_heart_gold').n;
-    return n >= V80_HEART_GOLD_PER_DAY ? null : V80_GOLD_HEART_PRICES[n];
-  },
-  buyHeartWithGold: function () {
-    const st = v80HeartsSync();
-    if (st.hearts >= V80_HEART_MAX) return { ok: false, reason: 'full' };
-    const d = v80HeartDailyGet('pd_heart_gold');
-    if (d.n >= V80_HEART_GOLD_PER_DAY) return { ok: false, reason: 'limit' };
-    const price = V80_GOLD_HEART_PRICES[d.n];
-    if (meta.wallet < price) return { ok: false, reason: 'gold', price: price };
-    if (!walletSpend(price)) return { ok: false, reason: 'gold', price: price };
-    const r = v80HeartsAdd(1, 'gold');
-    if (!r.ok) { walletAdd(price); return r; }   // 안전 롤백
-    d.n += 1; LS.set('pd_heart_gold', JSON.stringify(d));
-    v80AnSend({ event: 'heart_gold', price: price, today: d.n });
-    try { if (typeof updateAllHud === 'function' && G.player) updateAllHud(); } catch (e) { /* ignore */ }
-    try { if (typeof updateTitleUI === 'function' && G.state === 'title') updateTitleUI(); } catch (e) { /* ignore */ }
-    v80RefreshHeartUI(true);
-    return { ok: true, price: price, left: r.left, today: d.n };
-  },
+  // v8.0.3 #110 — '골드로 하트 +1' 판매 삭제 (기존 세이브의 pd_heart_gold 키는 읽지도 지우지도 않는다)
   grantRelief: function () { LS.set('pd_heart_relief', '1'); },
   hasRelief: function () { return LS.get('pd_heart_relief', '') === '1'; },
   clearRelief: function () { try { localStorage.removeItem('pd_heart_relief'); } catch (e) { /* ignore */ } },
@@ -37786,14 +37854,14 @@ const PDHearts = {
   consumeFirstFree: function () { if (!this.canFirstFree()) return false; LS.set('pd_first_free_used', '1'); return true; },
   debugSet: function (h, ts) {
     const now = Date.now();
-    LS.set('pd_hearts', String(clamp(Math.floor(numOr(h, V80_HEART_MAX)), 0, V80_HEART_MAX)));
+    LS.set('pd_hearts', String(clamp(Math.floor(numOr(h, V80_HEART_MAX)), 0, V80_HEART_STORE_MAX)));
     LS.set('pd_heart_ts', String(typeof ts === 'number' ? ts : now));
     LS.set('pd_heart_seen', String(now));
     v80RefreshHeartUI(true);
     return v80HeartsSync(now);
   },
   debugResetDaily: function () {
-    try { localStorage.removeItem('pd_heart_ads'); localStorage.removeItem('pd_heart_gold'); } catch (e) { /* ignore */ }
+    try { localStorage.removeItem('pd_heart_ads'); } catch (e) { /* ignore */ }
     v80RefreshHeartUI(true);
   }
 };
@@ -37845,18 +37913,19 @@ let _v80LastHearts = null;
 
 function v80RefreshHeartUI(skipStore) {
   const st = v80HeartsSync();
-  const h = st.hearts, full = h >= V80_HEART_MAX;
+  const h = st.hearts, full = h >= V80_HEART_MAX, over = h > V80_HEART_MAX;
   const cnt = '♥ ' + h + '/' + V80_HEART_MAX;
   const zero = h <= 0;
   const cls = zero ? 'zero' : (full ? '' : 'mid');
   const nextTxt = full ? '' : v80HeartsFmt(st.nextInMs);
+  // v8.0.3 #110 — 5개 초과 보관(캐시 구매) 표시: h/5 그대로 + 「초과 보관 중」
   // 타이틀
   const th = document.getElementById('titleHearts');
   if (th) {
     const tv = document.getElementById('titleHeartsTxt'), tn = document.getElementById('titleHeartsNext');
     const valTxt = zero ? ('💔 ' + h + '/' + V80_HEART_MAX) : cnt;
     if (tv && tv.textContent !== valTxt) tv.textContent = valTxt;
-    const nt = full ? '가득 찼어요' : ('다음 하트 ' + nextTxt);
+    const nt = full ? (over ? ('초과 보관 중 · ' + h + '개') : '가득 찼어요') : ('다음 하트 ' + nextTxt);
     if (tn && tn.textContent !== nt) tn.textContent = nt;
     if (th.className !== ('title-hearts ' + cls)) th.className = 'title-hearts ' + cls;
   }
@@ -37872,11 +37941,11 @@ function v80RefreshHeartUI(skipStore) {
   // 일시정지
   const ph = document.getElementById('pauseHearts');
   if (ph) {
-    const icons = '♥'.repeat(h) + '♡'.repeat(V80_HEART_MAX - h);
+    const icons = over ? '♥'.repeat(V80_HEART_MAX) : ('♥'.repeat(h) + '♡'.repeat(V80_HEART_MAX - h));
     const pi = document.getElementById('pauseHeartsIcons'), pt = document.getElementById('pauseHeartsTxt'), pn = document.getElementById('pauseHeartsNext');
     if (pi && pi.textContent !== icons) pi.textContent = icons;
     if (pt && pt.textContent !== (h + '/' + V80_HEART_MAX)) pt.textContent = (h + '/' + V80_HEART_MAX);
-    const pnt = full ? '(가득)' : ('· 다음 하트 ' + nextTxt);
+    const pnt = full ? (over ? '(초과 보관)' : '(가득)') : ('· 다음 하트 ' + nextTxt);
     if (pn && pn.textContent !== pnt) pn.textContent = pnt;
     const pad = document.getElementById('btnPauseHeartAd');
     if (pad) {
@@ -37890,9 +37959,9 @@ function v80RefreshHeartUI(skipStore) {
   const he = document.getElementById('heartEmptyScreen');
   if (he) {
     const hi = document.getElementById('heHearts'), hn = document.getElementById('heNext'), ha = document.getElementById('btnHeAd');
-    const ico = '♥'.repeat(h) + '♡'.repeat(V80_HEART_MAX - h);
+    const ico = over ? '♥'.repeat(V80_HEART_MAX) : ('♥'.repeat(h) + '♡'.repeat(V80_HEART_MAX - h));
     if (hi && hi.textContent !== ico) hi.textContent = ico;
-    const ht = full ? '하트가 가득 찼어요' : ('다음 하트까지 ' + nextTxt);
+    const ht = full ? (over ? ('하트 ' + h + '개 초과 보관 중') : '하트가 가득 찼어요') : ('다음 하트까지 ' + nextTxt);
     if (hn && hn.textContent !== ht) hn.textContent = ht;
     if (ha) {
       const d = v80HeartDailyGet('pd_heart_ads');
@@ -37913,7 +37982,8 @@ function v80RefreshHeartUI(skipStore) {
 function v80HeartTick() {
   try {
     const st = v80HeartsSync();
-    if (_v80LastHearts !== null && st.hearts > _v80LastHearts) {
+    // v8.0.3 #110 — 결제·광고로 한번에 여러 개가 늘어난 경우는 충전 토스트를 띄우지 않는다 (자동 충전으로 딱 +1 일 때만)
+    if (_v80LastHearts !== null && st.hearts === _v80LastHearts + 1) {
       try { toast('❤️ 하트가 하나 충전됐어요!', 1400); } catch (e) { /* ignore */ }
     }
     _v80LastHearts = st.hearts;
@@ -38199,19 +38269,26 @@ if (typeof window !== 'undefined') { window.AbyssAds = AbyssAds; window.PDAds = 
 
 /* =====================================================================
    v8.0 시스템 4 — 상점 (🛒 상점) + 인앱 결제 어댑터
-     · 상품 3종: ① 광고 제거 4,900원 (1회 영구) ② 하트 +5 즉시 충전 1,100원
-                 ③ 골드로 하트 +1 (500→1,000→2,000→3,500→5,000🪙 · 하루 5회)
+     · v8.0.3 #110 — 상점 하트 판매 개편
+         ㉠ 「골드로 하트 +1」 버튼·안내문 삭제
+         ㉡ 캐시(인앱결제) 하트 4단 묶음: hearts_5(1,100원 · 220원/개) · hearts_15(2,900원 · 193원/개 · −12%)
+              · hearts_30(4,900원 · 163원/개 · −26% · 인기) · hearts_100(11,900원 · 119원/개 · −46% · 최고 효율)
+         ㉢ 캐시로 산 하트는 5개를 초과해 보관 가능 (5/5 에서 +30 → 35/5) · 광고 하트는 기존대로 5개 미만일 때만
+     · 상품: ① 광고 제거 4,900원 (1회 영구) ②～⑤ 하트 4단 묶음
      · 웹/테스트: 「웹 테스트 모드」 표시 + 테스트 구매 확인(#mockPayOverlay) — 실제 결제 청구 0원
-     · 네이티브(Google Play Billing) 어댑터 훅 window.AbyssIAP (별칭 window.PDBilling)
+     · 네이티브(Google Play Billing) 어댑터 훅 window.AbyssIAP (별칭 window.PDBilling) — v80NativePurchase 로 분리
      · 신규 키: pd_ads_removed · pd_iap_done (최근 거래 ID 최대 50 · 중복 지급 방지)
      · 진입: 타이틀 🛒 상점 · 타이틀/일시정지 하트 [＋] · 하트 부족 모달 「상점에서 충전」
    ===================================================================== */
 const V80_STORE_PRODUCTS = {
   pd_remove_ads: { id: 'pd_remove_ads', title: '광고 제거', price: 4900, priceTxt: '4,900원', kind: 'nonconsumable',
     desc: '1회 결제 · 영구 — 「여기서 살기」가 광고 없이 즉시 무료 부활' },
-  pd_hearts_5: { id: 'pd_hearts_5', title: '하트 +5 즉시 충전', price: 1100, priceTxt: '1,100원', kind: 'consumable',
-    desc: '하트를 최대 5까지 즉시 충전 (부족분만큼, 이미 가득이면 구매 불가)' }
+  hearts_5:   { id: 'hearts_5',   title: '하트 5개',   hearts: 5,   price: 1100,  priceTxt: '1,100원',  perTxt: '220원/개', discount: '',     badge: '',          kind: 'consumable', btnId: 'stHeart5' },
+  hearts_15:  { id: 'hearts_15',  title: '하트 15개',  hearts: 15,  price: 2900,  priceTxt: '2,900원',  perTxt: '193원/개', discount: '−12%', badge: '',          kind: 'consumable', btnId: 'stHeart15' },
+  hearts_30:  { id: 'hearts_30',  title: '하트 30개',  hearts: 30,  price: 4900,  priceTxt: '4,900원',  perTxt: '163원/개', discount: '−26%', badge: '인기',     kind: 'consumable', btnId: 'stHeart30' },
+  hearts_100: { id: 'hearts_100', title: '하트 100개', hearts: 100, price: 11900, priceTxt: '11,900원', perTxt: '119원/개', discount: '−46%', badge: '최고 효율', kind: 'consumable', btnId: 'stHeart100' }
 };
+const V80_HEART_PRODUCT_IDS = ['hearts_5', 'hearts_15', 'hearts_30', 'hearts_100'];
 const V80_IAP_DONE_MAX = 50;
 let _v80PayBusy = false;
 let _v80PayForceNext = null;
@@ -38236,6 +38313,7 @@ function v80IapNotify() {
 
 // 상품 지급 — 같은 거래 ID(tx)는 두 번 지급하지 않는다
 function v80IapGrant(productId, tx) {
+  if (productId === 'pd_hearts_5') productId = 'hearts_5';   // v8.0.3 #110 — 예전 상품 키 호환 (하트 +5)
   if (!V80_STORE_PRODUCTS[productId]) return { ok: false, reason: 'unknown' };
   if (tx && v80IapHasTx(tx)) return { ok: false, reason: 'dup_tx', product: productId };
   if (tx) v80IapRecordTx(tx);
@@ -38246,11 +38324,14 @@ function v80IapGrant(productId, tx) {
     v80IapNotify();
     return { ok: true, product: productId, adsRemoved: true };
   }
-  if (productId === 'pd_hearts_5') {
-    const r = v80HeartsAdd(5, 'iap');
-    v80AnSend({ event: 'iap_purchased', product: productId });
-    if (r.ok) { try { toast(r.left >= V80_HEART_MAX ? '✅ 하트가 가득 찼어요!' : ('✅ 하트 +' + r.added + ' 충전!'), 1600); } catch (e) { /* ignore */ } }
-    else { try { toast('하트가 이미 가득 찼어요', 1400); } catch (e) { /* ignore */ } }
+  if (productId === 'hearts_5' || productId === 'hearts_15' || productId === 'hearts_30' || productId === 'hearts_100') {
+    // v8.0.3 #110 — 묶음 하트 지급: 5개를 넘어도 보관 (5/5 + 30 → 35/5)
+    const prod = V80_STORE_PRODUCTS[productId];
+    const n = prod.hearts;
+    const r = v80HeartsAdd(n, 'iap', true);
+    v80AnSend({ event: 'iap_purchased', product: productId, hearts: n });
+    if (r.ok) { try { toast('✅ 하트 +' + r.added + ' 충전! (♥ ' + r.left + '/' + V80_HEART_MAX + ')', 1800); } catch (e) { /* ignore */ } }
+    else { try { toast('하트를 더 이상 보관할 수 없어요 (최대 ' + V80_HEART_STORE_MAX + '개)', 1500); } catch (e) { /* ignore */ } }
     v80IapNotify();
     return { ok: r.ok, product: productId, added: r.added, left: r.left, reason: r.reason };
   }
@@ -38314,8 +38395,45 @@ function v80MockPayPurchase(productId) {
   });
 }
 
+// ---------- 네이티브(Google Play Billing) 결제 훅 — 웹/테스트 모달과 분리 (v8.0.3 #110) ----------
+function v80BillingPlugin() {
+  try {
+    const P = window.Capacitor && window.Capacitor.Plugins;
+    return (P && (P.AbyssBilling || P.InAppPurchases || P.PlayBilling)) || null;
+  } catch (e) { return null; }
+}
+// 결제 결과(receipt/txId) → 같은 거래 ID 는 한 번만 지급. 훅이 없으면 null 을 돌려 웹 테스트 결제로 넘긴다
+function v80NativePurchase(productId) {
+  const P = v80BillingPlugin();
+  if (!P || typeof P.purchase !== 'function') {
+    if (v80AdNative()) return Promise.resolve('unavailable');   // 네이티브인데 결제 플러그인이 없는 경우
+    return null;   // 웹 → 테스트 결제 모달
+  }
+  const prod = V80_STORE_PRODUCTS[productId];
+  if (!prod) return Promise.resolve('failed');
+  _v80PayBusy = true;
+  return Promise.resolve(P.purchase({ productId: productId, productType: prod.kind === 'consumable' ? 'inapp' : 'inapp' }))
+    .then(function (res) {
+      _v80PayBusy = false;
+      const tx = res && (res.transactionId || res.purchaseToken || res.id || res.orderId);
+      if (!tx) return 'cancelled';
+      const g = v80IapGrant(productId, String(tx));
+      try { if (typeof v80RenderStore === 'function') v80RenderStore(); } catch (e) { /* ignore */ }
+      v80RefreshHeartUI(true);
+      try { if (typeof updateAllHud === 'function' && G.player) updateAllHud(); } catch (e) { /* ignore */ }
+      if (g.ok || g.reason === 'dup_tx') return 'purchased';
+      return 'failed';
+    })
+    .catch(function (e) {
+      _v80PayBusy = false;
+      const code = (e && (e.code || e.message)) ? String(e.code || e.message) : '';
+      return /CANCEL/i.test(code) ? 'cancelled' : 'failed';
+    });
+}
+
 const AbyssIAP = {
   PRODUCTS: V80_STORE_PRODUCTS,
+  HEART_PRODUCT_IDS: V80_HEART_PRODUCT_IDS,
   isNative: v80AdNative,
   isAvailable: function () { return true; },
   init: function () {
@@ -38335,6 +38453,8 @@ const AbyssIAP = {
       return Promise.resolve(r);
     }
     try { if ((new URLSearchParams(location.search)).get('paytest') === 'fail') return Promise.resolve('failed'); } catch (e) { /* ignore */ }
+    const nativeP = v80NativePurchase(productId);
+    if (nativeP) return nativeP;
     return v80MockPayPurchase(productId);
   },
   restorePurchases: function () {
@@ -38361,9 +38481,9 @@ function v80RenderStoreHearts() {
   const scr = document.getElementById('storeScreen');
   if (!scr || scr.hidden) return;
   const st = PDHearts.sync();
-  const h = st.hearts, full = h >= V80_HEART_MAX;
-  v80SetTxt('stHearts', full ? ('♥ ' + h + '/' + V80_HEART_MAX + ' · 가득 찼어요') : ('♥ ' + h + '/' + V80_HEART_MAX + ' · 다음 하트 ' + v80HeartsFmt(st.nextInMs)));
-  // 광고 하트
+  const h = st.hearts, full = h >= V80_HEART_MAX, over = h > V80_HEART_MAX;
+  v80SetTxt('stHearts', full ? ('♥ ' + h + '/' + V80_HEART_MAX + (over ? ' · 초과 보관 중' : ' · 가득 찼어요')) : ('♥ ' + h + '/' + V80_HEART_MAX + ' · 다음 하트 ' + v80HeartsFmt(st.nextInMs)));
+  // 광고 하트 (5개 미만일 때만 · 5개 이상이면 비활성)
   const adN = PDHearts.adHeartToday();
   const adEl = document.getElementById('stHeartAd');
   if (adEl) {
@@ -38375,25 +38495,11 @@ function v80RenderStoreHearts() {
     if (cntEl && cntEl.textContent !== cnt) cntEl.textContent = cnt;
     if (adEl.disabled !== dis) adEl.disabled = dis;
   }
-  // 골드 하트 (점진 가격)
-  const gEl = document.getElementById('stHeartGold');
-  const priceEl = document.getElementById('stHeartGoldPrice');
-  const goldN = PDHearts.goldHeartToday();
-  if (gEl) {
-    let ptxt, dis;
-    if (full) { ptxt = '하트 가득'; dis = true; }
-    else if (goldN >= V80_HEART_GOLD_PER_DAY) { ptxt = '오늘 다 삼 — 내일 다시'; dis = true; }
-    else { const pr = V80_GOLD_HEART_PRICES[goldN]; ptxt = pr.toLocaleString('ko-KR') + '🪙'; dis = meta.wallet < pr; }
-    if (priceEl && priceEl.textContent !== ptxt) priceEl.textContent = ptxt;
-    if (gEl.disabled !== dis) gEl.disabled = dis;
-  }
-  v80SetTxt('stGoldNote', '보유 골드 🪙 ' + meta.wallet.toLocaleString('ko-KR') + ' · 골드 하트 하루 5회 (500→1,000→2,000→3,500→5,000🪙)');
-  // 하트 +5 (IAP)
-  const iapEl = document.getElementById('stHeartIap');
-  if (iapEl) {
-    const lbl = full ? '💎 하트 +5 즉시 충전 · 가득 찼어요' : '💎 하트 +5 즉시 충전 · 1,100원';
-    if (iapEl.textContent !== lbl) iapEl.textContent = lbl;
-    if (iapEl.disabled !== full) iapEl.disabled = full;
+  // v8.0.3 #110 — 골드 하트 판매 삭제. 캐시 하트 4단 버튼은 5개 초과 보관이 가능하므로 항상 활성
+  for (let i = 0; i < V80_HEART_PRODUCT_IDS.length; i++) {
+    const pid = V80_HEART_PRODUCT_IDS[i], prod = V80_STORE_PRODUCTS[pid];
+    const b = prod && prod.btnId ? document.getElementById(prod.btnId) : null;
+    if (b && b.disabled) b.disabled = false;
   }
   // 광고 제거 카드
   const card = document.getElementById('stRemoveCard');
@@ -38479,20 +38585,17 @@ function v80BindStoreUI() {
     if (v80AdsRemoved()) return;
     v80StorePurchase('pd_remove_ads').then(function (res) { if (res === 'purchased') v80RenderStore(); });
   });
-  bind('stHeartIap', function () {
-    if (PDHearts.count() >= V80_HEART_MAX) { toast('하트가 이미 가득 찼어요', 1300); return; }
-    v80StorePurchase('pd_hearts_5').then(function (res) { if (res === 'purchased') v80RenderStore(); });
-  });
   bind('stHeartAd', function () { v80WatchHeartAd('store'); });
-  bind('stHeartGold', function () {
-    const r = PDHearts.buyHeartWithGold();
-    if (r.ok) toast('🪙 ' + r.price.toLocaleString('ko-KR') + ' 골드로 하트 +1! (오늘 ' + r.today + '/5)', 1500);
-    else if (r.reason === 'full') toast('하트가 이미 가득 찼어요', 1300);
-    else if (r.reason === 'limit') toast('오늘은 골드 하트를 다 샀어요 — 내일 다시!', 1400);
-    else if (r.reason === 'gold') toast('골드가 부족해요 — 필요 ' + (r.price || 0).toLocaleString('ko-KR') + '🪙', 1400);
-    v80RenderStoreHearts();
-    try { if (typeof updateAllHud === 'function' && G.player) updateAllHud(); } catch (e) { /* ignore */ }
-  });
+  // v8.0.3 #110 — 캐시 하트 4단 묶음 (hearts_5 · hearts_15 · hearts_30 · hearts_100) · 5개 초과 보관 가능
+  for (let i = 0; i < V80_HEART_PRODUCT_IDS.length; i++) {
+    (function (pid) {
+      const prod = V80_STORE_PRODUCTS[pid];
+      bind(prod.btnId, function () {
+        try { if (Sound && Sound.sfx && Sound.sfx.ui) Sound.sfx.ui(); } catch (e) { /* ignore */ }
+        v80StorePurchase(pid).then(function (res) { if (res === 'purchased') v80RenderStore(); });
+      });
+    })(V80_HEART_PRODUCT_IDS[i]);
+  }
   bind('btnStoreRestore', function () {
     AbyssIAP.restorePurchases().then(function (r) {
       if (r.adsRemoved) toast('✅ 광고 제거를 복원했어요', 1500);
@@ -39525,7 +39628,12 @@ function v802WatchSpeedAd() {
 }
 
 // 4,900원 광고 제거 적용(구매·복원) → 광고 없이 즉시 평생 해금 + 1.5× ON
+//   v8.0.3 경미-1 — 상점에서 구매 직후 사망 화면 부활 버튼 라벨도 즉시 갱신 (「무료 부활」 문구)
 function v802OnAdsRemoved() {
+  try {
+    const b = document.getElementById('btnDeathRevive');
+    if (b && !b.hidden) b.textContent = '❤️ 여기서 살기 (무료 부활 · 1회 남음)';
+  } catch (e) { /* ignore */ }
   if (LS.get(V802_SPEED_KEY, '') === '1') { applySpeedUI(); return; }
   LS.set(V802_SPEED_KEY, '1');
   meta.speed = 1.5;
@@ -39623,6 +39731,56 @@ if (typeof window !== 'undefined') {
     if (window.__pd) {
       window.__pd.v802VERSION = V802_VERSION;
       window.__pd.v802 = window.__v802;
+    }
+  } catch (e) { /* ignore */ }
+}
+
+/* =====================================================================
+   v8.0.3 — 백로그 #109 · #110 · 최종검수 경미 5건 패치
+     #109 보스 15종 공격 모션 얼굴·몸통 갈라짐 전수 수리 (80_v78.js)
+          · v78GenericPose 무기 회전 방향 반전 (weapon 은 바깥쪽 → 얼굴 위로 무기가 올라오지 않는다)
+          · V78_BOSS_CFG guard(얼굴·머리·뿔·왕관·후광·몸통 보호 박스) 11종 적용 + v78PartsOf 에서 guard 픽셀 회수
+          · r:700 낫 pred 축소 (후광 상단 광선 보호) · ignir(일반) 주둥이/눈 오프셋 보정
+          · v78BossGeo 비레이드 보스 face<0 좌우 반전 보정
+          · 20F 해골 기사(bk 리그): 대검 블레이드가 덮던 픽셀 안에만 허리·다리 'hipsCv' 레이어를 베이크 → 모든 포즈에서 하반신 온전
+     #110 상점 하트 판매 개편 (87_v80_hearts.js · 89_v80_store.js · 00_head.html)
+          · 「골드로 하트 +1」 버튼·안내문 삭제 (기존 세이브의 pd_heart_gold 키는 그대로 보존)
+          · 캐시 하트 4단 묶음: hearts_5(1,100원) · hearts_15(2,900원 · −12%) · hearts_30(4,900원 · −26% · 인기) · hearts_100(11,900원 · −46% · 최고 효율)
+          · 캐시로 지급된 하트는 5개 초과 보관 가능 (5/5 + 30 → 35/5 · 새로고침 유지 · 1회 시작 시 34/5)
+          · 10분 자동 충전·광고 보고 하트 +1 은 하트 5개 미만일 때만 (5개 이상이면 타이머 정지 · 초과분을 5로 깎지 않음)
+          · 네이티브 Google Play Billing 훅(v80NativePurchase)을 웹 테스트 결제 모달(v80MockPayPurchase)과 분리
+     경미 5건 (최종검수-버그-렉-보고서-v802.md §7)
+          1. 상점에서 「광고 제거」 구매 직후 사망 화면 부활 버튼 라벨 즉시 갱신 (93_v802.js v802OnAdsRemoved)
+          2. 하트 가득(이상) 시 pd_heart_ts 매초 중복 localStorage 저장 제거
+          3. 작은 터치 타깃 4종 ≥36px (#btnHeartPlus · 일시정지 하트 버튼 · #btnStoreX · #rankRefresh)
+          4. 시계 조작 방어: 기준 시각(pd_heart_ts)이 미래면 지금으로 클램프 (ts > now → ts = now)
+          5. 가득 시 결제 지급 0 버그 → #110 5개 초과 보관으로 근본 해결 (hearts_* 구매는 항상 지급)
+   · 새 세이브 키 0개 (pd_hearts 가 5 초과 값을 저장하는 것만 달라짐) · 외부 요청 0
+   ===================================================================== */
+const V803_VERSION = '8.0.3';
+
+// v8.0.3 상점 하트 묶음 요약 (검증·표시용)
+function v803HeartTiers() {
+  const out = [];
+  for (let i = 0; i < V80_HEART_PRODUCT_IDS.length; i++) {
+    const p = V80_STORE_PRODUCTS[V80_HEART_PRODUCT_IDS[i]];
+    if (p) out.push({ id: p.id, hearts: p.hearts, price: p.price, priceTxt: p.priceTxt, perTxt: p.perTxt, discount: p.discount || '', badge: p.badge || '' });
+  }
+  return out;
+}
+
+if (typeof window !== 'undefined') {
+  window.__v803 = {
+    version: V803_VERSION,
+    heartTiers: v803HeartTiers,
+    HEART_PRODUCT_IDS: V80_HEART_PRODUCT_IDS.slice(),
+    HEART_MAX: V80_HEART_MAX,
+    HEART_STORE_MAX: V80_HEART_STORE_MAX
+  };
+  try {
+    if (window.__pd) {
+      window.__pd.v803VERSION = V803_VERSION;
+      window.__pd.v803 = window.__v803;
     }
   } catch (e) { /* ignore */ }
 }
