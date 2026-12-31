@@ -491,8 +491,21 @@
     background:rgba(16,11,32,.90); border:2px solid var(--edge); box-shadow: inset 0 0 0 1px #3d3170;
     font-size:10px; font-weight:700; color:#ffe28a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
-  #passiveRow { display:flex; gap:3px; flex-wrap:nowrap; max-width:100%; overflow-x:auto; scrollbar-width:none; }
-  #passiveRow:empty { display:none; }
+  /* v8.0 [#97] 패시브 아이콘 줄 → 상단 오른쪽 빈 공간 · 컴팩트 4열 미니 아이콘 격자 (3행 = 12칸 · 초과분은 +N 칩) */
+  #hudRight { max-width:120px; }
+  #hudRight #passiveRow { display:grid; grid-template-columns:repeat(4, 27px); gap:2px; justify-content:end; max-width:100%; overflow:hidden; }
+  #hudRight #passiveRow:empty { display:none; }
+  #hudRight #passiveRow .pv-chip { display:inline-flex; align-items:center; justify-content:center; gap:1px; width:27px; height:19px; padding:0 1px; font-size:8px; line-height:1; box-shadow: inset 0 0 0 1px #4a3c8a; overflow:hidden; }
+  #hudRight #passiveRow .pv-chip .pv-dot { width:13px; height:13px; flex:0 0 auto; }
+  #hudRight #passiveRow .pv-chip .pv-lv { font-size:8px; font-weight:700; color:#ffe28a; letter-spacing:-0.3px; }
+  #hudRight #passiveRow .pv-chip.buff .pv-lv { color:#ffe28a; }
+  #hudRight #passiveRow .pv-chip.pv-more { color:#ffe28a; font-weight:800; font-size:8.5px; box-shadow: inset 0 0 0 1px #8a6a1a; }
+  @media (max-width:359px) {
+    #hudRight #passiveRow { grid-template-columns:repeat(4, 24px); }
+    #hudRight #passiveRow .pv-chip { width:24px; height:18px; font-size:7.5px; }
+    #hudRight #passiveRow .pv-chip .pv-dot { width:12px; height:12px; }
+    #hudRight #passiveRow .pv-chip .pv-lv { font-size:7.5px; }
+  }
   .pv-chip {
     display:inline-flex; align-items:center; gap:2px; padding:1px 5px; font-size:10px; line-height:1.25; font-family:inherit; cursor:pointer;
     background:rgba(16,11,32,.88); border:2px solid var(--edge); box-shadow: inset 0 0 0 1px #4a3c8a; color:#fff6dc; white-space:nowrap;
@@ -1715,6 +1728,134 @@
   #runResetWhat .rr-del { color:#ffb3bc; font-weight:700; }
   #runResetWhat .rr-keep { color:#bfe8c8; }
 
+  /* =====================================================================
+     v8.0 출시판 — 오프닝 스플래시 · 하트 · 상점 · 테스트 광고 · 실시간 랭킹
+     ===================================================================== */
+  /* v8.0 타이틀 컴팩트 — 하트 바 추가분 상쇄 (390×646 한 화면 유지) */
+  .title-main { gap:4px; }
+  .title-btns { gap:5px; }
+  .title-row .btn { min-height:40px; padding-top:6px; padding-bottom:6px; }
+  .record-card { padding:4px 10px; gap:2px; }
+  .title-info { padding:6px 10px; gap:3px; line-height:1.38; }
+  .title-unlock-badge { padding:3px 8px; font-size:12px; }
+  .title-hearts { min-height:24px; padding:1px 8px; }
+
+  /* HUD 생명력(하트) 칩 — HP 줄 끝 컴팩트 */
+  #heartChip { flex:0 0 auto; margin-left:4px; padding:0 4px; font-size:9px; line-height:1.5; white-space:nowrap; color:#6fdc8c; background:rgba(0,0,0,.35); border-radius:4px; box-shadow: inset 0 0 0 1px #2e5a40; }
+  #heartChip.mid { color:#ffd15c; box-shadow: inset 0 0 0 1px #6a5a1a; }
+  #heartChip.zero { color:#ff6b6b; box-shadow: inset 0 0 0 1px #6a1a22; }
+  @media (max-width:359px) { #heartChip { font-size:8px; padding:0 3px; margin-left:2px; } }
+
+  /* 타이틀 하트 바 (로고 아래 · 기록 카드 위) */
+  .title-hearts { width:100%; min-height:26px; display:flex; align-items:center; justify-content:center; gap:6px; padding:2px 8px;
+    background:rgba(16,11,32,.88); border:2px solid var(--edge); box-shadow: inset 0 0 0 1px #4a3c8a; font-size:11.5px; }
+  .title-hearts .th-val { font-weight:800; color:#6fdc8c; letter-spacing:.2px; }
+  .title-hearts.mid .th-val { color:#ffd15c; }
+  .title-hearts.zero .th-val { color:#ff6b6b; }
+  .title-hearts .th-next { color:#bfb3de; font-size:10.5px; }
+  .title-hearts .th-plus { margin-left:auto; width:26px; height:22px; padding:0; border:2px solid #0d2408; background:linear-gradient(#a8f080,#5fc25a); color:#12280c; font-weight:900; font-size:13px; line-height:1; cursor:pointer; box-shadow: inset 0 1px 0 rgba(255,255,255,.45); }
+  .title-hearts .th-plus:active { transform:translateY(1px); }
+
+  /* 일시정지 하트 행 */
+  .pause-hearts { display:flex; flex-direction:column; gap:4px; padding:5px 6px; background:rgba(12,8,26,.66); border:2px solid var(--edge); box-shadow: inset 0 0 0 1px #3d3170; }
+  .pause-hearts .ph-line { display:flex; align-items:center; justify-content:center; gap:5px; font-size:12px; }
+  .pause-hearts .ph-icons { color:#ff6b8a; letter-spacing:1px; }
+  .pause-hearts .ph-next { color:#bfb3de; font-size:10px; }
+  .pause-hearts .ph-btns { display:flex; gap:5px; }
+  .pause-hearts .ph-btns .btn { flex:1 1 0; min-height:32px; padding:4px 6px; font-size:10.5px; }
+
+  /* 오프닝 스플래시 */
+  #splashScreen { z-index:300; background:#050a08; padding:0; overflow:hidden; opacity:1; transition:opacity .4s ease; }
+  #splashScreen.sp-fade-out { opacity:0; }
+  #splashScreen.sp-instant { transition:opacity .2s ease; }
+  #splashScreen .sp-stage { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+  #splashScreen .sp-word-wrap { position:absolute; text-align:center; opacity:0; transform:translateY(2px); transition:opacity .5s ease, transform .5s ease; }
+  #splashScreen.sp-word-on .sp-word-wrap { opacity:1; transform:translateY(0); }
+  #splashScreen.sp-word-out .sp-word-wrap { opacity:0; transform:translateY(-2px); transition:opacity .2s ease, transform .2s ease; }
+  #splashScreen.sp-word-off .sp-word-wrap { display:none; }
+  #splashScreen .sp-word { font-size:30px; font-weight:700; letter-spacing:.35em; padding-left:.35em; color:#eaf7ef; text-shadow:3px 3px 0 #0b1f16; line-height:1.2; white-space:nowrap; }
+  #splashScreen .sp-caption { margin-top:8px; font-size:10px; letter-spacing:.22em; color:#7fa89a; opacity:0; transition:opacity .4s ease; }
+  #splashScreen.sp-cap-on .sp-caption { opacity:1; }
+  #splashScreen .sp-logo { position:absolute; display:flex; flex-direction:column; align-items:center; gap:2px; opacity:0; transform:scale(.96); transition:opacity .25s ease, transform .25s ease; text-align:center; }
+  #splashScreen.sp-logo-on .sp-logo { opacity:1; transform:scale(1); }
+  #splashScreen .sp-logo .logo { font-size:clamp(24px, 7.6vw, 33px); }
+  #splashScreen .sp-skip { position:absolute; top:max(10px, env(safe-area-inset-top)); right:10px; min-width:44px; min-height:44px; padding:0 10px; background:rgba(5,10,8,.65); border:1px solid #2a4a3c; color:#cfe9df; font-size:11px; font-weight:700; letter-spacing:.5px; cursor:pointer; pointer-events:auto; z-index:2; }
+  #splashScreen .sp-skip:active { background:rgba(20,34,28,.9); }
+  @media (max-width:359px) { #splashScreen .sp-word { font-size:24px; } }
+
+  /* 하트 부족 모달 */
+  .he-panel { max-width:330px; }
+  .he-hearts { text-align:center; font-size:22px; letter-spacing:4px; color:#ff7a94; line-height:1; }
+  .he-next { text-align:center; font-size:12px; color:#ffe9a8; font-weight:700; }
+  .he-note { font-size:9.5px; color:#9a8fc0; text-align:center; line-height:1.5; }
+
+  /* 상점 */
+  .store-panel { max-width:360px; }
+  .store-hearts { text-align:center; font-size:12.5px; font-weight:800; color:#ffe28a; padding:4px 6px; background:rgba(12,8,26,.66); border:2px solid var(--edge); box-shadow: inset 0 0 0 1px #3d3170; }
+  .store-card { display:flex; flex-direction:column; gap:5px; padding:7px 8px; background:rgba(12,8,26,.6); border:2px solid var(--edge); box-shadow: inset 0 0 0 1px #3d3170; }
+  .store-card.applied { box-shadow: inset 0 0 0 1px #3a8a52; }
+  .stc-title { font-size:12.5px; font-weight:800; color:#fff6dc; display:flex; align-items:center; gap:5px; }
+  .stc-tag { font-size:9px; font-weight:700; color:#2a1804; background:#ffd15c; padding:0 4px; }
+  .stc-desc { font-size:10px; color:#b3a8c8; line-height:1.45; }
+  .stc-desc b { color:#ffe28a; }
+  .stc-note { font-size:9px; color:#9a8fc0; line-height:1.4; }
+  .st-row-btn { width:100%; min-height:36px; padding:5px 8px; font-family:inherit; font-size:11px; font-weight:700; text-align:left; color:#fff6dc; background:linear-gradient(180deg,#3a3068,#241c48); border:2px solid var(--edge); box-shadow: inset 0 0 0 1px #4a3c8a, 0 2px 0 var(--edge); cursor:pointer; line-height:1.3; }
+  .st-row-btn:active { transform:translateY(1px); }
+  .st-row-btn:disabled { filter:grayscale(.75) brightness(.62); cursor:default; }
+  .st-row-btn span { color:#ffe28a; font-weight:800; }
+  .store-mode { text-align:center; font-size:9.5px; font-weight:700; color:#1f2a12; background:#ffd15c; padding:4px 6px; border:2px solid #3a2204; }
+  .store-foot { display:flex; gap:6px; align-items:stretch; }
+  .store-foot .btn { flex:1 1 0; }
+
+  /* 3초 테스트 보상형 광고 */
+  #mockAdOverlay { z-index:400; background:rgba(3,8,6,.94); padding:18px; }
+  .ma-panel { width:100%; max-width:300px; display:flex; flex-direction:column; align-items:center; gap:10px; }
+  .ma-label { font-size:9px; letter-spacing:.4px; color:#7fa89a; }
+  .ma-box { position:relative; width:132px; height:132px; display:flex; align-items:center; justify-content:center; background:#0d1512; border:2px solid #2a4a3c; box-shadow: inset 0 0 0 1px #14261f; }
+  .ma-box .ma-tv { font-size:54px; line-height:1; }
+  .ma-box .ma-sec { position:absolute; right:8px; bottom:6px; font-size:18px; font-weight:800; color:#eaf7ef; text-shadow:2px 2px 0 #0b1f16; }
+  .ma-bar { width:100%; max-width:240px; height:8px; background:#12201a; border:2px solid #2a4a3c; }
+  .ma-fill { height:100%; width:0%; background:linear-gradient(90deg,#7ef0a0,#ffd15c); transition:width .25s linear; }
+  #mockAdOverlay .btn { width:100%; max-width:240px; }
+
+  /* 웹 테스트 결제 확인 */
+  #mockPayOverlay { z-index:410; background:rgba(6,4,14,.86); }
+  .mp-panel { max-width:330px; }
+  .mp-badge { text-align:center; font-size:9.5px; font-weight:800; color:#1f2a12; background:#ffd15c; padding:3px 6px; border:2px solid #3a2204; }
+  .mp-price { text-align:center; font-size:20px; font-weight:800; color:#ffe28a; text-shadow:0 2px 0 #6a3f0c; }
+  .mp-note { text-align:center; font-size:10px; color:#b3a8c8; line-height:1.5; }
+  .mp-toggle { display:flex; align-items:center; gap:6px; font-size:10.5px; color:#fff6dc; padding:4px 6px; background:rgba(12,8,26,.6); border:2px solid var(--edge); cursor:pointer; }
+  .mp-toggle input { width:16px; height:16px; accent-color:#ffd15c; cursor:pointer; }
+
+  /* 실시간 랭킹 UI */
+  .rank-panel { position:relative; }
+  .rank-head-row { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+  .rank-head-row .panel-title { flex:1 1 auto; text-align:center; margin-left:28px; }
+  .rank-refresh { width:30px; height:30px; font-size:15px; padding:0; flex:0 0 auto; }
+  .rank-tabs { display:flex; gap:4px; }
+  .rank-tab { flex:1 1 0; min-height:34px; padding:4px 2px; font-family:inherit; font-size:11px; font-weight:700; color:#cfc6ea; background:linear-gradient(180deg,#3a3068,#241c48); border:2px solid var(--edge); box-shadow: inset 0 0 0 1px #4a3c8a, 0 2px 0 var(--edge); cursor:pointer; white-space:nowrap; }
+  .rank-tab.on { color:#2a1804; background:linear-gradient(180deg,#ffe28a,#ffab38); border-color:#3a2204; box-shadow: inset 0 2px 0 rgba(255,255,255,.5), 0 2px 0 #3a2204; }
+  .rank-mode { text-align:center; font-size:9.5px; color:#9fd8ff; line-height:1.4; }
+  .rank-me { position:sticky; bottom:-1px; z-index:4; margin-top:2px; padding:6px 8px; background:linear-gradient(90deg, rgba(44,32,82,.98), rgba(22,16,44,.98)); border:2px solid var(--gold); box-shadow: 0 -3px 0 rgba(6,4,14,.7), inset 0 0 0 1px #6a5a1a; font-size:10.5px; color:#fff6dc; }
+  .rank-me .rm-top { display:flex; align-items:center; gap:5px; font-weight:800; }
+  .rank-me .rm-rank { color:#ffd15c; font-weight:800; }
+  .rank-me .rm-nick { color:#fff6dc; }
+  .rank-me .rm-tag { font-style:normal; font-size:8px; padding:0 4px; color:#120c26; background:var(--gold); }
+  .rank-me .rm-gear { display:flex; align-items:center; gap:4px; margin-top:2px; font-size:9.5px; color:#cfc6ea; flex-wrap:wrap; }
+  .rank-me .rm-gear .itm-dot { width:16px; height:16px; vertical-align:-3px; }
+  .rank-me .rm-sub { display:flex; justify-content:space-between; gap:6px; margin-top:2px; font-size:9.5px; color:#9fd8ff; }
+  .rank-me.none { border-color:#4a3c8a; color:#a79cc9; text-align:center; }
+  .rank-me.static-me { position:static; }
+  .rank-row .rk-gear { display:inline-flex; align-items:center; gap:3px; }
+  .rank-row .rk-gear .itm-dot { width:16px; height:16px; vertical-align:-3px; }
+  .rank-row .rk-clear { font-size:9.5px; color:#9fd8ff; }
+  .rank-empty { text-align:center; padding:18px 8px; font-size:11px; color:#9a8fc0; line-height:1.6; border:2px dashed #3d3170; }
+  .rank-loading { text-align:center; padding:14px 8px; font-size:10.5px; color:#9fd8ff; }
+
+  /* 층 클리어 골드 2배 버튼 (cardScreen / doorScreen 패널 안에 주입) */
+  .btn-floor2x { width:100%; min-height:38px; padding:5px 8px; font-family:inherit; font-size:11px; font-weight:800; color:#1f2a12; background:linear-gradient(180deg,#c8f6a0,#6fd06a); border:3px solid #0d2408; box-shadow: inset 0 2px 0 rgba(255,255,255,.5), 0 3px 0 #0d2408; cursor:pointer; line-height:1.3; }
+  .btn-floor2x:active { transform:translateY(1px); }
+
 </style>
 </head>
 <body>
@@ -1729,6 +1870,7 @@
           <span class="heart" id="hpHeart"></span>
           <div id="hpBar"></div>
           <span id="hpText">7/7</span>
+          <span id="heartChip" hidden aria-label="생명력 하트">♥ 5/5</span>
         </div>
         <!-- v5.7.1 — 2줄: 1줄(층 · 상성) / 2줄(처치 · 골드 · 물약) — 골드 칩이 어느 폭에서도 잘리지 않음 -->
         <div id="hudInfo">
@@ -1750,7 +1892,6 @@
             <span class="eq-chip set-chip" id="setChip" hidden></span>
           </div>
         </div>
-        <div id="passiveRow"></div>
       </div>
       <div id="hudRight">
         <div id="hudBtns">
@@ -1762,6 +1903,8 @@
         <div id="hudResetRow">
           <button id="btnRunResetHud" aria-label="완전 초기화 (모든 진행 삭제 · 한 번 더 확인)" title="완전 초기화 — 골드·스탯·장비·조각·스킬·진행 모두 삭제 (복구 불가)"><span class="brr-ico">🔄</span><span class="brr-lbl">완전초기화</span></button>
         </div>
+        <!-- v8.0 [#97] 패시브 아이콘 줄 — 상단 오른쪽 빈 공간(완전초기화 아래 · 칩 우측)으로 이동 · 컴팩트 4열 미니 격자 -->
+        <div id="passiveRow" aria-label="보유 패시브"></div>
       </div>
     </div>
     <div id="bossBar" hidden>
@@ -1896,6 +2039,12 @@
       <div class="logo-emblem">⚔️</div>
       <h1 class="logo">심연의 도트 던전</h1>
       <p class="logo-sub">실시간 2D 픽셀 로그라이크</p>
+      <!-- v8.0 생명력(하트) 바 — 로고 아래 · 기록 카드 위 -->
+      <div id="titleHearts" class="title-hearts" role="status" aria-label="생명력 하트">
+        <span class="th-val" id="titleHeartsTxt">♥ 5/5</span>
+        <span class="th-next" id="titleHeartsNext"></span>
+        <button id="btnHeartPlus" class="th-plus" aria-label="상점에서 하트 충전" title="상점에서 하트 충전">＋</button>
+      </div>
       <div class="record-card">
         <div class="rec-row"><span>최고 도달</span><b id="recFloor">—</b></div>
         <div class="rec-row"><span>최다 처치</span><b id="recKills">0</b></div>
@@ -1912,6 +2061,7 @@
         <div class="title-row">
           <button id="btnShop" class="btn">📊 스탯</button>
           <button id="btnRank" class="btn">🏆 랭킹</button>
+          <button id="btnStoreTitle" class="btn">🛒 상점</button>
           <button id="btnCodexTitle" class="btn">🎒 가방</button>
         </div>
         <div class="title-row">
@@ -1949,11 +2099,14 @@
     </div>
   </div>
 
-  <!-- ================= Rank ================= -->
+  <!-- ================= Rank (v8.0 실시간 랭킹 UI · 쉬움/어려움/지옥 탭 · 내 순위 하단 고정) ================= -->
   <div id="rankScreen" class="overlay dim" hidden>
-    <div class="panel">
-      <h2 class="panel-title">🏆 랭킹</h2>
-      <div class="rank-note" id="rankNote">시연용 랭킹 · 실제 유저 통합 순위는 서버 연동 시 활성화됩니다</div>
+    <div class="panel rank-panel">
+      <div class="rank-head-row">
+        <h2 class="panel-title">🏆 랭킹</h2>
+        <button id="rankRefresh" class="ico rank-refresh" aria-label="랭킹 새로고침" title="새로고침">↻</button>
+      </div>
+      <div class="rank-note" id="rankNote">실시간 서버 연결 대기 중 · 내 기록만 표시돼요</div>
       <div id="deathRestartBox" class="death-restart" hidden>
         <button id="btnDeathRevive" class="btn gold big block revive">❤️ 여기서 다시 시작 (1회 남음)</button>
         <div class="death-retry-hint" id="deathReviveHint">죽은 그 자리에서 <b>체력 100% · 무적 2.5초</b>로 즉시 부활! 주변 탄막 정리 · 이번 런 <b>1회</b><br>같은 방·같은 적 체력 그대로 이어서 전투 재개</div>
@@ -1964,12 +2117,19 @@
           <button id="btnDeathNewRun" class="btn block">🗡️ 1층부터 다시 시작</button>
         </div>
       </div>
+      <div id="rankTabs" class="rank-tabs" role="tablist" aria-label="난이도별 랭킹">
+        <button class="rank-tab" data-diff="easy" role="tab">🟢 쉬움</button>
+        <button class="rank-tab" data-diff="hard" role="tab">🔵 어려움</button>
+        <button class="rank-tab" data-diff="hell" role="tab">🔴 지옥</button>
+      </div>
+      <div class="rank-mode" id="rankModeNote"></div>
       <div class="rank-edit">
         <label for="nickInput">내 닉네임</label>
-        <input id="nickInput" maxlength="10" placeholder="모험가" autocomplete="off">
+        <input id="nickInput" maxlength="8" placeholder="모험가" autocomplete="off">
         <button id="btnNickSave" class="btn small">저장</button>
       </div>
       <div id="rankList"></div>
+      <div id="rankMe" class="rank-me" hidden></div>
       <button id="btnRankRestart" class="btn gold big block" hidden>⚔️ 1층부터 다시 시작</button>
       <button id="btnRankClose" class="btn block">닫기</button>
     </div>
@@ -2138,6 +2298,14 @@
   <div id="pauseScreen" class="overlay dim" hidden>
     <div class="panel">
       <h2 class="panel-title">⏸ 일시정지</h2>
+      <!-- v8.0 생명력(하트) 행 — 일시정지 상단 -->
+      <div id="pauseHearts" class="pause-hearts">
+        <div class="ph-line"><span class="ph-icons" id="pauseHeartsIcons">♥♥♥♥♥</span> <b id="pauseHeartsTxt">5/5</b> <span class="ph-next" id="pauseHeartsNext"></span></div>
+        <div class="ph-btns">
+          <button id="btnPauseHeartAd" class="btn small">📺 광고 보고 +1</button>
+          <button id="btnPauseHeartStore" class="btn small gold">🛒 충전</button>
+        </div>
+      </div>
       <div class="panel-sub" id="pauseInfo"></div>
       <button id="btnStatPause" class="stat-pill block stat-pill-pause" aria-label="스탯 강화 열기">📊 스탯 강화</button>
       <div class="pause-pv" id="pausePassives"></div>
@@ -2260,6 +2428,87 @@
       </div>
       <div class="reset-keep" id="resetKeep"></div>
       <button id="btnResetClose" class="btn block">닫기</button>
+    </div>
+  </div>
+
+  <!-- ================= v8.0 시스템 1 — 오프닝 스플래시 (INOSUP → 게임 로고) ================= -->
+  <div id="splashScreen" class="overlay" hidden role="dialog" aria-label="오프닝">
+    <div class="sp-stage">
+      <div class="sp-word-wrap" id="spWordWrap">
+        <div class="sp-word" id="spWord">INOSUP</div>
+        <div class="sp-caption" id="spCaption">2D 도트 게임 스튜디오</div>
+      </div>
+      <div class="sp-logo" id="spLogo">
+        <div class="logo-emblem">⚔️</div>
+        <h1 class="logo">심연의 도트 던전</h1>
+        <p class="logo-sub">실시간 2D 픽셀 로그라이크</p>
+      </div>
+    </div>
+    <button id="btnSplashSkip" class="sp-skip" hidden>SKIP »</button>
+  </div>
+
+  <!-- ================= v8.0 시스템 2 — 하트 부족 모달 ================= -->
+  <div id="heartEmptyScreen" class="overlay dim" hidden role="dialog" aria-modal="true" aria-label="하트 부족">
+    <div class="panel he-panel">
+      <h2 class="panel-title red">💔 하트가 부족해요</h2>
+      <div class="he-hearts" id="heHearts">♡♡♡♡♡</div>
+      <div class="he-next" id="heNext">다음 하트까지 07:32</div>
+      <button id="btnHeWait" class="btn block">⏳ 기다리기</button>
+      <button id="btnHeAd" class="btn gold block">📺 광고 보고 하트 +1</button>
+      <button id="btnHeStore" class="btn block">🛒 상점에서 충전</button>
+      <div class="he-note">하트는 10분마다 1개 자동 충전 · 새 도전 시작에만 1개 소모 (이어하기·부활 0개)</div>
+    </div>
+  </div>
+
+  <!-- ================= v8.0 시스템 4 — 상점 (광고 제거 · 하트 충전) ================= -->
+  <div id="storeScreen" class="overlay dim" hidden role="dialog" aria-modal="true" aria-label="상점">
+    <div class="panel store-panel">
+      <div class="rank-head-row">
+        <h2 class="panel-title">🛒 상점</h2>
+        <button id="btnStoreX" class="ico bag-x" aria-label="상점 닫기">✕</button>
+      </div>
+      <div class="store-hearts" id="stHearts">♥ 5/5</div>
+      <div class="store-card" id="stRemoveCard">
+        <div class="stc-title">🚫📺 광고 제거 <span class="stc-tag">1회 결제 · 영구</span></div>
+        <div class="stc-desc" id="stRemoveDesc">· 「여기서 살기」가 <b>광고 없이 즉시 무료 부활</b>!<br>· 한 번 결제하면 계속 유지돼요</div>
+        <button id="stRemoveBtn" class="btn gold block">광고 제거 · 4,900원</button>
+      </div>
+      <div class="store-card">
+        <div class="stc-title">💗 하트 충전</div>
+        <button id="stHeartAd" class="st-row-btn">📺 광고 보고 하트 +1 <span id="stHeartAdCnt">(오늘 0/5)</span></button>
+        <button id="stHeartGold" class="st-row-btn">🪙 골드로 하트 +1 <span id="stHeartGoldPrice">500🪙</span></button>
+        <div class="stc-note" id="stGoldNote">보유 골드 🪙 0 · 골드 하트는 하루 5회 (500→1,000→2,000→3,500→5,000🪙)</div>
+        <button id="stHeartIap" class="btn blue block">💎 하트 +5 즉시 충전 · 1,100원</button>
+      </div>
+      <div class="store-mode" id="stMode">웹 테스트 모드 — 실제 결제 없이 체험용으로 동작합니다 (실제 청구 0원)</div>
+      <div class="store-foot">
+        <button id="btnStoreRestore" class="btn small">구매 복원</button>
+        <button id="btnStoreClose" class="btn small gold block">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= v8.0 시스템 3 — 3초 테스트 보상형 광고 오버레이 ================= -->
+  <div id="mockAdOverlay" class="overlay" hidden role="dialog" aria-modal="true" aria-label="테스트 광고">
+    <div class="ma-panel">
+      <div class="ma-label">광고 (테스트 · 실제 광고 아님)</div>
+      <div class="ma-box"><span class="ma-tv">📺</span><div class="ma-sec" id="mockAdSec">3</div></div>
+      <div class="ma-bar"><div class="ma-fill" id="mockAdFill"></div></div>
+      <button id="btnMockAdReward" class="btn gold block" disabled>보상 받기 (3초 후)</button>
+      <button id="btnMockAdSkip" class="btn small block" hidden>✕ 건너뛰기</button>
+    </div>
+  </div>
+
+  <!-- ================= v8.0 시스템 4 — 웹 테스트 결제 확인 (실제 청구 0원) ================= -->
+  <div id="mockPayOverlay" class="overlay" hidden role="dialog" aria-modal="true" aria-label="테스트 결제">
+    <div class="panel mp-panel">
+      <div class="mp-badge">웹 테스트 모드 · 실제 결제 아님</div>
+      <h2 class="panel-title" id="mpTitle">광고 제거</h2>
+      <div class="mp-price" id="mpPrice">4,900원</div>
+      <div class="mp-note">테스트 결제 — 실제로 돈이 나가지 않아요.<br>실제 앱에서는 Google Play 결제 창이 열립니다.</div>
+      <label class="mp-toggle"><input type="checkbox" id="mpConfirm" checked> <span>테스트 구매를 확인했어요</span></label>
+      <button id="btnMockPayOk" class="btn gold block">결제하기</button>
+      <button id="btnMockPayCancel" class="btn block">취소</button>
     </div>
   </div>
 </div>
@@ -26081,7 +26330,7 @@ function renderRank() {
     if (restartBtn) restartBtn.hidden = !isVictory;   // 승리(500층) 엔딩에서만 기존 1층 새로 시작 버튼 사용
     if (closeBtn) closeBtn.textContent = '🏠 타이틀';
   } else {
-    if (note) note.textContent = '시연용 랭킹 · 실제 유저 통합 순위는 서버 연동 시 활성화됩니다';
+    if (note) note.textContent = '최고 도달 층 순위 · 500층 클리어는 도달 시간 순';
     if (restartBtn) restartBtn.hidden = true;
     const drBox2 = document.getElementById('deathRestartBox');
     if (drBox2) drBox2.hidden = true;
@@ -36979,6 +37228,1933 @@ if (typeof window !== 'undefined') {
       comboWindow: V712_COMBO_WINDOW,
       tierTable: v712TierTable()
     };
+  };
+}
+
+/* =====================================================================
+   v8.0 [#97] 패시브 아이콘 줄 → 상단 오른쪽 빈 공간 이동 (컴팩트 4열 미니 격자)
+     · #passiveRow 를 #hudLeft 맨 아래 → #hudRight(완전초기화 아래 · 칩 우측) 로 이동 (00_head.html)
+     · 컴팩트 4열 × 최대 3행(12칸) 미니 아이콘: 도트 아이콘 + 레벨 숫자만 (누르면 기존 툴팁)
+     · 12개 초과 시 11개 + "+N" 칩 (전체 목록은 일시정지 화면)
+     · #hudTop 높이 약 30px 단축 → 북쪽 문(일반 방) 가림 해소 · #88 토스트는 measureHudBottom() 으로 자동 추적
+   · 기존 updatePassiveRow 를 교체(오버라이드) — 데이터·툴팁·resizeCanvas 연동은 그대로
+   ===================================================================== */
+const V80_VERSION = '8.0';
+// v8.0 출시판 빌드 플래그 (강제 팝업 광고 없음 — 보상형 광고 전용)
+const V80 = {
+  splash: true, hearts: true, ads: true, billing: true, leaderboard: true,
+  FIRST_RUN_FREE: true,      // 신규 첫 도전 하트 미소모
+  LOW_FLOOR_RELIEF: true,    // 1~5층 사망 재도전 하트 미소모 (1회/사망)
+  HELL_HEART_FREE: false,    // 지옥 난이도 하트 면제 (안 함)
+  TEST_ADS: true             // true = Google 테스트 광고 ID · 웹은 mock
+};
+// v8.0 새 오버레이를 OVERLAYS 에 등록 (hideAllOverlays 가 함께 처리)
+OVERLAYS.push('splashScreen', 'heartEmptyScreen', 'storeScreen', 'mockAdOverlay', 'mockPayOverlay');
+
+const V80_PASSIVE_MAX_CELLS = 12;
+let _v80PassiveSig = null;
+
+function v80PassiveItems(P) {
+  const items = [];
+  for (const k in PASSIVES) {
+    const n = P.passives[k] || 0;
+    if (n > 0) items.push({ kind: 'pv', key: k, n: n });
+  }
+  if (P.buffs && P.buffs.length) {
+    for (let i = 0; i < P.buffs.length; i++) {
+      const b = P.buffs[i];
+      if (BUFF_INFO[b.id]) items.push({ kind: 'buff', id: b.id, floors: b.floors });
+    }
+  }
+  return items;
+}
+
+function updatePassiveRow() {
+  const P = G.player;
+  const row = document.getElementById('passiveRow');
+  if (!P || !row) return;
+  const items = v80PassiveItems(P);
+  let sig = '';
+  for (let i = 0; i < items.length; i++) sig += (items[i].kind === 'pv' ? (items[i].key + ':' + items[i].n) : ('b' + items[i].id + ':' + items[i].floors)) + ',';
+  if (_v80PassiveSig === sig) return;
+  _v80PassiveSig = sig;
+  const many = items.length > V80_PASSIVE_MAX_CELLS;
+  const shown = many ? items.slice(0, V80_PASSIVE_MAX_CELLS - 1) : items;
+  const more = many ? (items.length - shown.length) : 0;
+  let html = '';
+  for (let i = 0; i < shown.length; i++) {
+    const it = shown[i];
+    if (it.kind === 'pv') {
+      const def = PASSIVES[it.key];
+      html += '<button type="button" class="pv-chip" data-pv="' + it.key + '" title="' + escapeHtml(def.name) + ' Lv.' + it.n + '" aria-label="' + escapeHtml(def.name) + ' Lv.' + it.n + '">' +
+        passiveDotIcon(it.key) + '<span class="pv-lv">' + it.n + '</span></button>';
+    } else {
+      const bi = BUFF_INFO[it.id];
+      html += '<span class="pv-chip buff" title="' + escapeHtml(bi.name) + ' ' + it.floors + 'F" aria-label="' + escapeHtml(bi.name) + ' ' + it.floors + 'F">' +
+        buffDotIcon(it.id) + '<span class="pv-lv">' + it.floors + 'F</span></span>';
+    }
+  }
+  if (more > 0) html += '<button type="button" class="pv-chip pv-more" data-pvm="1" title="나머지 패시브 ' + more + '개 — 전체 목록은 일시정지 화면에서" aria-label="나머지 패시브 ' + more + '개">+' + more + '</button>';
+  row.innerHTML = html;
+  // 패시브 줄이 생기거나 사라지면 HUD 높이가 바뀌므로 방 세로 배치를 다시 잡는다
+  if (typeof resizeCanvas === 'function' && G.state === 'playing') {
+    const kids = row.children.length;
+    if (row._lastCount !== kids) { row._lastCount = kids; resizeCanvas(); if (typeof v571LayoutBossBar === 'function') v571LayoutBossBar(); }
+  }
+}
+
+// "+N" 칩 탭 → 나머지 개수 안내 (전체 목록은 일시정지 화면)
+function v80InitPassiveMoreClick() {
+  const row = document.getElementById('passiveRow');
+  if (!row || row._v80MoreBound) return;
+  row._v80MoreBound = true;
+  row.addEventListener('click', function (e) {
+    const b = (e.target && e.target.closest) ? e.target.closest('.pv-more') : null;
+    if (!b) return;
+    const P = G.player; if (!P) return;
+    const items = v80PassiveItems(P);
+    const rest = items.slice(V80_PASSIVE_MAX_CELLS - 1).map(function (it) {
+      if (it.kind === 'pv') return PASSIVES[it.key].name + ' ' + it.n;
+      const bi = BUFF_INFO[it.id]; return bi ? (bi.name + ' ' + it.floors + 'F') : '';
+    }).filter(Boolean);
+    toast('나머지 패시브: ' + rest.join(' · ') + ' — 일시정지에서 전체 확인', 2200);
+    const tip = document.getElementById('pvTip');
+    if (tip) { tip.innerHTML = '<b>나머지 패시브 ' + rest.length + '개</b><span>' + escapeHtml(rest.join(' · ')) + '</span><em>전체 목록은 일시정지(⏸) 화면에서</em>'; tip.hidden = false; tip.classList.add('show'); setTimeout(function () { tip.classList.remove('show'); setTimeout(function () { if (!tip.classList.contains('show')) tip.hidden = true; }, 200); }, 1800); }
+  });
+}
+
+if (typeof window !== 'undefined') {
+  window.__v80hud97 = function () {
+    const q = function (id) { return document.getElementById(id); };
+    return {
+      passiveInHudRight: !!(q('hudRight') && q('hudRight').contains(q('passiveRow'))),
+      passiveRows: q('passiveRow') ? q('passiveRow').children.length : 0,
+      hudTopH: q('hudTop') ? Math.round(q('hudTop').getBoundingClientRect().height * 10) / 10 : 0
+    };
+  };
+}
+
+/* =====================================================================
+   v8.0 시스템 1 — 오프닝 스플래시 (INOSUP → 게임 로고 → 프롤로그)
+     · 첫 실행(신규): 풀 시퀀스 3.2초  (0.35s INOSUP 페이드인 → 1.3s 페이드아웃 → 1.5s 게임 로고 → 2.8s 페이드아웃 → 3.2s 종료)
+     · 재실행·기존 세이브(v7.11 → v8.0): 짧은 로고 1.2초
+     · SKIP 버튼(0.4s부터) · 화면 탭(0.3s 이후) · Enter/Space/Esc → 즉시 건너뛰기
+     · 신규 키: pd_splash_done='1' · pd_splash_ver='8.0'
+     · 회사 표기: Inosup Co., Ltd. / 워드마크 INOSUP (n 하나)
+   ===================================================================== */
+const V80_SPLASH_VER = '8.0';
+const V80_SPLASH_FULL_MS = 3200;
+const V80_SPLASH_SHORT_MS = 1200;
+
+function v80AnSend(ev) {
+  try {
+    if (typeof window !== 'undefined' && window.__pdAnalytics && typeof window.__pdAnalytics.send === 'function') return window.__pdAnalytics.send(ev);
+  } catch (e) { /* ignore */ }
+  return false;
+}
+
+const v80Splash = (function () {
+  let timers = [];
+  let active = false, finished = true;
+  let mode = 'short';        // 'full' | 'short'
+  let startAt = 0, totalMs = 0;
+  let skipped = false;
+  let deferredBootCheck = false;
+  let bootCheckFn = null;
+  let onFinishCb = null;
+
+  function q(id) { return document.getElementById(id); }
+  function clearTimers() { for (let i = 0; i < timers.length; i++) clearTimeout(timers[i]); timers = []; }
+  function after(ms, fn) { timers.push(setTimeout(fn, ms)); }
+
+  function resetClasses(el) {
+    if (!el) return;
+    el.classList.remove('sp-word-on', 'sp-word-out', 'sp-word-off', 'sp-cap-on', 'sp-logo-on', 'sp-fade-out', 'sp-instant');
+  }
+
+  function reducedMotion() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
+  }
+
+  // 첫 실행 풀 스플래시 여부: pd_splash_done 없음 & 신규 유저(v70IsNewUser) 일 때만
+  function decideMode() {
+    const done = LS.get('pd_splash_done', '') === '1';
+    if (done) return 'short';
+    let isNew = false;
+    try { isNew = (typeof v70IsNewUser === 'function') ? v70IsNewUser() : false; } catch (e) { isNew = false; }
+    return isNew ? 'full' : 'short';
+  }
+
+  function attachInputs(el) {
+    if (!el || el._v80Bound) return;
+    el._v80Bound = true;
+    const skipBtn = q('btnSplashSkip');
+    if (skipBtn) skipBtn.addEventListener('click', function (e) { e.stopPropagation(); skip(); });
+    el.addEventListener('click', function () { if (elapsed() >= 300) skip(); });
+    window.addEventListener('keydown', function (e) {
+      if (!active) return;
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); skip(); }
+    });
+  }
+
+  function elapsed() { return active ? (Date.now() - startAt) : 0; }
+
+  function play(opts) {
+    opts = opts || {};
+    const el = q('splashScreen');
+    if (!el) { finish(false); return false; }
+    clearTimers();
+    resetClasses(el);
+    skipped = false; finished = false; active = true;
+    mode = opts.mode || decideMode();
+    deferredBootCheck = false;
+    bootCheckFn = opts.bootCheck || null;
+    onFinishCb = opts.onFinish || null;
+    const rm = reducedMotion();
+    startAt = Date.now();
+    if (typeof window !== 'undefined') { window.__v80SplashStartAt = startAt; window.__v80SplashDoneAt = 0; }
+
+    const skipBtn = q('btnSplashSkip');
+    if (skipBtn) skipBtn.hidden = true;
+    el.hidden = false;
+    attachInputs(el);
+    try { if (G) G.state = 'splash'; } catch (e) { /* ignore */ }
+
+    if (rm) {
+      // 접근성: 모션 최소화 → 짧은 페이드 0.25초만
+      totalMs = 250;
+      el.classList.add('sp-instant');
+      after(10, function () { el.classList.add('sp-word-on'); });
+      after(120, function () { el.classList.add('sp-word-off', 'sp-logo-on'); });
+      after(250, function () { finish(false); });
+      return true;
+    }
+
+    if (mode === 'full') {
+      totalMs = V80_SPLASH_FULL_MS;
+      after(350, function () { el.classList.add('sp-word-on'); });          // 0.35s INOSUP 페이드인
+      after(600, function () { el.classList.add('sp-cap-on'); });           // 0.6s 캡션 페이드인
+      after(400, function () { if (skipBtn) skipBtn.hidden = false; });     // 0.4s부터 SKIP 표시
+      after(1300, function () { el.classList.add('sp-word-out'); });        // 1.3s 페이드아웃
+      after(1500, function () {                                             // 1.5s 게임 로고 진입
+        el.classList.add('sp-word-off', 'sp-logo-on');
+        try { if (meta && meta.sound && typeof Sound !== 'undefined' && Sound.sfx && Sound.sfx.ui) Sound.sfx.ui(); } catch (e) { /* ignore */ }
+      });
+      after(2800, function () { el.classList.add('sp-fade-out'); });        // 2.8s 페이드아웃
+      after(3200, function () { finish(false); });
+    } else {
+      totalMs = V80_SPLASH_SHORT_MS;
+      after(400, function () { if (skipBtn) skipBtn.hidden = false; });
+      after(120, function () { el.classList.add('sp-word-on'); });          // 0.12s INOSUP 페이드인
+      after(520, function () { el.classList.add('sp-word-out'); });
+      after(600, function () {                                              // 0.6s 게임 로고
+        el.classList.add('sp-word-off', 'sp-logo-on');
+        try { if (meta && meta.sound && typeof Sound !== 'undefined' && Sound.sfx && Sound.sfx.ui) Sound.sfx.ui(); } catch (e) { /* ignore */ }
+      });
+      after(1000, function () { el.classList.add('sp-fade-out'); });        // 1.0s 페이드아웃
+      after(1200, function () { finish(false); });
+    }
+    return true;
+  }
+
+  function finish(wasSkipped) {
+    if (finished && !active) return false;
+    clearTimers();
+    const el = q('splashScreen');
+    if (el) { el.hidden = true; resetClasses(el); }
+    const wasActive = active;
+    active = false; finished = true;
+    LS.set('pd_splash_done', '1');
+    LS.set('pd_splash_ver', V80_SPLASH_VER);
+    if (wasActive) v80AnSend({ event: wasSkipped ? 'splash_skip' : 'splash_done', mode: mode });
+    if (typeof window !== 'undefined') window.__v80SplashDoneAt = Date.now();
+    try {
+      G.state = 'title';
+      if (typeof showOverlay === 'function') showOverlay('titleScreen');
+      if (typeof updateTitleUI === 'function') updateTitleUI();
+    } catch (e) { /* ignore */ }
+    if (typeof v80RefreshHeartUI === 'function') v80RefreshHeartUI(true);
+    // 스플래시 뒤로 미뤄 둔 첫 실행 프롤로그 체크 (init 래퍼가 bootCheck 로 넘겨준 원본 v70BootCheck)
+    deferredBootCheck = false;
+    const bcf = bootCheckFn; bootCheckFn = null;
+    if (typeof bcf === 'function') bcf();
+    const cb = onFinishCb; onFinishCb = null;
+    if (typeof cb === 'function') cb();
+    return true;
+  }
+
+  function skip() {
+    if (!active) return false;
+    skipped = true;
+    return finish(true);
+  }
+
+  function deferBootCheck() { deferredBootCheck = true; }
+
+  return {
+    play: play,
+    skip: skip,
+    finish: finish,
+    deferBootCheck: deferBootCheck,
+    isActive: function () { return active; },
+    mode: function () { return mode; },
+    elapsed: elapsed,
+    total: function () { return totalMs; },
+    remaining: function () { return active ? Math.max(0, totalMs - elapsed()) : 0; },
+    shouldFull: function () { return decideMode() === 'full'; }
+  };
+})();
+
+if (typeof window !== 'undefined') {
+  window.v80Splash = v80Splash;
+  window.__v80Splash = v80Splash;
+}
+
+/* =====================================================================
+   v8.0 시스템 2 — 생명력(하트) 5개 · 10분당 1개 충전
+     · 최대 5개 · 10분(600,000ms)당 1개 · 오프라인 경과 시각(Date.now() - pd_heart_ts) 기반 충전
+     · 새 도전 시작에만 1개 소모 (이어하기·부활 0개) · 신규 첫 도전 무료 + 1~5층 사망 구제(플래그)
+     · 0개이면 하트 부족 모달(기다리기 / 광고 보고 +1 / 상점)
+     · 시계 되돌림 감지(60초 이상 과거 → 보상 0 · 기준 시각 리셋)
+     · 신규 키: pd_hearts · pd_heart_ts · pd_heart_seen · pd_heart_ads · pd_heart_gold · pd_heart_relief · pd_first_free_used
+     · API: window.PDHearts
+   ===================================================================== */
+const V80_HEART_MAX = 5;
+const V80_HEART_REGEN_MS = 10 * 60 * 1000;
+const V80_CLOCK_BACK_TOL = 60 * 1000;
+const V80_HEART_SEEN_WRITE_MS = 5000;
+const V80_GOLD_HEART_PRICES = [500, 1000, 2000, 3500, 5000];
+const V80_HEART_AD_PER_DAY = 5;
+const V80_HEART_GOLD_PER_DAY = 5;
+
+function v80TodayStr(d) {
+  const x = d || new Date();
+  const y = x.getFullYear(), m = String(x.getMonth() + 1).padStart(2, '0'), dd = String(x.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + dd;
+}
+function v80HeartDailyRaw(key) {
+  try { const o = JSON.parse(LS.get(key, '') || 'null'); if (o && typeof o === 'object') return o; } catch (e) { /* ignore */ }
+  return null;
+}
+// 오늘 날짜 기준 일일 카운터 (날짜가 바뀌면 자동 리셋)
+function v80HeartDailyGet(key) {
+  const today = v80TodayStr();
+  let o = v80HeartDailyRaw(key);
+  if (!o || o.d !== today || typeof o.n !== 'number' || !isFinite(o.n)) {
+    o = { d: today, n: 0 };
+    LS.set(key, JSON.stringify(o));
+  } else {
+    o.n = Math.max(0, Math.floor(o.n));
+  }
+  return o;
+}
+function v80HeartDailySet(key, n) {
+  const o = { d: v80TodayStr(), n: Math.max(0, Math.floor(n)) };
+  LS.set(key, JSON.stringify(o));
+  return o;
+}
+
+function v80HeartsPersist(h, ts, now, forceSeen) {
+  if (LS.get('pd_hearts', '') !== String(h)) LS.set('pd_hearts', String(h));
+  if (LS.get('pd_heart_ts', '') !== String(ts)) LS.set('pd_heart_ts', String(ts));
+  const seenPrev = numOr(LS.get('pd_heart_seen', 0), 0);
+  if (forceSeen || !seenPrev || now < seenPrev || Math.abs(now - seenPrev) >= V80_HEART_SEEN_WRITE_MS) LS.set('pd_heart_seen', String(now));
+}
+
+// 오프라인 충전 포함 동기화 — { hearts, ts, nextInMs }
+function v80HeartsSync(now, forceSeen) {
+  now = (typeof now === 'number') ? now : Date.now();
+  let h = clamp(Math.floor(numOr(LS.get('pd_hearts', V80_HEART_MAX), V80_HEART_MAX)), 0, V80_HEART_MAX);
+  let ts = numOr(LS.get('pd_heart_ts', now), now);
+  const seen = numOr(LS.get('pd_heart_seen', 0), 0);
+  // ① 시계 되돌림 감지: 마지막 확인보다 60초 넘게 과거면 → 보상 없이 기준 시각만 지금으로 리셋
+  if (now + V80_CLOCK_BACK_TOL < seen) ts = now;
+  // ② 꽉 차 있으면 타이머 없음
+  if (h >= V80_HEART_MAX) { h = V80_HEART_MAX; ts = now; }
+  else {
+    const elapsed = Math.max(0, now - ts);
+    const gain = Math.min(V80_HEART_MAX - h, Math.floor(elapsed / V80_HEART_REGEN_MS));
+    if (gain > 0) {
+      h += gain;
+      ts += gain * V80_HEART_REGEN_MS;   // 나머지 초 단위는 버리지 않고 이어감
+    }
+    if (h >= V80_HEART_MAX) { h = V80_HEART_MAX; ts = now; }   // 가득 차면 타이머 정지
+  }
+  v80HeartsPersist(h, ts, now, forceSeen);
+  return { hearts: h, ts: ts, nextInMs: h >= V80_HEART_MAX ? 0 : Math.max(0, ts + V80_HEART_REGEN_MS - now) };
+}
+
+function v80HeartsConsume(n, reason) {
+  n = Math.max(1, Math.floor(n || 1));
+  const st = v80HeartsSync();
+  if (st.hearts < n) return false;               // 부족 → 호출부가 하트 부족 모달을 띄움
+  const now = Date.now();
+  const wasFull = st.hearts === V80_HEART_MAX;
+  st.hearts -= n;
+  if (wasFull) st.ts = now;                      // 꽉 차 있던 상태에서 쓰면 이 순간부터 10분 타이머 시작
+  LS.set('pd_hearts', String(st.hearts));
+  LS.set('pd_heart_ts', String(st.ts));
+  LS.set('pd_heart_seen', String(now));
+  v80AnSend({ event: 'heart_consume', reason: reason || '', left: st.hearts });
+  v80RefreshHeartUI(true);
+  return true;
+}
+
+function v80HeartsAdd(n, source) {
+  n = Math.max(1, Math.floor(n || 1));
+  const st = v80HeartsSync();
+  const before = st.hearts;
+  const after = Math.min(V80_HEART_MAX, before + n);
+  if (after === before) return { ok: false, added: 0, left: before, reason: 'full' };   // 이미 가득
+  const now = Date.now();
+  if (before >= V80_HEART_MAX) st.ts = now;
+  LS.set('pd_hearts', String(after));
+  LS.set('pd_heart_seen', String(now));
+  // 타이머 ts 는 그대로 (부분 충전 중이면 남은 시간 손실 0)
+  v80AnSend({ event: 'heart_add', source: source || '', left: after });
+  v80RefreshHeartUI(true);
+  return { ok: true, added: after - before, left: after };
+}
+
+function v80HeartsFmt(ms) {
+  const s = Math.max(0, Math.ceil((ms || 0) / 1000));
+  const m = Math.floor(s / 60), r = s % 60;
+  return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+}
+
+const PDHearts = {
+  MAX: V80_HEART_MAX,
+  REGEN_MS: V80_HEART_REGEN_MS,
+  GOLD_PRICES: V80_GOLD_HEART_PRICES.slice(),
+  sync: function (now) { return v80HeartsSync(now); },
+  count: function () { return v80HeartsSync().hearts; },
+  msToNext: function () { return v80HeartsSync().nextInMs; },
+  fmt: v80HeartsFmt,
+  consume: function (n, reason) { return v80HeartsConsume(n || 1, reason); },
+  add: function (n, source) { return v80HeartsAdd(n || 1, source); },
+  // 하트 0 → 새 도전 게이트: 구제 쿠폰 → 신규 첫 도전 무료 → 하트 1개 소모 → 부족하면 모달
+  canAdHeart: function () {
+    const st = v80HeartsSync();
+    return st.hearts < V80_HEART_MAX && v80HeartDailyGet('pd_heart_ads').n < V80_HEART_AD_PER_DAY;
+  },
+  adHeartToday: function () { return v80HeartDailyGet('pd_heart_ads').n; },
+  consumeAdHeart: function () {
+    const st = v80HeartsSync();
+    if (st.hearts >= V80_HEART_MAX) return { ok: false, reason: 'full' };
+    const d = v80HeartDailyGet('pd_heart_ads');
+    if (d.n >= V80_HEART_AD_PER_DAY) return { ok: false, reason: 'limit' };
+    const r = v80HeartsAdd(1, 'ad');
+    if (!r.ok) return r;
+    d.n += 1; LS.set('pd_heart_ads', JSON.stringify(d));
+    v80RefreshHeartUI(true);
+    return { ok: true, added: 1, left: r.left, today: d.n };
+  },
+  goldHeartToday: function () { return v80HeartDailyGet('pd_heart_gold').n; },
+  goldHeartPrice: function () {
+    const n = v80HeartDailyGet('pd_heart_gold').n;
+    return n >= V80_HEART_GOLD_PER_DAY ? null : V80_GOLD_HEART_PRICES[n];
+  },
+  buyHeartWithGold: function () {
+    const st = v80HeartsSync();
+    if (st.hearts >= V80_HEART_MAX) return { ok: false, reason: 'full' };
+    const d = v80HeartDailyGet('pd_heart_gold');
+    if (d.n >= V80_HEART_GOLD_PER_DAY) return { ok: false, reason: 'limit' };
+    const price = V80_GOLD_HEART_PRICES[d.n];
+    if (meta.wallet < price) return { ok: false, reason: 'gold', price: price };
+    if (!walletSpend(price)) return { ok: false, reason: 'gold', price: price };
+    const r = v80HeartsAdd(1, 'gold');
+    if (!r.ok) { walletAdd(price); return r; }   // 안전 롤백
+    d.n += 1; LS.set('pd_heart_gold', JSON.stringify(d));
+    v80AnSend({ event: 'heart_gold', price: price, today: d.n });
+    try { if (typeof updateAllHud === 'function' && G.player) updateAllHud(); } catch (e) { /* ignore */ }
+    try { if (typeof updateTitleUI === 'function' && G.state === 'title') updateTitleUI(); } catch (e) { /* ignore */ }
+    v80RefreshHeartUI(true);
+    return { ok: true, price: price, left: r.left, today: d.n };
+  },
+  grantRelief: function () { LS.set('pd_heart_relief', '1'); },
+  hasRelief: function () { return LS.get('pd_heart_relief', '') === '1'; },
+  clearRelief: function () { try { localStorage.removeItem('pd_heart_relief'); } catch (e) { /* ignore */ } },
+  consumeRelief: function () { if (!this.hasRelief()) return false; this.clearRelief(); return true; },
+  canFirstFree: function () { return !!V80.FIRST_RUN_FREE && LS.get('pd_first_free_used', '') !== '1'; },
+  consumeFirstFree: function () { if (!this.canFirstFree()) return false; LS.set('pd_first_free_used', '1'); return true; },
+  debugSet: function (h, ts) {
+    const now = Date.now();
+    LS.set('pd_hearts', String(clamp(Math.floor(numOr(h, V80_HEART_MAX)), 0, V80_HEART_MAX)));
+    LS.set('pd_heart_ts', String(typeof ts === 'number' ? ts : now));
+    LS.set('pd_heart_seen', String(now));
+    v80RefreshHeartUI(true);
+    return v80HeartsSync(now);
+  },
+  debugResetDaily: function () {
+    try { localStorage.removeItem('pd_heart_ads'); localStorage.removeItem('pd_heart_gold'); } catch (e) { /* ignore */ }
+    v80RefreshHeartUI(true);
+  }
+};
+if (typeof window !== 'undefined') window.PDHearts = PDHearts;
+
+// ---------- 새 도전 시작 게이트 ----------
+let v80HePending = null;
+function v80OpenHeartEmpty(pending) {
+  v80HePending = (typeof pending === 'function') ? pending : null;
+  v80RefreshHeartUI(true);
+  if (typeof showOverlay === 'function') showOverlay('heartEmptyScreen');
+  try { if (Sound && Sound.sfx && Sound.sfx.locked) Sound.sfx.locked(); } catch (e) { /* ignore */ }
+}
+function v80CloseHeartEmpty() {
+  if (typeof hideOverlay === 'function') hideOverlay('heartEmptyScreen');
+}
+
+// 새 도전(새 시작 · 층 재도전 · 지난 도전 이어서 재도전 · NG+ 시작)에서만 호출
+function v80GateNewRun(reason, onPass) {
+  if (!V80.hearts) { onPass(); return true; }
+  if (V80.HELL_HEART_FREE && G && G.diff === 'hell') { onPass(); return true; }
+  // ① 1~5층 구제 쿠폰
+  if (PDHearts.hasRelief()) {
+    PDHearts.consumeRelief();
+    v80AnSend({ event: 'heart_free', reason: reason || '', via: 'relief' });
+    try { toast('🛡️ 1~5층 구제 — 하트 없이 재도전!', 1500); } catch (e) { /* ignore */ }
+    v80RefreshHeartUI(true);
+    onPass();
+    return true;
+  }
+  // ② 신규 첫 도전 무료
+  if (PDHearts.canFirstFree()) {
+    PDHearts.consumeFirstFree();
+    v80AnSend({ event: 'heart_free', reason: reason || '', via: 'first' });
+    v80RefreshHeartUI(true);
+    onPass();
+    return true;
+  }
+  // ③ 하트 1개 소모
+  if (v80HeartsConsume(1, reason)) { onPass(); return true; }
+  // ④ 부족 → 하트 부족 모달 (광고·골드로 하트를 얻고 돌아오면 게이트를 다시 통과해야 시작)
+  v80OpenHeartEmpty(function () { v80GateNewRun(reason, onPass); });
+  return false;
+}
+
+// ---------- 하트 UI ----------
+let _v80HeartUiLast = { txt: '', next: '', chip: '', tcls: '', heNext: '', heAd: '', pause: '', heIco: '' };
+let _v80LastHearts = null;
+
+function v80RefreshHeartUI(skipStore) {
+  const st = v80HeartsSync();
+  const h = st.hearts, full = h >= V80_HEART_MAX;
+  const cnt = '♥ ' + h + '/' + V80_HEART_MAX;
+  const zero = h <= 0;
+  const cls = zero ? 'zero' : (full ? '' : 'mid');
+  const nextTxt = full ? '' : v80HeartsFmt(st.nextInMs);
+  // 타이틀
+  const th = document.getElementById('titleHearts');
+  if (th) {
+    const tv = document.getElementById('titleHeartsTxt'), tn = document.getElementById('titleHeartsNext');
+    const valTxt = zero ? ('💔 ' + h + '/' + V80_HEART_MAX) : cnt;
+    if (tv && tv.textContent !== valTxt) tv.textContent = valTxt;
+    const nt = full ? '가득 찼어요' : ('다음 하트 ' + nextTxt);
+    if (tn && tn.textContent !== nt) tn.textContent = nt;
+    if (th.className !== ('title-hearts ' + cls)) th.className = 'title-hearts ' + cls;
+  }
+  // HUD 하트 칩 (HP 줄 끝)
+  const hc = document.getElementById('heartChip');
+  if (hc) {
+    const ct = full ? cnt : (zero ? ('💔 ' + h + '/' + V80_HEART_MAX + '·' + nextTxt) : (cnt + '·' + nextTxt));
+    if (hc.hidden) hc.hidden = false;
+    if (hc.textContent !== ct) hc.textContent = ct;
+    const c = 'chip-heart ' + cls;
+    if (hc.className !== (('chip-heart ' + cls).trim())) hc.className = ('chip-heart ' + cls).trim();
+  }
+  // 일시정지
+  const ph = document.getElementById('pauseHearts');
+  if (ph) {
+    const icons = '♥'.repeat(h) + '♡'.repeat(V80_HEART_MAX - h);
+    const pi = document.getElementById('pauseHeartsIcons'), pt = document.getElementById('pauseHeartsTxt'), pn = document.getElementById('pauseHeartsNext');
+    if (pi && pi.textContent !== icons) pi.textContent = icons;
+    if (pt && pt.textContent !== (h + '/' + V80_HEART_MAX)) pt.textContent = (h + '/' + V80_HEART_MAX);
+    const pnt = full ? '(가득)' : ('· 다음 하트 ' + nextTxt);
+    if (pn && pn.textContent !== pnt) pn.textContent = pnt;
+    const pad = document.getElementById('btnPauseHeartAd');
+    if (pad) {
+      const canAd = PDHearts.canAdHeart();
+      const lbl = canAd ? ('📺 광고 보고 +1 (' + v80HeartDailyGet('pd_heart_ads').n + '/5)') : (full ? '하트 가득' : '오늘 광고 끝');
+      if (pad.textContent !== lbl) pad.textContent = lbl;
+      if (pad.disabled === canAd) pad.disabled = !canAd;
+    }
+  }
+  // 하트 부족 모달
+  const he = document.getElementById('heartEmptyScreen');
+  if (he) {
+    const hi = document.getElementById('heHearts'), hn = document.getElementById('heNext'), ha = document.getElementById('btnHeAd');
+    const ico = '♥'.repeat(h) + '♡'.repeat(V80_HEART_MAX - h);
+    if (hi && hi.textContent !== ico) hi.textContent = ico;
+    const ht = full ? '하트가 가득 찼어요' : ('다음 하트까지 ' + nextTxt);
+    if (hn && hn.textContent !== ht) hn.textContent = ht;
+    if (ha) {
+      const d = v80HeartDailyGet('pd_heart_ads');
+      let lbl, dis;
+      if (full) { lbl = '❤️ 하트가 가득 찼어요'; dis = true; }
+      else if (d.n >= V80_HEART_AD_PER_DAY) { lbl = '오늘은 다 받았어요 — 내일 다시!'; dis = true; }
+      else { lbl = '📺 광고 보고 하트 +1 (오늘 ' + d.n + '/5)'; dis = false; }
+      if (ha.textContent !== lbl) ha.textContent = lbl;
+      if (ha.disabled !== dis) ha.disabled = dis;
+    }
+  }
+  if (!skipStore && typeof v80RenderStoreHearts === 'function') v80RenderStoreHearts();
+  _v80HeartUiLast.txt = cnt; _v80HeartUiLast.next = nextTxt;
+  return st;
+}
+
+// 1초 카운트다운 + 자동 충전 감지
+function v80HeartTick() {
+  try {
+    const st = v80HeartsSync();
+    if (_v80LastHearts !== null && st.hearts > _v80LastHearts) {
+      try { toast('❤️ 하트가 하나 충전됐어요!', 1400); } catch (e) { /* ignore */ }
+    }
+    _v80LastHearts = st.hearts;
+    v80RefreshHeartUI();
+  } catch (e) { /* ignore */ }
+}
+
+// 하트 부족 모달 버튼 동작 (init 이후 바인딩)
+function v80RunPendingHeartAction() {
+  const fn = v80HePending; v80HePending = null;
+  if (typeof fn === 'function') { try { fn(); } catch (e) { /* ignore */ } }
+}
+function v80WatchHeartAd(placementLabel) {
+  if (typeof AbyssAds === 'undefined' && typeof PDAds === 'undefined') return Promise.resolve('unavailable');
+  const ads = (typeof AbyssAds !== 'undefined') ? AbyssAds : PDAds;
+  if (ads.busy()) return Promise.resolve('dismissed');
+  if (!PDHearts.canAdHeart()) {
+    const full = PDHearts.count() >= V80_HEART_MAX;
+    toast(full ? '하트가 이미 가득 찼어요' : '오늘은 광고 하트를 다 받았어요 — 내일 다시!', 1500);
+    return Promise.resolve('dismissed');
+  }
+  return ads.showRewarded('heart_add').then(function (res) {
+    if (res === 'rewarded') {
+      const r = PDHearts.consumeAdHeart();
+      if (r.ok) {
+        toast('❤️ 하트 +1! (오늘 ' + r.today + '/5)', 1400);
+        if (placementLabel === 'heartEmpty') {
+          v80CloseHeartEmpty();
+          v80RunPendingHeartAction();
+        }
+      } else {
+        toast(r.reason === 'full' ? '하트가 이미 가득 찼어요' : '오늘은 광고 하트를 다 받았어요 — 내일 다시!', 1500);
+      }
+    } else if (res === 'dismissed') {
+      toast('광고를 끝까지 보면 하트를 받을 수 있어요', 1500);
+    } else {
+      toast('광고를 불러오지 못했어요 — 잠시 후 다시 시도해 주세요', 1600);
+    }
+    v80RefreshHeartUI();
+    return res;
+  }).catch(function () { return 'unavailable'; });
+}
+
+function v80BindHeartUI() {
+  const bind = function (id, fn) { const el = document.getElementById(id); if (el && !el._v80HeartBound) { el._v80HeartBound = true; el.addEventListener('click', fn); } };
+  bind('btnHeWait', function () {
+    try { Sound.sfx.ui(); } catch (e) { /* ignore */ }
+    v80HePending = null;
+    v80CloseHeartEmpty();
+    try { if (G.state === 'title') { if (typeof showOverlay === 'function' && document.getElementById('starterScreen').hidden) showOverlay('titleScreen'); } } catch (e) { /* ignore */ }
+  });
+  bind('btnHeAd', function () { v80WatchHeartAd('heartEmpty'); });
+  bind('btnHeStore', function () {
+    v80CloseHeartEmpty();
+    if (typeof v80OpenStore === 'function') v80OpenStore('heartEmpty');
+  });
+  bind('btnHeartPlus', function () { try { Sound.sfx.ui(); } catch (e) { /* ignore */ } if (typeof v80OpenStore === 'function') v80OpenStore('title'); });
+  bind('btnPauseHeartAd', function () { v80WatchHeartAd('pause'); });
+  bind('btnPauseHeartStore', function () {
+    try { Sound.sfx.ui(); } catch (e) { /* ignore */ }
+    if (typeof v80OpenStore === 'function') v80OpenStore('pause');
+  });
+}
+
+/* =====================================================================
+   v8.0 시스템 3 — 보상형 광고 전용 어댑터 (Rewarded Ad)
+     · 보상형(Rewarded) 3곳만: ① 사망 화면 「여기서 살기」 부활(런당 1회)
+                                ② 하트 +1(하루 5회) ③ 층 골드 2배(하루 5회)
+     · 강제 팝업 광고는 코드·호출 모두 0건 (설계 원칙: 보상형 전용)
+     · 웹/미니앱: 3초짜리 테스트 보상형 광고 오버레이(#mockAdOverlay)
+     · 네이티브(Capacitor AdMob) 어댑터 훅 window.AbyssAds (웹에서는 mock)
+     · pd_ads_removed === '1' → 「여기서 살기」 즉시 무료 부활 (광고 대기 0)
+     · API: window.AbyssAds (별칭 window.PDAds)
+   ===================================================================== */
+const V80_AD_TEST_IDS = {
+  rewarded: 'ca-app-pub-3940256099942544/5224354917'   // Google 공식 테스트 보상형 단위 ID
+};
+const V80_MOCK_AD_SEC = 3;
+
+let _v80AdBusy = false;
+let _v80AdForceNext = null;
+let _v80MockAd = null;   // { resolve, timer, sec, rewarded, placement, escHandler }
+
+function v80AdNative() {
+  try { return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()); } catch (e) { return false; }
+}
+function v80AdmobPlugin() {
+  try { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) || null; } catch (e) { return null; }
+}
+function v80AdsRemoved() { return LS.get('pd_ads_removed', '') === '1'; }
+function v80AdsBusy() { return _v80AdBusy; }
+
+function v80AdsInit() {
+  try {
+    const M = v80AdmobPlugin();
+    if (M && typeof M.initialize === 'function') {
+      return Promise.resolve(M.initialize({ initializeForTesting: true })).then(function () { return true; }).catch(function () { return false; });
+    }
+  } catch (e) { /* ignore */ }
+  return Promise.resolve(true);
+}
+
+// ---------- 웹/테스트: 3초 테스트 보상형 광고 오버레이 ----------
+function v80MockAdFinish(result) {
+  const st = _v80MockAd;
+  if (!st) return;
+  _v80MockAd = null;
+  if (st.timer) clearInterval(st.timer);
+  if (st.escHandler) { try { window.removeEventListener('keydown', st.escHandler); } catch (e) { /* ignore */ } }
+  const ov = document.getElementById('mockAdOverlay');
+  if (ov) ov.hidden = true;
+  _v80AdBusy = false;
+  const placement = st.placement;
+  if (result === 'rewarded') v80AnSend({ event: 'ad_rewarded', placement: placement });
+  else if (result === 'unavailable') v80AnSend({ event: 'ad_failed', placement: placement });
+  st.resolve(result);
+}
+
+function v80MockAdRewarded(placement) {
+  const ov = document.getElementById('mockAdOverlay');
+  const secEl = document.getElementById('mockAdSec');
+  const fill = document.getElementById('mockAdFill');
+  const btnR = document.getElementById('btnMockAdReward');
+  const btnS = document.getElementById('btnMockAdSkip');
+  if (!ov) return Promise.resolve('unavailable');
+  _v80AdBusy = true;
+  let remain = V80_MOCK_AD_SEC;
+  if (secEl) secEl.textContent = String(remain);
+  if (fill) fill.style.width = '0%';
+  if (btnR) { btnR.disabled = true; btnR.textContent = '보상 받기 (' + remain + '초 후)'; }
+  if (btnS) btnS.hidden = true;
+  ov.hidden = false;
+  const st = { placement: placement, resolve: null, timer: null, escHandler: null };
+  _v80MockAd = st;
+  const p = new Promise(function (resolve) { st.resolve = resolve; });
+  st.escHandler = function (e) { if (e.key === 'Escape' && _v80MockAd === st) v80MockAdFinish('dismissed'); };
+  try { window.addEventListener('keydown', st.escHandler); } catch (e) { /* ignore */ }
+  if (btnR && !btnR._v80Bound) {
+    btnR._v80Bound = true;
+    btnR.addEventListener('click', function () { if (_v80MockAd && !btnR.disabled) v80MockAdFinish('rewarded'); });
+  }
+  if (btnS && !btnS._v80Bound) {
+    btnS._v80Bound = true;
+    btnS.addEventListener('click', function () { if (_v80MockAd) v80MockAdFinish('dismissed'); });
+  }
+  st.timer = setInterval(function () {
+    if (_v80MockAd !== st) return;
+    remain -= 1;
+    if (secEl) secEl.textContent = String(Math.max(0, remain));
+    if (fill) fill.style.width = Math.round((V80_MOCK_AD_SEC - remain) / V80_MOCK_AD_SEC * 100) + '%';
+    if (remain > 0) {
+      if (btnR) { btnR.disabled = true; btnR.textContent = '보상 받기 (' + remain + '초 후)'; }
+      if (remain <= V80_MOCK_AD_SEC - 1 && btnS) btnS.hidden = false;   // 1초 후 건너뛰기 표시
+    } else {
+      if (btnR) { btnR.disabled = false; btnR.textContent = '보상 받기 ✓'; }
+      if (btnS) btnS.hidden = false;
+      clearInterval(st.timer); st.timer = null;
+    }
+  }, 1000);
+  return p;
+}
+
+// ---------- 네이티브: Capacitor AdMob (보상형 전용) ----------
+function v80AdmobShowRewarded(placement) {
+  const M = v80AdmobPlugin();
+  if (!M || typeof M.prepareRewardVideoAd !== 'function' || typeof M.showRewardVideoAd !== 'function') return Promise.resolve('unavailable');
+  _v80AdBusy = true;
+  return Promise.resolve(M.prepareRewardVideoAd({ adId: V80_AD_TEST_IDS.rewarded, isTesting: true }))
+    .then(function () { return M.showRewardVideoAd(); })
+    .then(function (reward) {
+      _v80AdBusy = false;
+      if (reward) { v80AnSend({ event: 'ad_rewarded', placement: placement }); return 'rewarded'; }
+      return 'dismissed';
+    })
+    .catch(function (e) {
+      _v80AdBusy = false;
+      const code = (e && (e.code || e.message)) ? String(e.code || e.message) : '';
+      if (/CANCEL/i.test(code)) return 'dismissed';
+      v80AnSend({ event: 'ad_failed', placement: placement, code: code.slice(0, 40) });
+      return 'unavailable';
+    });
+}
+
+function v80ShowRewarded(placement) {
+  if (_v80AdBusy) return Promise.resolve('dismissed');   // 중복 탭 잠금 — 한 번만 처리
+  if (_v80AdForceNext) {
+    const forced = _v80AdForceNext; _v80AdForceNext = null;
+    if (forced === 'rewarded') v80AnSend({ event: 'ad_rewarded', placement: placement });
+    else if (forced === 'unavailable') v80AnSend({ event: 'ad_failed', placement: placement });
+    return Promise.resolve(forced);
+  }
+  let test = '';
+  try { test = new URLSearchParams(location.search).get('adtest') || ''; } catch (e) { test = ''; }
+  if (test === 'instant') { v80AnSend({ event: 'ad_rewarded', placement: placement }); return Promise.resolve('rewarded'); }
+  if (test === 'unavailable') { v80AnSend({ event: 'ad_failed', placement: placement }); return Promise.resolve('unavailable'); }
+  if (v80AdmobPlugin()) return v80AdmobShowRewarded(placement);
+  return v80MockAdRewarded(placement);
+}
+
+function v80ShowPrivacyOptions() {
+  try {
+    const M = v80AdmobPlugin();
+    if (M && typeof M.showPrivacyOptionsForm === 'function') { Promise.resolve(M.showPrivacyOptionsForm()).catch(function () {}); return true; }
+  } catch (e) { /* ignore */ }
+  try { toast('웹 버전에는 실제 광고가 없어요 (테스트 모드)', 1500); } catch (e) { /* ignore */ }
+  return false;
+}
+
+const AbyssAds = {
+  isNative: v80AdNative,
+  isRemoved: v80AdsRemoved,
+  init: v80AdsInit,
+  preload: function (placement) { return true; },
+  busy: v80AdsBusy,
+  showRewarded: v80ShowRewarded,
+  showPrivacyOptions: v80ShowPrivacyOptions,
+  __mockForce: function (result) { _v80AdForceNext = (result === 'rewarded' || result === 'dismissed' || result === 'unavailable') ? result : null; return _v80AdForceNext; },
+  __mockAdState: function () { return { busy: _v80AdBusy, open: !!_v80MockAd }; }
+};
+if (typeof window !== 'undefined') { window.AbyssAds = AbyssAds; window.PDAds = AbyssAds; }
+
+/* =====================================================================
+   v8.0 시스템 4 — 상점 (🛒 상점) + 인앱 결제 어댑터
+     · 상품 3종: ① 광고 제거 4,900원 (1회 영구) ② 하트 +5 즉시 충전 1,100원
+                 ③ 골드로 하트 +1 (500→1,000→2,000→3,500→5,000🪙 · 하루 5회)
+     · 웹/테스트: 「웹 테스트 모드」 표시 + 테스트 구매 확인(#mockPayOverlay) — 실제 결제 청구 0원
+     · 네이티브(Google Play Billing) 어댑터 훅 window.AbyssIAP (별칭 window.PDBilling)
+     · 신규 키: pd_ads_removed · pd_iap_done (최근 거래 ID 최대 50 · 중복 지급 방지)
+     · 진입: 타이틀 🛒 상점 · 타이틀/일시정지 하트 [＋] · 하트 부족 모달 「상점에서 충전」
+   ===================================================================== */
+const V80_STORE_PRODUCTS = {
+  pd_remove_ads: { id: 'pd_remove_ads', title: '광고 제거', price: 4900, priceTxt: '4,900원', kind: 'nonconsumable',
+    desc: '1회 결제 · 영구 — 「여기서 살기」가 광고 없이 즉시 무료 부활' },
+  pd_hearts_5: { id: 'pd_hearts_5', title: '하트 +5 즉시 충전', price: 1100, priceTxt: '1,100원', kind: 'consumable',
+    desc: '하트를 최대 5까지 즉시 충전 (부족분만큼, 이미 가득이면 구매 불가)' }
+};
+const V80_IAP_DONE_MAX = 50;
+let _v80PayBusy = false;
+let _v80PayForceNext = null;
+let _v80IapListeners = [];
+let _v80StoreOrigin = 'title';
+let _v80StoreUnder = null;
+let _v80PayCtx = null;   // { productId, resolve, timer }
+
+function v80IapDoneGet() {
+  try { const a = JSON.parse(LS.get('pd_iap_done', '[]') || '[]'); return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string'; }) : []; } catch (e) { return []; }
+}
+function v80IapDoneSave(arr) {
+  const out = arr.slice(-V80_IAP_DONE_MAX);
+  LS.set('pd_iap_done', JSON.stringify(out));
+  return out;
+}
+function v80IapHasTx(tx) { return v80IapDoneGet().indexOf(tx) >= 0; }
+function v80IapRecordTx(tx) { const a = v80IapDoneGet(); a.push(tx); v80IapDoneSave(a); }
+function v80IapNotify() {
+  for (let i = 0; i < _v80IapListeners.length; i++) { try { _v80IapListeners[i]({ adsRemoved: v80AdsRemoved() }); } catch (e) { /* ignore */ } }
+}
+
+// 상품 지급 — 같은 거래 ID(tx)는 두 번 지급하지 않는다
+function v80IapGrant(productId, tx) {
+  if (!V80_STORE_PRODUCTS[productId]) return { ok: false, reason: 'unknown' };
+  if (tx && v80IapHasTx(tx)) return { ok: false, reason: 'dup_tx', product: productId };
+  if (tx) v80IapRecordTx(tx);
+  if (productId === 'pd_remove_ads') {
+    LS.set('pd_ads_removed', '1');
+    v80AnSend({ event: 'iap_purchased', product: productId });
+    try { toast('✅ 광고 제거가 적용됐어요! 「여기서 살기」가 광고 없이 즉시 부활합니다', 2200); } catch (e) { /* ignore */ }
+    v80IapNotify();
+    return { ok: true, product: productId, adsRemoved: true };
+  }
+  if (productId === 'pd_hearts_5') {
+    const r = v80HeartsAdd(5, 'iap');
+    v80AnSend({ event: 'iap_purchased', product: productId });
+    if (r.ok) { try { toast(r.left >= V80_HEART_MAX ? '✅ 하트가 가득 찼어요!' : ('✅ 하트 +' + r.added + ' 충전!'), 1600); } catch (e) { /* ignore */ } }
+    else { try { toast('하트가 이미 가득 찼어요', 1400); } catch (e) { /* ignore */ } }
+    v80IapNotify();
+    return { ok: r.ok, product: productId, added: r.added, left: r.left, reason: r.reason };
+  }
+  return { ok: false, reason: 'unknown' };
+}
+
+// ---------- 웹 테스트 결제 확인 오버레이 ----------
+function v80MockPayClose() {
+  const ov = document.getElementById('mockPayOverlay');
+  if (ov) ov.hidden = true;
+  if (_v80PayCtx && _v80PayCtx.timer) clearTimeout(_v80PayCtx.timer);
+}
+
+function v80MockPayPurchase(productId) {
+  const prod = V80_STORE_PRODUCTS[productId];
+  const ov = document.getElementById('mockPayOverlay');
+  if (!prod || !ov) return Promise.resolve('unavailable');
+  const tEl = document.getElementById('mpTitle'), pEl = document.getElementById('mpPrice');
+  const okBtn = document.getElementById('btnMockPayOk'), cancelBtn = document.getElementById('btnMockPayCancel');
+  const chk = document.getElementById('mpConfirm');
+  if (tEl) tEl.textContent = prod.title;
+  if (pEl) pEl.textContent = prod.priceTxt;
+  if (chk) chk.checked = true;
+  if (okBtn) { okBtn.disabled = false; okBtn.textContent = '결제하기 (' + prod.priceTxt + ')'; }
+  ov.hidden = false;
+  _v80PayBusy = true;
+  return new Promise(function (resolve) {
+    _v80PayCtx = { productId: productId, resolve: resolve, timer: null };
+    if (okBtn && !okBtn._v80Bound) {
+      okBtn._v80Bound = true;
+      okBtn.addEventListener('click', function () {
+        const ctx = _v80PayCtx; if (!ctx || okBtn.disabled) return;
+        const c = document.getElementById('mpConfirm');
+        if (c && !c.checked) { toast('테스트 구매 확인을 체크해 주세요', 1300); return; }
+        okBtn.disabled = true; okBtn.textContent = '결제 처리 중…';
+        ctx.timer = setTimeout(function () {
+          if (_v80PayCtx !== ctx) return;
+          _v80PayCtx = null;
+          v80MockPayClose();
+          _v80PayBusy = false;
+          const tx = 'mock-' + ctx.productId + '-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);
+          v80IapGrant(ctx.productId, tx);
+          try { if (typeof v80RenderStore === 'function') v80RenderStore(); } catch (e) { /* ignore */ }
+          v80RefreshHeartUI(true);
+          try { if (typeof updateAllHud === 'function' && G.player) updateAllHud(); } catch (e) { /* ignore */ }
+          ctx.resolve('purchased');
+        }, 1200);
+      });
+    }
+    if (cancelBtn && !cancelBtn._v80Bound) {
+      cancelBtn._v80Bound = true;
+      cancelBtn.addEventListener('click', function () {
+        const ctx = _v80PayCtx; if (!ctx) return;
+        if (ctx.timer) clearTimeout(ctx.timer);
+        _v80PayCtx = null;
+        v80MockPayClose();
+        _v80PayBusy = false;
+        ctx.resolve('cancelled');
+      });
+    }
+  });
+}
+
+const AbyssIAP = {
+  PRODUCTS: V80_STORE_PRODUCTS,
+  isNative: v80AdNative,
+  isAvailable: function () { return true; },
+  init: function () {
+    // 웹: 저장된 거래 기록에 광고 제거가 있으면 자동 복원 (앱 재설치·데이터 삭제 후 복원과 동일 규칙)
+    try {
+      const done = v80IapDoneGet();
+      if (done.some(function (t) { return t.indexOf('pd_remove_ads') >= 0; }) && !v80AdsRemoved()) LS.set('pd_ads_removed', '1');
+    } catch (e) { /* ignore */ }
+    return Promise.resolve();
+  },
+  getProducts: function () { return Promise.resolve(Object.keys(V80_STORE_PRODUCTS).map(function (k) { return V80_STORE_PRODUCTS[k]; })); },
+  purchase: function (productId) {
+    if (_v80PayBusy) return Promise.resolve('failed');
+    if (_v80PayForceNext) {
+      const r = _v80PayForceNext; _v80PayForceNext = null;
+      if (r === 'purchased') { v80IapGrant(productId, 'mock-' + productId + '-' + Date.now()); return Promise.resolve('purchased'); }
+      return Promise.resolve(r);
+    }
+    try { if ((new URLSearchParams(location.search)).get('paytest') === 'fail') return Promise.resolve('failed'); } catch (e) { /* ignore */ }
+    return v80MockPayPurchase(productId);
+  },
+  restorePurchases: function () {
+    const done = v80IapDoneGet();
+    const hasAdsRemove = done.some(function (t) { return t.indexOf('pd_remove_ads') >= 0; });
+    if (hasAdsRemove && !v80AdsRemoved()) LS.set('pd_ads_removed', '1');
+    const products = [];
+    if (hasAdsRemove || v80AdsRemoved()) products.push('pd_remove_ads');
+    v80IapNotify();
+    return Promise.resolve({ adsRemoved: v80AdsRemoved(), products: products });
+  },
+  isAdsRemoved: v80AdsRemoved,
+  onEntitlementChange: function (cb) { if (typeof cb === 'function') _v80IapListeners.push(cb); },
+  __mockForce: function (result) { _v80PayForceNext = (result === 'purchased' || result === 'cancelled' || result === 'failed' || result === 'unavailable') ? result : null; return _v80PayForceNext; },
+  __grant: function (productId, tx) { const r = v80IapGrant(productId, tx); try { if (typeof v80RenderStore === 'function') v80RenderStore(); } catch (e) { /* ignore */ } v80RefreshHeartUI(true); return r; }
+};
+if (typeof window !== 'undefined') { window.AbyssIAP = AbyssIAP; window.PDBilling = AbyssIAP; }
+
+// ---------- 상점 화면 ----------
+function v80SetTxt(id, txt) { const el = document.getElementById(id); if (el && el.textContent !== txt) el.textContent = txt; }
+function v80SetDis(id, dis) { const el = document.getElementById(id); if (el && el.disabled !== dis) el.disabled = dis; }
+
+function v80RenderStoreHearts() {
+  const scr = document.getElementById('storeScreen');
+  if (!scr || scr.hidden) return;
+  const st = PDHearts.sync();
+  const h = st.hearts, full = h >= V80_HEART_MAX;
+  v80SetTxt('stHearts', full ? ('♥ ' + h + '/' + V80_HEART_MAX + ' · 가득 찼어요') : ('♥ ' + h + '/' + V80_HEART_MAX + ' · 다음 하트 ' + v80HeartsFmt(st.nextInMs)));
+  // 광고 하트
+  const adN = PDHearts.adHeartToday();
+  const adEl = document.getElementById('stHeartAd');
+  if (adEl) {
+    const cntEl = document.getElementById('stHeartAdCnt');
+    let cnt, dis;
+    if (full) { cnt = '(하트 가득)'; dis = true; }
+    else if (adN >= V80_HEART_AD_PER_DAY) { cnt = '(오늘 다 받음 — 내일 다시)'; dis = true; }
+    else { cnt = '(오늘 ' + adN + '/5)'; dis = false; }
+    if (cntEl && cntEl.textContent !== cnt) cntEl.textContent = cnt;
+    if (adEl.disabled !== dis) adEl.disabled = dis;
+  }
+  // 골드 하트 (점진 가격)
+  const gEl = document.getElementById('stHeartGold');
+  const priceEl = document.getElementById('stHeartGoldPrice');
+  const goldN = PDHearts.goldHeartToday();
+  if (gEl) {
+    let ptxt, dis;
+    if (full) { ptxt = '하트 가득'; dis = true; }
+    else if (goldN >= V80_HEART_GOLD_PER_DAY) { ptxt = '오늘 다 삼 — 내일 다시'; dis = true; }
+    else { const pr = V80_GOLD_HEART_PRICES[goldN]; ptxt = pr.toLocaleString('ko-KR') + '🪙'; dis = meta.wallet < pr; }
+    if (priceEl && priceEl.textContent !== ptxt) priceEl.textContent = ptxt;
+    if (gEl.disabled !== dis) gEl.disabled = dis;
+  }
+  v80SetTxt('stGoldNote', '보유 골드 🪙 ' + meta.wallet.toLocaleString('ko-KR') + ' · 골드 하트 하루 5회 (500→1,000→2,000→3,500→5,000🪙)');
+  // 하트 +5 (IAP)
+  const iapEl = document.getElementById('stHeartIap');
+  if (iapEl) {
+    const lbl = full ? '💎 하트 +5 즉시 충전 · 가득 찼어요' : '💎 하트 +5 즉시 충전 · 1,100원';
+    if (iapEl.textContent !== lbl) iapEl.textContent = lbl;
+    if (iapEl.disabled !== full) iapEl.disabled = full;
+  }
+  // 광고 제거 카드
+  const card = document.getElementById('stRemoveCard');
+  const btn = document.getElementById('stRemoveBtn');
+  const desc = document.getElementById('stRemoveDesc');
+  if (card && btn) {
+    const removed = v80AdsRemoved();
+    card.classList.toggle('applied', removed);
+    btn.hidden = removed;
+    if (removed) {
+      if (desc) desc.innerHTML = '✅ <b>광고 제거 적용 중</b> — 「여기서 살기」가 광고 없이 즉시 무료 부활합니다 (런당 1회)';
+    } else {
+      if (desc) desc.innerHTML = '· 「여기서 살기」가 <b>광고 없이 즉시 무료 부활</b>!<br>· 한 번 결제하면 계속 유지돼요';
+    }
+  }
+  const mode = document.getElementById('stMode');
+  if (mode) mode.hidden = v80AdNative();
+}
+
+function v80RenderStore() {
+  const scr = document.getElementById('storeScreen');
+  if (!scr) return;
+  v80RenderStoreHearts();
+}
+
+function v80OpenStore(origin) {
+  const vis = [];
+  for (let i = 0; i < OVERLAYS.length; i++) {
+    const id = OVERLAYS[i];
+    if (id === 'storeScreen' || id === 'mockAdOverlay' || id === 'mockPayOverlay' || id === 'heartEmptyScreen') continue;
+    const el = document.getElementById(id);
+    if (el && !el.hidden) vis.push(id);
+  }
+  _v80StoreUnder = vis.length ? vis[vis.length - 1] : null;
+  _v80StoreOrigin = origin || 'title';
+  try { if (Sound && Sound.sfx && Sound.sfx.ui) Sound.sfx.ui(); } catch (e) { /* ignore */ }
+  showOverlay('storeScreen');
+  v80RenderStore();
+  return true;
+}
+
+function v80CloseStore() {
+  hideOverlay('storeScreen');
+  try { if (Sound && Sound.sfx && Sound.sfx.ui) Sound.sfx.ui(); } catch (e) { /* ignore */ }
+  if (_v80StoreOrigin === 'heartEmpty') {
+    if (PDHearts.count() > 0) {
+      if (v80HePending) { v80RunPendingHeartAction(); return; }
+      if (_v80StoreUnder) { showOverlay(_v80StoreUnder); return; }
+      if (G.state === 'title' && typeof updateTitleUI === 'function') { updateTitleUI(); showOverlay('titleScreen'); }
+      return;
+    }
+    v80OpenHeartEmpty(null);
+    return;
+  }
+  if (_v80StoreUnder) showOverlay(_v80StoreUnder);
+  if (G.state === 'title' && typeof updateTitleUI === 'function') updateTitleUI();
+  if (G.state === 'paused' && typeof renderPause === 'function') renderPause();
+  v80RefreshHeartUI();
+}
+
+let _v80StorePaying = false;
+function v80StorePurchase(productId) {
+  if (_v80StorePaying || _v80PayBusy) return Promise.resolve('failed');
+  _v80StorePaying = true;
+  return AbyssIAP.purchase(productId).then(function (res) {
+    _v80StorePaying = false;
+    if (res === 'cancelled') toast('결제가 취소됐어요', 1300);
+    else if (res === 'failed') toast('결제에 실패했어요 — 잠시 후 다시 시도해 주세요 (돈이 나가지 않았어요)', 1800);
+    else if (res === 'unavailable') toast('결제를 지금 사용할 수 없어요 — 잠시 후 다시 시도해 주세요', 1600);
+    v80RenderStore();
+    v80RefreshHeartUI(true);
+    try { if (typeof updateAllHud === 'function' && G.player) updateAllHud(); } catch (e) { /* ignore */ }
+    return res;
+  });
+}
+
+function v80BindStoreUI() {
+  const bind = function (id, fn) { const el = document.getElementById(id); if (el && !el._v80Bound) { el._v80Bound = true; el.addEventListener('click', fn); } };
+  bind('btnStoreTitle', function () { v80OpenStore('title'); });
+  bind('btnStoreClose', function () { v80CloseStore(); });
+  bind('btnStoreX', function () { v80CloseStore(); });
+  bind('stRemoveBtn', function () {
+    if (v80AdsRemoved()) return;
+    v80StorePurchase('pd_remove_ads').then(function (res) { if (res === 'purchased') v80RenderStore(); });
+  });
+  bind('stHeartIap', function () {
+    if (PDHearts.count() >= V80_HEART_MAX) { toast('하트가 이미 가득 찼어요', 1300); return; }
+    v80StorePurchase('pd_hearts_5').then(function (res) { if (res === 'purchased') v80RenderStore(); });
+  });
+  bind('stHeartAd', function () { v80WatchHeartAd('store'); });
+  bind('stHeartGold', function () {
+    const r = PDHearts.buyHeartWithGold();
+    if (r.ok) toast('🪙 ' + r.price.toLocaleString('ko-KR') + ' 골드로 하트 +1! (오늘 ' + r.today + '/5)', 1500);
+    else if (r.reason === 'full') toast('하트가 이미 가득 찼어요', 1300);
+    else if (r.reason === 'limit') toast('오늘은 골드 하트를 다 샀어요 — 내일 다시!', 1400);
+    else if (r.reason === 'gold') toast('골드가 부족해요 — 필요 ' + (r.price || 0).toLocaleString('ko-KR') + '🪙', 1400);
+    v80RenderStoreHearts();
+    try { if (typeof updateAllHud === 'function' && G.player) updateAllHud(); } catch (e) { /* ignore */ }
+  });
+  bind('btnStoreRestore', function () {
+    AbyssIAP.restorePurchases().then(function (r) {
+      if (r.adsRemoved) toast('✅ 광고 제거를 복원했어요', 1500);
+      else toast('복원할 구매가 없어요', 1400);
+      v80RenderStore();
+    });
+  });
+}
+
+/* =====================================================================
+   v8.0 시스템 5 — 랭킹 UI + Supabase 어댑터 (🏆 랭킹)
+     · 쉬움 / 어려움 / 지옥 탭 · 상위 100명 리스트 · 내 순위 하단 고정 · 닉네임 2~8자 · 금지어 필터
+     · 무기·날개 도트 아이콘 표시
+     · window.AbyssLeaderboard 어댑터: Supabase REST 설정 슬롯(url, anonKey — 현재 빈 값)
+     · 설정 키가 비어 있는 동안은 오프라인/로컬 모드 — 내 실제 최고 기록이 로컬에 등록·표시되고
+       「실시간 서버 연결 대기 중」 안내 표시 (가짜 더미 유저 없음)
+     · 신규 키: pd_lb_uid · pd_lb_migrated · pd_lb_pending(오프라인 미제출 기록) · pd_bestWeaponId
+   ===================================================================== */
+const V80_LB_DIFFS = ['easy', 'hard', 'hell'];
+const V80_LB_CFG = { url: '', anonKey: '' };   // Supabase REST 설정 슬롯 (비어 있으면 로컬/오프라인 모드)
+const V80_NICK_FILTER = /*__NICK_FILTER__*/{"banned":["시발","씨발","씨빨","시빨","ㅅㅂ","ㅆㅂ","병신","ㅂㅅ","새끼","개새끼","개색","좆","좃","ㅈㄴ","존나","졸라","엿먹","지랄","미친놈","미친년","닥쳐","꺼져","뒤져","죽어라","자살","강간","성폭행","야동","섹스","자위","포르노","마약","대마초","아이스","테러","fuck","fuk","shit","bitch","asshole","cunt","dick","porn","nigger","nigga","faggot","retard","whore","slut","rape","sex"],"patterns":["(https?:|www\\.)","(\\.[a-z]{2,4}\\/|\\b[a-z0-9-]+\\.(com|net|org|kr|xyz|io|gg|me|tv)\\b)","01[016789][-. ]?\\d{3,4}[-. ]?\\d{4}","ㅋ{4,}|ㅎ{4,}","광고|홍보|판매|가입|클릭|상담"]}/*__NICK_FILTER_END__*/;
+const V80_NICK_RE = /^[가-힣A-Za-z0-9 _-]{2,8}$/;
+const V80_LB_RPC_TIMEOUT_MS = 4000;
+
+let _v80LbMemory = { easy: null, hard: null, hell: null };   // 세션 내 등록 기록 (로컬 모드)
+let _v80LbCache = {};          // diff → { t, res }
+let _v80LbServerOk = null;     // null = 미시도 · true/false
+
+function v80LbUuid() {
+  try {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+  } catch (e) { /* ignore */ }
+  const b = new Uint8Array(16);
+  try { if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(b); } catch (e2) { for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256); }
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = []; for (let i = 0; i < 16; i++) h.push((b[i] + 0x100).toString(16).slice(1));
+  return h.slice(0, 4).join('') + '-' + h.slice(4, 6).join('') + '-' + h.slice(6, 8).join('') + '-' + h.slice(8, 10).join('') + '-' + h.slice(10, 16).join('');
+}
+const V80_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function v80LbUid() {
+  let u = LS.get('pd_lb_uid', '');
+  if (!V80_UUID_RE.test(u || '')) { u = v80LbUuid(); LS.set('pd_lb_uid', u); }
+  return u;
+}
+
+// pd_lb_pending — 오프라인/로컬 모드에서 등록해 둔 내 기록 { diff: rec } (서버 연결 시 제출 대기)
+function v80LbPendingAll() {
+  const raw = LS.get('pd_lb_pending', '');
+  if (!raw || raw === '1') return {};
+  try { const o = JSON.parse(raw); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch (e) { return {}; }
+}
+function v80LbPendingSave(o) {
+  try { LS.set('pd_lb_pending', JSON.stringify(o || {})); } catch (e) { /* ignore */ }
+}
+
+function v80LbWeaponIdFromName(name) {
+  if (!name || typeof WEAPON_DEFS === 'undefined') return null;
+  for (const id in WEAPON_DEFS) if (WEAPON_DEFS[id] && WEAPON_DEFS[id].name === name) return id;
+  return null;
+}
+function v80LbWingIdFromRun() {
+  try {
+    const d = sanitizeSave(loadRunData());
+    if (d && d.ring && d.ring.id) return d.ring.id;
+  } catch (e) { /* ignore */ }
+  return null;
+}
+
+// 전투력 점수 — (무기 공격력 × 공격력 배율 ÷ 공격 주기 × 치명 기대값 × 최대체력 ÷ 1000)
+function v80LbPowerOf(p) {
+  try {
+    const pl = p || (typeof G !== 'undefined' ? G.player : null);
+    if (pl && pl.weapon && pl.weapon.def) {
+      const wd = weaponDmgOf(pl.weapon) * playerDmgMul(pl);
+      const cd = Math.max(0.08, (pl.weapon.def.cd || 0.4) * (pl.attackCdMul || 1));
+      const critF = 1 + (pl.crit || 0) * ((pl.critMul || 1.8) - 1);
+      const v = wd / cd * critF * (pl.maxHp || 1) / 1000;
+      if (isFinite(v) && v > 0) return Math.max(0, Math.min(9999999, Math.round(v)));
+    }
+  } catch (e) { /* ignore */ }
+  return 0;
+}
+
+// 금지어·형식 검사 — { ok, reason }
+function v80LbValidateNickname(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (s.length < 2 || s.length > 8) return { ok: false, reason: '닉네임은 2~8자로 입력해 주세요' };
+  if (!V80_NICK_RE.test(s)) return { ok: false, reason: '한글·영문·숫자·공백·_·- 만 쓸 수 있어요 (기호·이모지 불가)' };
+  const low = s.toLowerCase();
+  const squeezed = low.replace(/\s+/g, '');
+  const banned = (V80_NICK_FILTER && V80_NICK_FILTER.banned) || [];
+  for (let i = 0; i < banned.length; i++) {
+    const w = String(banned[i]).toLowerCase();
+    if (!w) continue;
+    if (low.indexOf(w) >= 0 || squeezed.indexOf(w.replace(/\s+/g, '')) >= 0) return { ok: false, reason: '사용할 수 없는 단어가 들어 있어요' };
+  }
+  const pats = (V80_NICK_FILTER && V80_NICK_FILTER.patterns) || [];
+  for (let i = 0; i < pats.length; i++) {
+    try { if (new RegExp(pats[i], 'i').test(s)) return { ok: false, reason: '사용할 수 없는 형식이에요 (링크·전화번호·광고 불가)' }; } catch (e) { /* ignore */ }
+  }
+  return { ok: true, reason: '' };
+}
+
+function v80RankFmtTime(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  return m + ':' + String(s).padStart(2, '0');
+}
+
+// 로컬 기록 — pd_lb_pending(등록 기록) 과 기존 최고 기록(meta) 중 더 좋은 쪽
+function v80LbLocalRecord(diff) {
+  const pend = v80LbPendingAll()[diff] || _v80LbMemory[diff] || null;
+  const best = Math.floor(numOr(meta.bestFloor, 0));
+  const bestDiff = migrateDiffKey(meta.bestDiff || 'easy', false);
+  let derived = null;
+  let dFloor = 0, dClear = null;
+  if (bestDiff === diff && best > 0) dFloor = best;
+  let cleared = false;
+  try { cleared = (typeof diffCleared === 'function') ? diffCleared(diff) : false; } catch (e) { /* ignore */ }
+  if (cleared) { dFloor = Math.max(dFloor, 500); if (dFloor >= 500) dClear = 7200; }
+  if (dFloor > 0) {
+    const wid = LS.get('pd_bestWeaponId', '') || pend && pend.weapon_id || v80LbWeaponIdFromName(meta.bestWeapon) || null;
+    derived = {
+      uid: v80LbUid(), nickname: meta.nickname || '모험가', diff: diff,
+      best_floor: Math.min(500, dFloor), clear_sec: dFloor >= 500 ? (dClear || 7200) : null,
+      power_score: (bestDiff === diff && pend && pend.best_floor === dFloor) ? (pend.power_score || 0) : 0,
+      weapon_id: wid, wing_id: (pend && pend.wing_id) || v80LbWingIdFromRun() || null,
+      version: 'v7.11-migrated', is_me: true, local: true
+    };
+  }
+  if (!pend && !derived) return null;
+  if (pend && !derived) return Object.assign({}, pend, { is_me: true, local: true });
+  if (pend && derived) {
+    const pF = pend.best_floor || 0, dF = derived.best_floor || 0;
+    if (pF > dF) return Object.assign({}, pend, { is_me: true, local: true });
+    // 같은 층이면 서버에 제출된(로컬 등록) 기록의 전투력·장비를 유지
+    if (pF === dF) return Object.assign({}, derived, { power_score: pend.power_score || derived.power_score || 0, weapon_id: pend.weapon_id || derived.weapon_id, wing_id: pend.wing_id || derived.wing_id, clear_sec: pend.clear_sec != null ? pend.clear_sec : derived.clear_sec, nickname: meta.nickname || derived.nickname });
+    return derived;
+  }
+  return derived;
+}
+
+function v80LbSbFetch(fn, body) {
+  const cfg = V80_LB_CFG;
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const to = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) { /* ignore */ } }, V80_LB_RPC_TIMEOUT_MS) : null;
+  return fetch(cfg.url.replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, {
+    method: 'POST',
+    headers: { 'apikey': cfg.anonKey, 'Authorization': 'Bearer ' + cfg.anonKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+    signal: ctrl ? ctrl.signal : undefined
+  }).then(function (r) {
+    if (to) clearTimeout(to);
+    try { const sd = r.headers.get('date'); if (sd) LS.set('pd_heart_srv', String(Date.parse(sd) || 0)); } catch (e) { /* ignore */ }
+    if (!r.ok) throw new Error('supabase ' + r.status);
+    return r.json();
+  }).catch(function (e) { if (to) clearTimeout(to); throw e; });
+}
+
+function v80LbNormalizeRow(r) {
+  return {
+    rank: r.rank != null ? Number(r.rank) : null,
+    nickname: String(r.nickname || '모험가'),
+    best_floor: Number(r.best_floor || 0),
+    clear_sec: (r.clear_sec == null) ? null : Number(r.clear_sec),
+    power_score: Number(r.power_score || 0),
+    weapon_id: r.weapon_id || null,
+    wing_id: r.wing_id || null,
+    is_me: !!r.is_me,
+    uid: r.uid || null
+  };
+}
+
+const AbyssLeaderboard = {
+  config: V80_LB_CFG,
+  DIFFS: V80_LB_DIFFS.slice(),
+  setConfig: function (url, anonKey) { V80_LB_CFG.url = String(url || ''); V80_LB_CFG.anonKey = String(anonKey || ''); _v80LbCache = {}; _v80LbServerOk = null; return V80_LB_CFG; },
+  isConfigured: function () { return !!(V80_LB_CFG.url && V80_LB_CFG.anonKey); },
+  uid: v80LbUid,
+  validateNickname: v80LbValidateNickname,
+  powerOf: v80LbPowerOf,
+  localRecord: v80LbLocalRecord,
+  pendingAll: v80LbPendingAll,
+
+  // 로컬 모드: 이번 탭의 보드 (내 실제 기록만) — 동기
+  localBoard: function (diff) {
+    const rec = v80LbLocalRecord(diff);
+    const rows = rec ? [Object.assign({ rank: 1 }, rec)] : [];
+    return { mode: 'local', rows: rows, me: rec ? rows[0] : null, total: rows.length };
+  },
+
+  fetchBoard: function (diff) {
+    if (V80_LB_DIFFS.indexOf(diff) < 0) diff = 'easy';
+    if (!this.isConfigured()) return Promise.resolve(this.localBoard(diff));
+    const cached = _v80LbCache[diff];
+    if (cached && (Date.now() - cached.t) < 60000) return Promise.resolve(cached.res);
+    const uid = v80LbUid();
+    return v80LbSbFetch('get_leaderboard', { p_diff: diff, p_uid: uid }).then(function (rows) {
+      const list = (Array.isArray(rows) ? rows : []).map(v80LbNormalizeRow);
+      let me = null;
+      for (let i = 0; i < list.length; i++) if (list[i].is_me) { me = list[i]; break; }
+      const total = (Array.isArray(rows) && rows.length && rows[0].total != null) ? Number(rows[0].total) : list.length;
+      const res = { mode: 'server', rows: list.filter(function (r) { return r.rank != null && r.rank <= 100 || r.is_me; }), me: me, total: total };
+      _v80LbCache[diff] = { t: Date.now(), res: res };
+      _v80LbServerOk = true;
+      return res;
+    }).catch(function () {
+      _v80LbServerOk = false;
+      const b = AbyssLeaderboard.localBoard(diff);
+      b.mode = 'offline';
+      return b;
+    });
+  },
+
+  submitScore: function (rec) {
+    const diff = (rec && V80_LB_DIFFS.indexOf(rec.diff) >= 0) ? rec.diff : 'easy';
+    const floor = clamp(Math.floor(numOr(rec && rec.best_floor, 0)), 0, 500);
+    if (floor < 1) return Promise.resolve({ accepted: false, reason: 'bad_floor' });
+    let nick = String((rec && rec.nickname) || meta.nickname || '모험가').trim();
+    if (!v80LbValidateNickname(nick).ok) nick = '모험가';
+    const out = {
+      uid: v80LbUid(), nickname: nick, diff: diff, best_floor: floor,
+      clear_sec: (floor >= 500 && rec && rec.clear_sec != null) ? Math.max(0, Math.round(rec.clear_sec)) : null,
+      power_score: clamp(Math.round(numOr(rec && rec.power_score, 0)), 0, 9999999),
+      weapon_id: (rec && rec.weapon_id) || null, wing_id: (rec && rec.wing_id) || null,
+      version: (rec && rec.version) || 'v8.0', updated_at: Date.now()
+    };
+    if (this.isConfigured()) {
+      return v80LbSbFetch('submit_score', {
+        p_uid: out.uid, p_nickname: out.nickname, p_diff: out.diff, p_best_floor: out.best_floor,
+        p_run_sec: Math.max(0, Math.round(numOr(rec && rec.run_sec, out.best_floor * 5))),
+        p_clear_sec: out.clear_sec || 0, p_power_score: out.power_score,
+        p_weapon_id: out.weapon_id, p_wing_id: out.wing_id, p_version: out.version === 'v7.11-migrated' ? 'v7.11-migrated' : 'v8.0'
+      }).then(function (rows) {
+        const r0 = Array.isArray(rows) && rows[0] ? rows[0] : { accepted: false, reason: 'empty' };
+        if (r0.accepted) { const pend = v80LbPendingAll(); delete pend[diff]; v80LbPendingSave(pend); _v80LbCache = {}; }
+        _v80LbServerOk = true;
+        return { accepted: !!r0.accepted, reason: String(r0.reason || ''), rec: out };
+      }).catch(function () {
+        _v80LbServerOk = false;
+        const pend = v80LbPendingAll(); pend[diff] = out; v80LbPendingSave(pend);
+        return { accepted: true, reason: 'offline_pending', rec: out };
+      });
+    }
+    // 로컬/오프라인 모드: 내 기록을 로컬에 등록 (서버 연결 시 제출 대기)
+    const pend = v80LbPendingAll();
+    const old = pend[diff];
+    if (!old || out.best_floor > old.best_floor || (out.best_floor === old.best_floor && out.power_score > (old.power_score || 0))) pend[diff] = out;
+    else if (out.best_floor === old.best_floor) { old.nickname = out.nickname; old.weapon_id = out.weapon_id || old.weapon_id; old.wing_id = out.wing_id || old.wing_id; pend[diff] = old; }
+    v80LbPendingSave(pend);
+    _v80LbMemory[diff] = pend[diff] || out;
+    return Promise.resolve({ accepted: true, reason: 'local', rec: out });
+  },
+
+  // 런 종료(사망·승리) 시 최고 기록 1회 제출
+  submitBestRun: function (opts) {
+    const o = opts || {};
+    try {
+      const P = (typeof G !== 'undefined') ? G.player : null;
+      const atTitle = !P;
+      const diff = atTitle ? (V80_LB_DIFFS.indexOf(meta.bestDiff || 'easy') >= 0 ? (meta.bestDiff || 'easy') : 'easy') : ((V80_LB_DIFFS.indexOf(G.diff) >= 0) ? G.diff : (meta.bestDiff || 'easy'));
+      const victory = !!o.victory;
+      const floor = victory ? 500 : (atTitle ? clamp(Math.floor(numOr(meta.bestFloor, 0)), 0, 500) : clamp(Math.floor(numOr(o.floor != null ? o.floor : (G.deadInfo && G.deadInfo.floor) || G.floor || 0, 0)), 0, 500));
+      if (floor < 1) return Promise.resolve({ accepted: false, reason: 'no_record' });
+      const wid = (P && P.weapon && P.weapon.def) ? P.weapon.def.id : (LS.get('pd_bestWeaponId', '') || null);
+      const wingId = (P && P.ring && P.ring.def) ? P.ring.def.id : null;
+      if (wid) LS.set('pd_bestWeaponId', wid);
+      let clearSec = null;
+      if (victory && floor >= 500) {
+        const el = (G.v80RunStartAt && Date.now() > G.v80RunStartAt) ? Math.round((Date.now() - G.v80RunStartAt) / 1000) : 0;
+        clearSec = Math.max(1500, el);
+      }
+      if (typeof G !== 'undefined' && !G.v80RunStartAt) G.v80RunStartAt = Date.now();
+      const rec = {
+        diff: diff, best_floor: floor, clear_sec: clearSec,
+        power_score: v80LbPowerOf(P), weapon_id: wid, wing_id: wingId,
+        nickname: meta.nickname || '모험가', version: 'v8.0',
+        run_sec: Math.max(0, Math.round(((Date.now() - (G.v80RunStartAt || Date.now())) / 1000) || (floor * 5)))
+      };
+      return this.submitScore(rec);
+    } catch (e) { return Promise.resolve({ accepted: false, reason: 'error' }); }
+  }
+};
+if (typeof window !== 'undefined') window.AbyssLeaderboard = AbyssLeaderboard;
+
+// ---------- 랭킹 화면 ----------
+let _v80RankTab = null;
+
+function v80RankEsc(s) { return (typeof escapeHtml === 'function') ? escapeHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+function v80RankGearHtml(weaponId, wingId) {
+  const parts = [];
+  if (weaponId && typeof WEAPON_DEFS !== 'undefined' && WEAPON_DEFS[weaponId]) {
+    parts.push('<span class="rk-gear">' + itemDotIcon(weaponId, 'rk-dot') + v80RankEsc(WEAPON_DEFS[weaponId].name) + '</span>');
+  } else if (weaponId) parts.push('<span class="rk-gear">' + v80RankEsc(String(weaponId)) + '</span>');
+  const wingDefs = (typeof WING_DEFS !== 'undefined') ? WING_DEFS : ((typeof RING_DEFS !== 'undefined') ? RING_DEFS : null);
+  if (wingId && wingDefs && wingDefs[wingId]) {
+    parts.push('<span class="rk-gear">' + itemDotIcon(wingId, 'rk-dot') + v80RankEsc(wingDefs[wingId].name) + '</span>');
+  } else if (wingId) parts.push('<span class="rk-gear">' + v80RankEsc(String(wingId)) + '</span>');
+  return parts.length ? parts.join(' · ') : '<span class="rk-gear">장비 —</span>';
+}
+function v80RankDiffName(d) { return (typeof DIFFICULTIES !== 'undefined' && DIFFICULTIES[d] && DIFFICULTIES[d].name) ? DIFFICULTIES[d].name : ({ easy: '쉬움', hard: '어려움', hell: '지옥' }[d] || '쉬움'); }
+
+function v80RankDefaultTab() {
+  if (G.rankReturn === 'dead' && G.deadInfo && DIFFICULTIES[G.deadInfo.diff]) return G.deadInfo.diff;
+  try { if (typeof diffPref === 'string' && V80_LB_DIFFS.indexOf(diffPref) >= 0) return diffPref; } catch (e) { /* ignore */ }
+  const bd = meta.bestDiff || 'easy';
+  return V80_LB_DIFFS.indexOf(bd) >= 0 ? bd : 'easy';
+}
+
+function v80RankRenderBoard(board) {
+  const list = document.getElementById('rankList');
+  const meEl = document.getElementById('rankMe');
+  const modeEl = document.getElementById('rankModeNote');
+  if (!list) return;
+  const diff = _v80RankTab || 'easy';
+  if (modeEl) {
+    if (board.mode === 'server') modeEl.textContent = '🟢 실시간 서버 랭킹 — 전 세계 모험가와 겨루는 순위';
+    else if (board.mode === 'offline') modeEl.textContent = '⚠️ 랭킹 서버에 연결할 수 없어요 — 내 기록만 표시';
+    else modeEl.textContent = '🔌 실시간 서버 연결 대기 중 · 지금은 내 기록만 표시돼요';
+  }
+  const rows = board.rows || [];
+  if (!rows.length) {
+    list.innerHTML = '<div class="rank-empty">아직 기록이 없어요 — 첫 번째 전설이 되어 보세요!<br><span style="color:#9fd8ff">' + v80RankEsc(v80RankDiffName(diff)) + ' 난이도에 첫 기록을 세워 보세요</span></div>';
+  } else {
+    let html = '';
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const pos = r.rank || (i + 1);
+      const medal = pos === 1 ? '🥇' : pos === 2 ? '🥈' : pos === 3 ? '🥉' : String(pos);
+      html += '<div class="rank-row' + (r.is_me ? ' me' : '') + '">' +
+        '<span class="rk-pos">' + medal + '</span>' +
+        '<span class="rk-main"><span class="rk-name">' + v80RankEsc(r.nickname || '모험가') +
+        (r.is_me ? '<em class="rk-tag me">나</em>' : '') + '</span>' +
+        '<span class="rk-weapon">' + v80RankGearHtml(r.weapon_id, r.wing_id) + '</span></span>' +
+        '<span class="rk-right"><span class="rk-floor">' + (r.best_floor > 0 ? (r.best_floor + 'F') : '—') + '</span>' +
+        (r.clear_sec ? ('<span class="rk-kills rk-clear">⏱ ' + v80RankFmtTime(r.clear_sec) + '</span>') : '') +
+        '</span></div>';
+    }
+    list.innerHTML = html;
+  }
+  if (meEl) {
+    const me = board.me || null;
+    if (!me) {
+      meEl.hidden = false;
+      meEl.className = 'rank-me none';
+      meEl.innerHTML = '이 탭에 내 기록이 없어요 — ' + v80RankEsc(v80RankDiffName(diff)) + ' 난이도에 도전해 보세요!';
+    } else {
+      meEl.hidden = false;
+      meEl.className = 'rank-me' + (G.rankReturn === 'dead' ? ' static-me' : '');
+      const rank = me.rank != null ? me.rank : (rows.length ? rows.length : 1);
+      const total = board.total || rows.length || 1;
+      const topPct = Math.max(1, Math.round(rank / Math.max(1, total) * 100));
+      meEl.innerHTML =
+        '<div class="rm-top"><span class="rm-rank">' + rank + '위</span><span class="rm-nick">' + v80RankEsc(me.nickname || meta.nickname || '모험가') + '</span><em class="rm-tag">나</em><span style="margin-left:auto;color:#9fd8ff">' + v80RankEsc(v80RankDiffName(diff)) + ' 최고 ' + (me.best_floor || 0) + 'F</span></div>' +
+        '<div class="rm-gear">' + v80RankGearHtml(me.weapon_id, me.wing_id) + '</div>' +
+        '<div class="rm-sub"><span>📊 전투력 ' + (Number(me.power_score || 0) > 0 ? Number(me.power_score || 0).toLocaleString('ko-KR') : '—') + '</span><span>' + (board.mode === 'server' ? ('총 ' + total + '명 · 상위 ' + topPct + '%') : (board.mode === 'offline' ? '오프라인 · 내 기록만' : '로컬 등록 · 실시간 서버 연결 대기 중')) + '</span></div>';
+    }
+  }
+}
+
+function v80RankUpdateTabs() {
+  const tabs = document.getElementById('rankTabs');
+  if (!tabs) return;
+  const btns = tabs.querySelectorAll('.rank-tab');
+  for (let i = 0; i < btns.length; i++) {
+    const on = btns[i].getAttribute('data-diff') === _v80RankTab;
+    btns[i].classList.toggle('on', on);
+    btns[i].setAttribute('aria-selected', on ? 'true' : 'false');
+  }
+}
+
+function v80RankLoad(force) {
+  const diff = _v80RankTab || 'easy';
+  const list = document.getElementById('rankList');
+  const tabLabel = v80RankDiffName(diff);
+  if (!AbyssLeaderboard.isConfigured()) {
+    // 로컬/오프라인 모드 — 동기 렌더
+    _v80LbCache[diff] = null;
+    v80RankRenderBoard(AbyssLeaderboard.localBoard(diff));
+    v80RankUpdateTabs();
+    return;
+  }
+  if (!force && _v80LbCache[diff] && (Date.now() - _v80LbCache[diff].t) < 60000) {
+    v80RankRenderBoard(_v80LbCache[diff].res);
+    v80RankUpdateTabs();
+    return;
+  }
+  if (list) list.innerHTML = '<div class="rank-loading">🏆 ' + v80RankEsc(tabLabel) + ' 랭킹을 불러오는 중…</div>';
+  v80RankUpdateTabs();
+  AbyssLeaderboard.fetchBoard(diff).then(function (board) {
+    if ((_v80RankTab || 'easy') !== diff) return;
+    v80RankRenderBoard(board);
+  });
+}
+
+function v80RankAfterRender() {
+  const scr = document.getElementById('rankScreen');
+  if (!scr) return;
+  if (!_v80RankTab || V80_LB_DIFFS.indexOf(_v80RankTab) < 0) _v80RankTab = v80RankDefaultTab();
+  if (G.rankReturn === 'dead') {
+    // 사망 화면: 진행한 런의 난이도 탭으로
+    if (G.deadInfo && DIFFICULTIES[G.deadInfo.diff]) _v80RankTab = G.deadInfo.diff;
+  } else {
+    const note = document.getElementById('rankNote');
+    if (note) note.textContent = AbyssLeaderboard.isConfigured() ? '전 세계 모험가와 겨루는 실시간 랭킹' : '최고 도달 층 순위 · 500층 클리어는 도달 시간 순';
+  }
+  // 부활 버튼 라벨: 광고 제거 구매자는 광고 없이 즉시 부활
+  const rvBtn = document.getElementById('btnDeathRevive');
+  if (rvBtn && !rvBtn.hidden) {
+    const removed = (typeof AbyssAds !== 'undefined') ? AbyssAds.isRemoved() : false;
+    rvBtn.textContent = removed ? '❤️ 여기서 살기 (무료 부활 · 1회 남음)' : '📺 광고 보고 여기서 살기 (1회 남음)';
+  }
+  const inp = document.getElementById('nickInput');
+  if (inp && document.activeElement !== inp) inp.value = meta.nickname || '모험가';
+  v80RankLoad(false);
+}
+
+// 기존 renderRank 교체(오버라이드) — 사망 화면 로직은 원본 그대로 부른 뒤 랭킹 UI만 확장
+const _v80OrigRenderRank = renderRank;
+renderRank = function () {
+  _v80OrigRenderRank();
+  try { v80RankAfterRender(); } catch (e) { /* ignore */ }
+};
+
+// v8.0 — v7.x 시연용 더미(RIVALS) 제거 (가짜 유저 닉네임 도배 금지 · 실시간 서버 또는 내 기록만)
+try { if (typeof RIVALS !== 'undefined' && RIVALS && RIVALS.length) RIVALS.length = 0; } catch (e) { /* ignore */ }
+
+// getRanking — 더미(RIVALS) 제외, 실제 내 기록만
+getRanking = function () {
+  const diff = _v80RankTab || v80RankDefaultTab();
+  const board = AbyssLeaderboard.localBoard(diff);
+  const rows = [];
+  for (let i = 0; i < board.rows.length; i++) {
+    const r = board.rows[i];
+    rows.push({ name: r.nickname, floor: r.best_floor, kills: 0, weapon: (r.weapon_id && WEAPON_DEFS[r.weapon_id]) ? WEAPON_DEFS[r.weapon_id].name : (meta.bestWeapon || '녹슨 나무검'),
+      weaponTier: '', diff: diff, demo: false, me: true, pos: i + 1 });
+  }
+  return rows;
+};
+
+// 닉네임 저장 — 2~8자 · 금지어 필터 (기존 saveNickname 교체)
+saveNickname = function () {
+  const inp = document.getElementById('nickInput');
+  const raw = inp ? String(inp.value || '') : '';
+  const val = v80LbValidateNickname(raw);
+  if (!val.ok) {
+    try { toast('❌ ' + val.reason, 1800); } catch (e) { /* ignore */ }
+    try { if (Sound && Sound.sfx && Sound.sfx.locked) Sound.sfx.locked(); } catch (e) { /* ignore */ }
+    return false;
+  }
+  const v = raw.trim();
+  meta.nickname = v;
+  saveMeta();
+  renderRank();
+  if (G.state === 'title') updateTitleUI();
+  try { Sound.sfx.ui(); } catch (e) { /* ignore */ }
+  toast('닉네임 저장: ' + v, 1000);
+  try { AbyssLeaderboard.submitBestRun({ floor: null }); } catch (e) { /* ignore */ }
+  return true;
+};
+
+function v80BindRankUI() {
+  const tabs = document.getElementById('rankTabs');
+  if (tabs && !tabs._v80Bound) {
+    tabs._v80Bound = true;
+    tabs.addEventListener('click', function (e) {
+      const b = (e.target && e.target.closest) ? e.target.closest('.rank-tab[data-diff]') : null;
+      if (!b) return;
+      const d = b.getAttribute('data-diff');
+      if (V80_LB_DIFFS.indexOf(d) < 0) return;
+      _v80RankTab = d;
+      try { if (Sound && Sound.sfx && Sound.sfx.ui) Sound.sfx.ui(); } catch (e2) { /* ignore */ }
+      v80RankLoad(false);
+    });
+  }
+  const rf = document.getElementById('rankRefresh');
+  if (rf && !rf._v80Bound) {
+    rf._v80Bound = true;
+    rf.addEventListener('click', function () {
+      try { if (Sound && Sound.sfx && Sound.sfx.ui) Sound.sfx.ui(); } catch (e) { /* ignore */ }
+      _v80LbCache = {};
+      v80RankLoad(true);
+    });
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.__v80rank = function () {
+    return {
+      tab: _v80RankTab, configured: AbyssLeaderboard.isConfigured(), cfg: { url: V80_LB_CFG.url, anonKey: V80_LB_CFG.anonKey },
+      uid: v80LbUid(), mode: document.getElementById('rankModeNote') ? document.getElementById('rankModeNote').textContent : '',
+      tabs: Array.from(document.querySelectorAll('#rankTabs .rank-tab')).map(function (b) { return { d: b.getAttribute('data-diff'), on: b.classList.contains('on') }; }),
+      rows: Array.from(document.querySelectorAll('#rankList .rank-row')).map(function (el) { return el.innerText.replace(/\n/g, ' '); }),
+      me: document.getElementById('rankMe') ? document.getElementById('rankMe').innerText.replace(/\n/g, ' ') : ''
+    };
+  };
+}
+
+/* =====================================================================
+   v8.0 출시판 — 부팅 · 하트 · 광고/부활 · 층 골드 2배 · 랭킹 제출 연결 (기존 함수 래핑만)
+     · init() 래핑: 스플래시 재생 → 종료 후 타이틀 · 첫 실행 프롤로그(v70BootCheck) 순서 조정
+     · 새 도전 게이트: pickStarter · restartAtDeadFloor · v691RestartAtCheckpoint ·
+                       resumeDeadFloorCheckpoint · v79StartNgPlus (이어하기·부활은 0개)
+     · 사망: 1~5층 구제 쿠폰 부여 · 랭킹 최고 기록 제출
+     · 사망 화면 「여기서 살기」: 보상형 광고(또는 광고 제거 구매 시 즉시) → v691ReviveHere
+     · 층 클리어: 「📺 광고 보고 골드 2배」 버튼 주입 (cardScreen · doorScreen)
+     · 500F 클리어: 랭킹 제출(victory)
+   ===================================================================== */
+
+// ---------- 1) 스플래시 · 부팅 ----------
+// 70_main.js 의 init() 은 DOMContentLoaded 리스너로 '함수 값'을 직접 넘기므로 init 재할당이 닿지 않는다.
+// → 같은 DOMContentLoaded 에 나중에 등록되는 리스너(= init 다음 순서)로 스플래시를 이어 붙인다.
+let _v80SplashActive = !!(typeof V80 !== 'undefined' && V80.splash);
+let _v80SplashDeferred = false;
+const _v80BootCheckOrig = v70BootCheck;
+v70BootCheck = function () {
+  if (_v80SplashActive) { _v80SplashDeferred = true; return undefined; }
+  return _v80BootCheckOrig.apply(this, arguments);
+};
+let _v80InitBound = false;
+
+function v80AttachHooks() {
+  const pd = window.__pd;
+  if (!pd) return;
+  pd.v80VERSION = V80_VERSION;
+  pd.V80 = V80;
+  pd.v80Splash = v80Splash;
+  pd.PDHearts = PDHearts;
+  pd.PDAds = AbyssAds;
+  pd.PDBilling = AbyssIAP;
+  pd.PDLeaderboard = AbyssLeaderboard;
+  pd.AbyssAds = AbyssAds; pd.AbyssIAP = AbyssIAP; pd.AbyssLeaderboard = AbyssLeaderboard;
+  pd.v80OpenStore = v80OpenStore; pd.v80CloseStore = v80CloseStore;
+  pd.v80OpenHeartEmpty = v80OpenHeartEmpty; pd.v80WatchHeartAd = v80WatchHeartAd;
+  pd.v80RefreshHeartUI = v80RefreshHeartUI;
+  pd.v80GateNewRun = v80GateNewRun;
+  pd.v80RankAfterRender = v80RankAfterRender; pd.v80RankLoad = v80RankLoad;
+  pd.v80FloorGold2xEligible = v80FloorGold2xEligible;
+  pd.v80Gold2xToday = v80Gold2xToday;
+  pd.v80WatchFloorGold2x = v80WatchFloorGold2x;
+  pd.v80RunPendingHeartAction = v80RunPendingHeartAction;
+  pd.OVERLAYS = OVERLAYS;
+}
+
+function v80InitBindings() {
+  if (_v80InitBound) return;
+  _v80InitBound = true;
+  try { v80BindHeartUI(); } catch (e) { /* ignore */ }
+  try { v80BindStoreUI(); } catch (e) { /* ignore */ }
+  try { v80BindRankUI(); } catch (e) { /* ignore */ }
+  try { v80InitPassiveMoreClick(); } catch (e) { /* ignore */ }
+  try { AbyssIAP.init(); } catch (e) { /* ignore */ }
+  try { AbyssAds.init(); } catch (e) { /* ignore */ }
+  try { v80RefreshHeartUI(true); _v80LastHearts = PDHearts.count(); } catch (e) { /* ignore */ }
+  try {
+    setInterval(function () { if (!document.hidden) v80HeartTick(); }, 1000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) v80HeartTick(); });
+  } catch (e) { /* ignore */ }
+}
+
+const _v80OrigInit = init;
+function v80BootAfterInit() {
+  v80AttachHooks();
+  v80InitBindings();
+  if (!V80.splash || typeof v80Splash === 'undefined') {
+    _v80SplashActive = false;
+    if (_v80SplashDeferred) { _v80SplashDeferred = false; _v80BootCheckOrig(); }
+    return;
+  }
+  // 타이틀은 스플래시 뒤에 (뒤에서 깜빡임 방지) — 스플래시 종료 시 showOverlay('titleScreen') + updateTitleUI()
+  try { hideOverlay('titleScreen'); } catch (e) { /* ignore */ }
+  const started = v80Splash.play({
+    mode: v80Splash.shouldFull() ? 'full' : 'short',
+    bootCheck: function () { _v80SplashActive = false; _v80SplashDeferred = false; _v80BootCheckOrig(); }
+  });
+  if (!started) { _v80SplashActive = false; _v80BootCheckOrig(); }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', v80BootAfterInit);
+else setTimeout(v80BootAfterInit, 0);
+
+// ---------- 2) 새 도전 게이트 (하트 1개 — 이어하기·부활 0개) ----------
+const _v80OrigPickStarter = pickStarter;
+pickStarter = function (id) {
+  let passed = false, res;
+  v80GateNewRun('new_run', function () { passed = true; res = _v80OrigPickStarter(id); });
+  return passed ? res : true;   // 하트 부족 모달이 열린 경우에도 에러 토스트 없음
+};
+
+const _v80OrigRestartAtDeadFloor = restartAtDeadFloor;
+restartAtDeadFloor = function () {
+  let passed = false, res = false;
+  v80GateNewRun('retry_floor', function () { passed = true; res = _v80OrigRestartAtDeadFloor.apply(this, arguments); });
+  return passed ? res : true;
+};
+
+const _v80OrigRestartAtCheckpoint = v691RestartAtCheckpoint;
+v691RestartAtCheckpoint = function () {
+  let passed = false, res = false;
+  v80GateNewRun('retry_back20', function () { passed = true; res = _v80OrigRestartAtCheckpoint.apply(this, arguments); });
+  return passed ? res : true;
+};
+
+const _v80OrigResumeDeadFloor = resumeDeadFloorCheckpoint;
+resumeDeadFloorCheckpoint = function () {
+  let passed = false, res = false;
+  v80GateNewRun('resume_dead', function () { passed = true; res = _v80OrigResumeDeadFloor.apply(this, arguments); });
+  return passed ? res : true;
+};
+
+const _v80OrigStartNgPlus = v79StartNgPlus;
+v79StartNgPlus = function (diff) {
+  let passed = false, res = false;
+  v80GateNewRun('ng_plus', function () { passed = true; res = _v80OrigStartNgPlus.apply(this, arguments); });
+  return passed ? res : true;
+};
+
+// ---------- 3) 런 시작 시각 · 사망 · 승리 ----------
+const _v80OrigStartRun = startRun;
+startRun = function () {
+  const r = _v80OrigStartRun.apply(this, arguments);
+  try { G.v80RunStartAt = Date.now(); } catch (e) { /* ignore */ }
+  return r;
+};
+const _v80OrigResumeRun = resumeRun;
+resumeRun = function () {
+  const r = _v80OrigResumeRun.apply(this, arguments);
+  try { if (r && G.player && !G.v80RunStartAt) G.v80RunStartAt = Date.now(); } catch (e) { /* ignore */ }
+  return r;
+};
+
+const _v80OrigOnPlayerDead = onPlayerDead;
+onPlayerDead = function () {
+  const r = _v80OrigOnPlayerDead.apply(this, arguments);
+  try {
+    const floor = Math.floor(numOr(G.floor, 0));
+    const isHell = ((G.diff || 'easy') === 'hell') || (G.deadInfo && G.deadInfo.diff === 'hell');
+    if (V80.hearts && V80.LOW_FLOOR_RELIEF && floor >= 1 && floor <= 5 && !isHell && !(G.deadInfo && G.deadInfo.victory)) {
+      PDHearts.grantRelief();   // 1~5층 사망 → 다음 재도전 1회 하트 미소모 쿠폰
+      try { toast('🛡️ 1~5층 구제 — 다음 재도전 1회는 하트 없이!', 1700); } catch (e2) { /* ignore */ }
+    }
+    // 원본 onPlayerDead 가 먼저 사망 화면 랭킹을 그렸으므로, 기록 등록 후 보드를 다시 그린다
+    Promise.resolve(AbyssLeaderboard.submitBestRun({ floor: floor })).then(function () {
+      try {
+        const rs = document.getElementById('rankScreen');
+        if (rs && !rs.hidden && typeof v80RankLoad === 'function') {
+          if (G.deadInfo && typeof DIFFICULTIES !== 'undefined' && DIFFICULTIES[G.deadInfo.diff]) { try { _v80RankTab = G.deadInfo.diff; } catch (e3) { /* ignore */ } }
+          v80RankLoad(true);
+        }
+      } catch (e3) { /* ignore */ }
+    });
+    v80RefreshHeartUI(true);
+  } catch (e) { /* ignore */ }
+  return r;
+};
+
+const _v80OrigV79ClearFinal = v79ClearFinal;
+v79ClearFinal = function () {
+  const r = _v80OrigV79ClearFinal.apply(this, arguments);
+  try { AbyssLeaderboard.submitBestRun({ victory: true, floor: 500 }); } catch (e) { /* ignore */ }
+  return r;
+};
+
+// ---------- 4) 「여기서 살기」 — 보상형 광고 → 부활 (pd_ads_removed 즉시) ----------
+deathReviveFromRank = function () {
+  if (typeof v691CanRevive !== 'function' || !v691CanRevive() || AbyssAds.busy()) return false;
+  if (AbyssAds.isRemoved()) {
+    const ok0 = v691ReviveHere();
+    if (!ok0) toast('지금은 부활할 수 없습니다', 1200);
+    return ok0;
+  }
+  AbyssAds.showRewarded('revive').then(function (res) {
+    if (res === 'rewarded') {
+      const ok = v691ReviveHere();
+      if (!ok) toast('지금은 부활할 수 없습니다', 1200);
+    } else if (res === 'unavailable') {
+      toast('광고를 불러오지 못해 무료로 부활했어요', 1600);
+      v691ReviveHere();
+    } else if (res === 'dismissed') {
+      toast('광고를 끝까지 보면 부활할 수 있어요', 1500);
+    }
+  }).catch(function () { /* ignore */ });
+  return true;
+};
+
+// ---------- 5) 층 클리어 「📺 광고 보고 골드 2배」(하루 5회) ----------
+const V80_GOLD2X_PER_DAY = 5;
+function v80Gold2xFreq() {
+  let o = null;
+  try { o = JSON.parse(LS.get('pd_ad_freq', '') || 'null'); } catch (e) { o = null; }
+  const today = v80TodayStr();
+  if (!o || typeof o !== 'object' || o.d !== today || typeof o.n !== 'number' || !isFinite(o.n)) o = { d: today, n: 0, last: 0 };
+  return o;
+}
+function v80Gold2xToday() { return v80Gold2xFreq().n; }
+function v80Gold2xDailyInc() {
+  const o = v80Gold2xFreq();
+  o.n += 1; o.last = Date.now();
+  LS.set('pd_ad_freq', JSON.stringify(o));
+  return o;
+}
+function v80CalcFloorGoldDelta() {
+  try { return Math.max(0, Math.round(meta.wallet - numOr(G.v80FloorGold0, meta.wallet))); } catch (e) { return 0; }
+}
+function v80FloorGold2xEligible() {
+  if (!V80.ads || !V80.hearts) return 0;
+  if (!G || !G.player) return 0;
+  if (G.floor >= MAX_FLOOR) return 0;
+  if (G.isBossFloor) return 0;              // 보스·레이드 층 제외
+  if (G.v80FloorGoldUsed) return 0;
+  if (v80Gold2xToday() >= V80_GOLD2X_PER_DAY) return 0;
+  const delta = numOr(G.v80FloorGoldDelta, 0);
+  if (delta <= 0) return 0;
+  return delta;
+}
+function v80RemoveFloorGold2xButtons() {
+  try {
+    const els = document.querySelectorAll('.btn-floor2x');
+    for (let i = 0; i < els.length; i++) els[i].remove();
+  } catch (e) { /* ignore */ }
+}
+function v80MaybeInjectFloorGold2x(screenId) {
+  const scr = document.getElementById(screenId);
+  if (!scr) return;
+  const panel = scr.querySelector('.panel');
+  if (!panel) return;
+  const olds = panel.querySelectorAll('.btn-floor2x');
+  for (let i = 0; i < olds.length; i++) olds[i].remove();
+  const delta = v80FloorGold2xEligible();
+  if (!delta) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn-floor2x';
+  btn.id = 'btnFloorGold2x';
+  btn.setAttribute('data-floor-gold2x', '1');
+  btn.textContent = '📺 광고 보고 이번 층 골드 2배 (+' + delta.toLocaleString('ko-KR') + '🪙)';
+  btn.addEventListener('click', function (e) { e.stopPropagation(); v80WatchFloorGold2x(delta); });
+  const foot = panel.querySelector('.bp-foot');
+  if (foot && foot.parentNode === panel) panel.insertBefore(btn, foot);
+  else panel.appendChild(btn);
+}
+function v80WatchFloorGold2x(amount) {
+  if (!V80.ads || AbyssAds.busy()) return;
+  if (G.v80FloorGoldUsed) return;
+  const amt = Math.max(0, Math.round(numOr(amount, 0)));
+  if (amt <= 0) return;
+  AbyssAds.showRewarded('floor_gold_2x').then(function (res) {
+    if (res === 'rewarded') {
+      if (G.v80FloorGoldUsed) return;
+      G.v80FloorGoldUsed = true;
+      const d = v80Gold2xDailyInc();
+      walletAdd(amt);
+      try { toast('🪙 이번 층 골드 2배! +' + amt.toLocaleString('ko-KR') + '🪙 (오늘 ' + d.n + '/5)', 1800); } catch (e) { /* ignore */ }
+      v80RemoveFloorGold2xButtons();
+      try { if (typeof updateAllHud === 'function' && G.player) updateAllHud(); } catch (e) { /* ignore */ }
+      try { if (typeof v80RenderStoreHearts === 'function') v80RenderStoreHearts(); } catch (e) { /* ignore */ }
+    } else if (res === 'dismissed') {
+      toast('광고를 끝까지 보면 골드 2배를 받을 수 있어요', 1500);
+    } else {
+      toast('광고를 불러오지 못했어요 — 잠시 후 다시 시도해 주세요', 1600);
+    }
+  }).catch(function () { /* ignore */ });
+}
+
+const _v80OrigEnterFloor = enterFloor;
+enterFloor = function (floor, opts) {
+  const r = _v80OrigEnterFloor.apply(this, arguments);
+  try {
+    G.v80FloorGold0 = meta.wallet;
+    G.v80FloorGoldUsed = false;
+    G.v80FloorGoldDelta = 0;
+    v80RemoveFloorGold2xButtons();
+  } catch (e) { /* ignore */ }
+  return r;
+};
+const _v80OrigOpenFloorCards = openFloorCards;
+openFloorCards = function () {
+  const r = _v80OrigOpenFloorCards.apply(this, arguments);
+  try {
+    G.v80FloorGoldDelta = v80CalcFloorGoldDelta();
+    v80MaybeInjectFloorGold2x('cardScreen');
+  } catch (e) { /* ignore */ }
+  return r;
+};
+const _v80OrigV66OpenDoorChoice = v66OpenDoorChoice;
+v66OpenDoorChoice = function () {
+  const r = _v80OrigV66OpenDoorChoice.apply(this, arguments);
+  try {
+    if (!(G.v80FloorGoldDelta > 0)) G.v80FloorGoldDelta = v80CalcFloorGoldDelta();
+    v80MaybeInjectFloorGold2x('doorScreen');
+  } catch (e) { /* ignore */ }
+  return r;
+};
+const _v80OrigV66PickDoor = v66PickDoor;
+v66PickDoor = function () {
+  const r = _v80OrigV66PickDoor.apply(this, arguments);
+  try { v80RemoveFloorGold2xButtons(); } catch (e) { /* ignore */ }
+  return r;
+};
+
+// ---------- 6) 타이틀 UI 래핑 (하트 바 갱신) ----------
+const _v80OrigUpdateTitleUI = updateTitleUI;
+updateTitleUI = function () {
+  const r = _v80OrigUpdateTitleUI.apply(this, arguments);
+  try { v80RefreshHeartUI(); } catch (e) { /* ignore */ }
+  return r;
+};
+
+// ---------- 7) 검증 훅 ----------
+if (typeof window !== 'undefined') {
+  window.__v80 = {
+    version: V80_VERSION,
+    V80: V80,
+    splash: v80Splash,
+    hearts: PDHearts,
+    ads: AbyssAds,
+    iap: AbyssIAP,
+    leaderboard: AbyssLeaderboard,
+    gateNewRun: v80GateNewRun,
+    openStore: v80OpenStore,
+    closeStore: v80CloseStore,
+    refreshHeartUI: v80RefreshHeartUI,
+    heartTick: v80HeartTick,
+    gold2x: { eligible: v80FloorGold2xEligible, today: v80Gold2xToday, watch: v80WatchFloorGold2x },
+    validateNickname: v80LbValidateNickname,
+    NEW_KEYS: ['pd_splash_done', 'pd_splash_ver', 'pd_hearts', 'pd_heart_ts', 'pd_heart_seen', 'pd_heart_srv', 'pd_heart_ads', 'pd_heart_gold', 'pd_heart_relief', 'pd_first_free_used', 'pd_ads_removed', 'pd_iap_done', 'pd_ad_freq', 'pd_lb_uid', 'pd_lb_migrated', 'pd_lb_pending', 'pd_bestWeaponId'],
+    clearV80Keys: function () {
+      const keys = this.NEW_KEYS;
+      for (let i = 0; i < keys.length; i++) { try { localStorage.removeItem(keys[i]); } catch (e) { /* ignore */ } }
+      _v80SplashDeferred = false; _v80InitBound = false;
+    }
   };
 }
 
