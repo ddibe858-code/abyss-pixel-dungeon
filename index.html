@@ -113,6 +113,14 @@
     background: linear-gradient(180deg, #ffe28a 0%, #ffab38 100%); color:#2a1804; border-color:#3a2204;
     box-shadow: inset 0 2px 0 rgba(255,255,255,.55), 0 0 0 2px rgba(255,209,92,.40), 0 2px 0 var(--edge);
   }
+  /* v8.0.2 #106 — 1.5배속 미해금: 「AD 1.5×」 잠금 표시 (버튼 크기 40×34 그대로 → #hudTop 높이 변화 0) */
+  #btnSpeed.locked {
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; padding:0; line-height:1;
+    background:linear-gradient(180deg,#4a3d7a 0%,#2b2149 100%); border-color:#5a4a2a;
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.14), 0 2px 0 var(--edge);
+  }
+  #btnSpeed.locked .spd-ad { font-size:7.5px; font-weight:800; letter-spacing:.2px; color:#2a1804; background:#ffd15c; padding:0 2px; line-height:1.3; }
+  #btnSpeed.locked .spd-tx { font-size:10.5px; font-weight:800; color:#fff6dc; line-height:1.15; letter-spacing:-.2px; }
   #minimap {
     width:76px; height:52px; image-rendering: pixelated; display:block;
     background:rgba(12,8,26,.86); border:2px solid var(--edge); box-shadow: inset 0 0 0 1px #3d3170;
@@ -1769,10 +1777,19 @@
   .pause-hearts .ph-btns .btn { flex:1 1 0; min-height:32px; padding:4px 6px; font-size:10.5px; }
 
   /* 오프닝 스플래시 */
-  #splashScreen { z-index:300; background:#050a08; padding:0; overflow:hidden; opacity:1; transition:opacity .4s ease; }
+  #splashScreen { z-index:300; background:#050a08; padding:0; overflow:hidden; opacity:1; transition:opacity .4s ease, background-color .45s ease; }
   #splashScreen.sp-fade-out { opacity:0; }
   #splashScreen.sp-instant { transition:opacity .2s ease; }
-  #splashScreen .sp-stage { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+  /* v8.0.2 #108 — 게임 로고 대기 단계: 배경을 rgba(5,8,12, 0.48~0.62) 반투명 + 비네팅으로 → 뒤쪽 실시간 도트 던전(타이틀 캔버스)이 은은하게 비침 (INOSUP 단계는 #050a08 그대로) */
+  #splashScreen.sp-logo-on { background-color:rgba(5,8,12,0); }
+  #splashScreen .sp-bg { position:absolute; inset:0; z-index:0; pointer-events:none; opacity:0; transition:opacity .45s ease;
+    background: radial-gradient(ellipse at 50% 44%, rgba(5,8,12,0.48) 0%, rgba(5,8,12,0.54) 55%, rgba(5,8,12,0.62) 100%); }
+  #splashScreen.sp-logo-on .sp-bg { opacity:1; }
+  #splashScreen .sp-logo::before { content:''; position:absolute; left:50%; top:46%; width:min(360px, 96vw); height:186px; transform:translate(-50%,-50%); pointer-events:none; z-index:-1;
+    background: radial-gradient(ellipse at center, rgba(3,6,10,0.72) 0%, rgba(3,6,10,0.46) 46%, rgba(3,6,10,0) 74%); }
+  #splashScreen.sp-logo-on .sp-logo .logo { text-shadow: 0 3px 0 #7a4a10, 0 6px 0 var(--edge), 3px 0 0 var(--edge), -3px 0 0 var(--edge), 0 0 14px rgba(0,0,0,.88); }
+  #splashScreen.sp-logo-on .sp-tap { text-shadow: 0 2px 0 #3a2204, 0 0 10px rgba(0,0,0,.9); }
+  #splashScreen .sp-stage { position:absolute; inset:0; z-index:1; display:flex; align-items:center; justify-content:center; }
   #splashScreen .sp-word-wrap { position:absolute; text-align:center; opacity:0; transform:translateY(2px); transition:opacity .7s ease, transform .7s ease; }   /* v8.0.1 #103 — 0.7s 페이드인 */
   #splashScreen.sp-word-on .sp-word-wrap { opacity:1; transform:translateY(0); }
   #splashScreen.sp-word-out .sp-word-wrap { opacity:0; transform:translateY(-2px); transition:opacity .7s ease, transform .7s ease; }   /* v8.0.1 #103 — 0.7s 페이드아웃 */
@@ -1830,6 +1847,16 @@
   .ma-bar { width:100%; max-width:240px; height:8px; background:#12201a; border:2px solid #2a4a3c; }
   .ma-fill { height:100%; width:0%; background:linear-gradient(90deg,#7ef0a0,#ffd15c); transition:width .25s linear; }
   #mockAdOverlay .btn { width:100%; max-width:240px; }
+
+  /* v8.0.2 #106 — 1.5배속 평생 해금 안내 모달 */
+  #speedUnlockScreen { z-index:390; background:rgba(6,4,14,.80); }
+  .su-panel { max-width:330px; }
+  .su-tv { display:flex; align-items:center; justify-content:center; gap:8px; font-size:13px; font-weight:800; color:#fff6dc; }
+  .su-tv .su-ad { font-size:10px; font-weight:800; color:#2a1804; background:#ffd15c; padding:1px 5px; border:2px solid #3a2204; }
+  .su-tv .su-x { font-size:18px; color:#ffe28a; text-shadow:0 2px 0 #6a3f0c; }
+  .su-desc { text-align:center; font-size:11.5px; color:#d8d0ee; line-height:1.6; }
+  .su-desc b { color:#ffe28a; }
+  .su-note { font-size:9.5px; color:#9a8fc0; text-align:center; line-height:1.5; }
 
   /* 웹 테스트 결제 확인 */
   #mockPayOverlay { z-index:410; background:rgba(6,4,14,.86); }
@@ -2445,6 +2472,7 @@
 
   <!-- ================= v8.0 시스템 1 — 오프닝 스플래시 (INOSUP → 게임 로고) ================= -->
   <div id="splashScreen" class="overlay" hidden role="dialog" aria-label="오프닝">
+    <div class="sp-bg" id="spBg" aria-hidden="true"></div>
     <div class="sp-stage">
       <div class="sp-word-wrap" id="spWordWrap">
         <div class="sp-word" id="spWord">INOSUP</div>
@@ -2498,6 +2526,18 @@
         <button id="btnStoreRestore" class="btn small">구매 복원</button>
         <button id="btnStoreClose" class="btn small gold block">닫기</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= v8.0.2 #106 — 1.5배속 평생 해금 안내 모달 ================= -->
+  <div id="speedUnlockScreen" class="overlay" hidden role="dialog" aria-modal="true" aria-label="1.5배속 평생 해금">
+    <div class="panel su-panel">
+      <h2 class="panel-title">⚡ 광고 1번만 보면<br>평생 1.5배속!</h2>
+      <div class="su-tv"><span class="su-ad">AD</span><span class="su-x">1.5×</span></div>
+      <div class="su-desc">광고 1번을 끝까지 보면 <b>1.5배속</b>이 <b>평생 무료</b>로 열려요!<br>새로고침·재접속해도 계속 유지돼요.</div>
+      <button id="btnSpeedAdWatch" class="btn gold block">📺 광고 보고 영구 해금</button>
+      <button id="btnSpeedAdCancel" class="btn block">취소</button>
+      <div class="su-note">광고를 끝까지 봐야 해금돼요 · 1배속(기본)은 그대로 무료</div>
     </div>
   </div>
 
@@ -2788,7 +2828,7 @@ const meta = {
   bgm: LS.get('pd_bgm', '1') !== '0', // v2.4 — synthesized chiptune BGM toggle (separate from sfx)
   // v5.2 — 한손 모드 단일화: 두손 모드 삭제. 예전 저장값 pd_onehand(pd_ctrl 등)가 남아 있어도 항상 한손 모드로 동작한다(저장값은 덮어쓰지 않음)
   oneHand: true,
-  speed: (function () { const v = LS.get('pd_speed', '1'); return (v === '1.5' || v === '2' || Number(v) === 1.5) ? 1.5 : 1; })(), // v3.4 — 1× / 1.5× 플레이 속도 토글 (기존 저장값 '2'는 1.5로 자동 매핑)
+  speed: (function () { const v = LS.get('pd_speed', '1'); const ok = (LS.get('pd_speed_unlocked', '') === '1') || (LS.get('pd_ads_removed', '') === '1'); return (ok && (v === '1.5' || v === '2' || Number(v) === 1.5)) ? 1.5 : 1; })(), // v3.4 — 1× / 1.5× 플레이 속도 토글 (기존 저장값 '2'는 1.5로 자동 매핑) · v8.0.2 #106 — 1.5배속은 영구 해금(pd_speed_unlocked='1') 또는 광고 제거(pd_ads_removed='1') 후에만
   migratedGold: 0
 };
 // v3.4 — 예전 2배속 저장값을 새 1.5배속으로 1회 마이그레이션 (값 손실 없음)
@@ -2820,7 +2860,8 @@ function saveMeta() {
   LS.set('pd_skin', meta.skin || '');
   LS.set('pd_sound', meta.sound ? '1' : '0');
   LS.set('pd_bgm', meta.bgm ? '1' : '0');
-  LS.set('pd_speed', meta.speed === 1.5 ? '1.5' : '1');   // v3.4 — 1 / 1.5 저장
+  // v8.0.2 #106 — 1.5배속 잠금 상태에서는 기존 pd_speed 저장값을 수정하지 않는다 (해금 후에만 기록)
+  if (typeof v802SpeedUnlocked !== 'function' || v802SpeedUnlocked()) LS.set('pd_speed', meta.speed === 1.5 ? '1.5' : '1');   // v3.4 — 1 / 1.5 저장
 }
 if (meta.migratedGold > 0) saveMeta();
 
@@ -25854,16 +25895,34 @@ function updateEquipHud() {
   }
 }
 // v3.4 — 1× / 1.5× 플레이 속도 토글 UI·저장 (구 2배속은 1.5로 자동 매핑)
+// v8.0.2 #106 — 미해금(pd_speed_unlocked !== '1' && pd_ads_removed !== '1')이면 「AD 1.5×」 잠금 표시 · 클릭 시 해금 안내 모달
 function applySpeedUI() {
   const b = document.getElementById('btnSpeed');
   if (!b) return;
+  const unlocked = (typeof v802SpeedUnlocked === 'function') ? v802SpeedUnlocked() : true;
+  b.classList.toggle('locked', !unlocked);
+  if (!unlocked) {
+    b.classList.remove('on');
+    if (b.getAttribute('data-spd') !== 'locked') {
+      b.setAttribute('data-spd', 'locked');
+      b.innerHTML = '<span class="spd-ad">AD</span><span class="spd-tx">1.5×</span>';
+    }
+    b.setAttribute('aria-label', '게임 속도 1.5배 — 광고 1번 보면 평생 해금');
+    b.title = '광고 1번만 보면 평생 1.5배속! (눌러서 안내)';   // v8.0.2 #106
+    return;
+  }
   const fast = meta.speed === 1.5;
+  if (b.getAttribute('data-spd') === 'locked') { b.removeAttribute('data-spd'); }
   b.textContent = fast ? '1.5×' : '1×';
   b.classList.toggle('on', fast);
   b.setAttribute('aria-label', fast ? '게임 속도 1.5배 (누르면 1배속)' : '게임 속도 1배 (누르면 1.5배속)');
   b.title = fast ? '1.5배속 플레이 중 · 누르면 1배속' : '1배속 플레이 · 누르면 1.5배속';
 }
 function toggleSpeed() {
+  if (typeof v802SpeedUnlocked === 'function' && !v802SpeedUnlocked()) {   // v8.0.2 #106 — 잠금 상태: 바로 켜지지 않고 해금 안내 모달
+    if (typeof v802OpenSpeedUnlock === 'function') v802OpenSpeedUnlock();
+    return;
+  }
   meta.speed = (meta.speed === 1.5) ? 1 : 1.5;
   LS.set('pd_speed', meta.speed === 1.5 ? '1.5' : '1');
   applySpeedUI();
@@ -37930,13 +37989,15 @@ function v80BindHeartUI() {
      · API: window.AbyssAds (별칭 window.PDAds)
    ===================================================================== */
 const V80_AD_TEST_IDS = {
-  rewarded: 'ca-app-pub-3940256099942544/5224354917'   // Google 공식 테스트 보상형 단위 ID
+  rewarded: 'ca-app-pub-3940256099942544/5224354917',   // Google 공식 테스트 보상형 단위 ID
+  interstitial: 'ca-app-pub-3940256099942544/1033173712'   // v8.0.2 #107 — Google 공식 테스트 전면(Interstitial) 단위 ID
 };
 const V80_MOCK_AD_SEC = 3;
 
 let _v80AdBusy = false;
 let _v80AdForceNext = null;
-let _v80MockAd = null;   // { resolve, timer, sec, rewarded, placement, escHandler }
+let _v80AdForceNextInter = null;   // v8.0.2 #107 — 테스트용 전면광고 결과 강제
+let _v80MockAd = null;   // { resolve, timer, sec, rewarded, kind, placement, escHandler }
 
 function v80AdNative() {
   try { return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()); } catch (e) { return false; }
@@ -37957,7 +38018,7 @@ function v80AdsInit() {
   return Promise.resolve(true);
 }
 
-// ---------- 웹/테스트: 3초 테스트 보상형 광고 오버레이 ----------
+// ---------- 웹/테스트: 3초 테스트 광고 오버레이 (보상형 · 전면/휴식 광고 공용) ----------
 function v80MockAdFinish(result) {
   const st = _v80MockAd;
   if (!st) return;
@@ -37968,12 +38029,16 @@ function v80MockAdFinish(result) {
   if (ov) ov.hidden = true;
   _v80AdBusy = false;
   const placement = st.placement;
-  if (result === 'rewarded') v80AnSend({ event: 'ad_rewarded', placement: placement });
+  if (st.kind === 'interstitial') {
+    v80AnSend({ event: 'ad_interstitial_closed', placement: placement, cause: (result === 'completed' ? 'done' : String(result || '')) });
+  } else if (result === 'rewarded') v80AnSend({ event: 'ad_rewarded', placement: placement });
   else if (result === 'unavailable') v80AnSend({ event: 'ad_failed', placement: placement });
   st.resolve(result);
 }
 
-function v80MockAdRewarded(placement) {
+// kind: 'rewarded'(보상형 — 기본) | 'interstitial'(v8.0.2 #107 전면/휴식 광고 — 3초 진행 바 후 자동 닫힘 · 보상 버튼 없음)
+function v80MockAdShow(placement, kind) {
+  const isInter = (kind === 'interstitial');
   const ov = document.getElementById('mockAdOverlay');
   const secEl = document.getElementById('mockAdSec');
   const fill = document.getElementById('mockAdFill');
@@ -37985,11 +38050,14 @@ function v80MockAdRewarded(placement) {
   let remain = V80_MOCK_AD_SEC;
   if (secEl) secEl.textContent = String(remain);
   if (fill) fill.style.width = '0%';
-  if (btnR) { btnR.disabled = true; btnR.textContent = '보상 받기 (' + remain + '초 후)'; }
-  if (btnS) btnS.hidden = true;
+  if (btnR) { btnR.hidden = isInter; btnR.disabled = true; btnR.textContent = isInter ? '' : ('보상 받기 (' + remain + '초 후)'); }
+  if (btnS) { btnS.hidden = true; btnS.textContent = isInter ? '✕ 광고 닫기' : '✕ 건너뛰기'; }
+  const lbl = ov.querySelector('.ma-label');
+  if (lbl) lbl.textContent = '광고 (테스트 · 실제 광고 아님)';   // 보상형·전면 공통 라벨 (v8.0.2 #107 — 상점 아이콘과 겹치지 않게 문구 통일)
   ov.hidden = false;
-  const st = { placement: placement, resolve: null, timer: null, escHandler: null };
+  const st = { placement: placement, kind: isInter ? 'interstitial' : 'rewarded', resolve: null, timer: null, escHandler: null };
   _v80MockAd = st;
+  if (isInter) v80AnSend({ event: 'ad_interstitial_shown', placement: placement });
   const p = new Promise(function (resolve) { st.resolve = resolve; });
   st.escHandler = function (e) { if (e.key === 'Escape' && _v80MockAd === st) v80MockAdFinish('dismissed'); };
   try { window.addEventListener('keydown', st.escHandler); } catch (e) { /* ignore */ }
@@ -38017,16 +38085,19 @@ function v80MockAdRewarded(placement) {
     if (secEl) secEl.textContent = String(Math.max(0, remain));
     if (fill) fill.style.width = Math.round((V80_MOCK_AD_SEC - remain) / V80_MOCK_AD_SEC * 100) + '%';
     if (remain > 0) {
-      if (btnR) { btnR.disabled = true; btnR.textContent = '보상 받기 (' + remain + '초 후)'; }
-      if (remain <= V80_MOCK_AD_SEC - 1 && btnS) btnS.hidden = false;   // 1초 후 건너뛰기 표시
+      if (btnR) { btnR.disabled = true; if (!isInter) btnR.textContent = '보상 받기 (' + remain + '초 후)'; }
+      if (remain <= V80_MOCK_AD_SEC - 1 && btnS) btnS.hidden = false;   // 1초 후 건너뛰기/닫기 표시
     } else {
-      if (btnR) { btnR.disabled = false; btnR.textContent = '보상 받기 ✓'; }
       if (btnS) btnS.hidden = false;
+      if (isInter) { v80MockAdFinish('completed'); return; }   // #107 — 3초 진행 바 완료 → 자동으로 닫힘 (보상 없음)
+      if (btnR) { btnR.disabled = false; btnR.textContent = '보상 받기 ✓'; }
       clearInterval(st.timer); st.timer = null;
     }
   }, 1000);
   return p;
 }
+function v80MockAdRewarded(placement) { return v80MockAdShow(placement, 'rewarded'); }
+function v80MockAdInterstitial(reason) { return v80MockAdShow(reason, 'interstitial'); }
 
 // ---------- 네이티브: Capacitor AdMob (보상형 전용) ----------
 function v80AdmobShowRewarded(placement) {
@@ -38065,6 +38136,43 @@ function v80ShowRewarded(placement) {
   return v80MockAdRewarded(placement);
 }
 
+// ---------- 네이티브: Capacitor AdMob 전면(Interstitial) — v8.0.2 #107 50층마다 1회 휴식 광고 ----------
+function v80AdmobShowInterstitial(reason) {
+  const M = v80AdmobPlugin();
+  if (!M || typeof M.prepareInterstitial !== 'function' || typeof M.showInterstitial !== 'function') return Promise.resolve('unavailable');
+  _v80AdBusy = true;
+  return Promise.resolve(M.prepareInterstitial({ adId: V80_AD_TEST_IDS.interstitial, isTesting: true }))
+    .then(function () { return M.showInterstitial(); })
+    .then(function () {
+      _v80AdBusy = false;
+      v80AnSend({ event: 'ad_interstitial_closed', placement: reason, cause: 'shown' });
+      return 'shown';
+    })
+    .catch(function (e) {
+      _v80AdBusy = false;
+      const code = (e && (e.code || e.message)) ? String(e.code || e.message) : '';
+      if (/CANCEL/i.test(code)) return 'dismissed';
+      v80AnSend({ event: 'ad_failed', placement: reason, code: code.slice(0, 40) });
+      return 'unavailable';
+    });
+}
+
+// 전면/휴식 광고 — pd_ads_removed === '1'(4,900원 광고 제거 구매자)이면 절대 안 뜸 (0회)
+function v80ShowInterstitial(reason) {
+  if (v80AdsRemoved()) return Promise.resolve('removed');
+  if (_v80AdBusy) return Promise.resolve('busy');
+  if (_v80AdForceNextInter) {
+    const forced = _v80AdForceNextInter; _v80AdForceNextInter = null;
+    return Promise.resolve(forced);
+  }
+  let test = '';
+  try { test = new URLSearchParams(location.search).get('adtest') || ''; } catch (e) { test = ''; }
+  if (test === 'instant') return Promise.resolve('shown');
+  if (test === 'unavailable') return Promise.resolve('unavailable');
+  if (v80AdmobPlugin()) return v80AdmobShowInterstitial(reason);
+  return v80MockAdInterstitial(reason);
+}
+
 function v80ShowPrivacyOptions() {
   try {
     const M = v80AdmobPlugin();
@@ -38081,8 +38189,10 @@ const AbyssAds = {
   preload: function (placement) { return true; },
   busy: v80AdsBusy,
   showRewarded: v80ShowRewarded,
+  showInterstitial: v80ShowInterstitial,   // v8.0.2 #107 — 50층마다 1회 휴식 광고 (광고 제거 구매자 0회)
   showPrivacyOptions: v80ShowPrivacyOptions,
   __mockForce: function (result) { _v80AdForceNext = (result === 'rewarded' || result === 'dismissed' || result === 'unavailable') ? result : null; return _v80AdForceNext; },
+  __mockForceInter: function (result) { _v80AdForceNextInter = (result === 'shown' || result === 'completed' || result === 'dismissed' || result === 'unavailable') ? result : null; return _v80AdForceNextInter; },
   __mockAdState: function () { return { busy: _v80AdBusy, open: !!_v80MockAd }; }
 };
 if (typeof window !== 'undefined') { window.AbyssAds = AbyssAds; window.PDAds = AbyssAds; }
@@ -39302,6 +39412,217 @@ if (typeof window !== 'undefined') {
       window.__pd.v801VERSION = V801_VERSION;
       window.__pd.v801 = window.__v801;
       window.__pd.v801BossDiffMul = v801BossDiffMul;
+    }
+  } catch (e) { /* ignore */ }
+}
+
+/* =====================================================================
+   v8.0.2 — 백로그 #106 · #107 · #108 패치
+     #106  인게임 1.5배속 — 보상형 광고 1회 시청 시 평생 영구 해금
+             · 신규 저장 키 1개: pd_speed_unlocked ('1' = 평생 해금)
+             · 미해금: HUD 1.5× 버튼 「AD 1.5×」 잠금 표시 → 클릭 시 안내 모달(#speedUnlockScreen)
+                        → [광고 보고 영구 해금] → AbyssAds.showRewarded('speed_unlock')
+             · 시청 완료: pd_speed_unlocked='1' + 즉시 1.5× + 「⚡ 평생 1.5배속 해금 완료!」 → 이후 평생 무료 토글
+             · 시청 중단/닫기: 미해금 유지 (1.0× 그대로) · pd_ads_removed(4,900원 광고 제거) → 광고 대기 없이 즉시 해금 + 1.5×
+             · 기존 pd_speed 저장값은 잠금 중 건드리지 않음 (10_core.saveMeta 가드)
+     #107  50층마다 1회 짧은 휴식(전면) 광고 — floor % 50 === 0 클리어 직후 · 다음 문/이동 전
+             · AbyssAds.showInterstitial('floor_50') — 웹/테스트 3초 진행 바 mock · 네이티브 AdMob prepareInterstitial
+             · 같은 런·같은 층 1회만 (_v802FloorAdShown) · pd_ads_removed === '1' → 0회
+             · #104 상점 아이콘 그대로 → 광고 닫고 4,900원 상점 모달 → 닫으면 바닥 흐름(문 선택 등) 복귀
+     #108  스플래시 게임 로고 대기 단계 배경 반투명 (#splashScreen.sp-logo-on + #spBg — 00_head.html CSS)
+             · INOSUP 단계(0~2.6s)는 #050a08 유지 · 로고 대기(2.6s~) rgba(5,8,12,0.48~0.62) + 비네팅 → 뒤 던전 캔버스 은은하게 비침
+   · 새 세이브 키 1개(pd_speed_unlocked) 외 기존 키 100% 보존 · 외부 요청 0
+   ===================================================================== */
+const V802_VERSION = '8.0.2';
+
+// =====================================================================
+// #106 — 1.5배속 평생 영구 해금
+// =====================================================================
+const V802_SPEED_KEY = 'pd_speed_unlocked';
+let _v802SpeedPaused = false;   // 해금 모달을 열면서 playing → paused 로 바꿨는지
+
+function v802SpeedUnlocked() {
+  if (LS.get(V802_SPEED_KEY, '') === '1') return true;
+  return (typeof v80AdsRemoved === 'function') ? v80AdsRemoved() : (LS.get('pd_ads_removed', '') === '1');
+}
+
+// 해금 적용 — pd_speed_unlocked='1' 영구 저장 + 즉시 1.5× ON (이후 평생 무료 토글)
+function v802SpeedGrant(withToast) {
+  LS.set(V802_SPEED_KEY, '1');
+  meta.speed = 1.5;
+  LS.set('pd_speed', '1.5');
+  applySpeedUI();
+  try { if (typeof updateAllHud === 'function' && G.player) updateAllHud(); } catch (e) { /* ignore */ }
+  if (withToast !== false) { try { toast('⚡ 평생 1.5배속 해금 완료!', 1900); } catch (e) { /* ignore */ } }
+}
+
+function v802SpeedModalHide() {
+  const el = document.getElementById('speedUnlockScreen');
+  if (el) el.hidden = true;
+}
+
+function v802CloseSpeedUnlock() {
+  v802SpeedModalHide();
+  if (_v802SpeedPaused) {
+    _v802SpeedPaused = false;
+    if (G.state === 'paused') G.state = 'playing';
+  }
+  applySpeedUI();
+}
+
+// 광고 → 상점(#104)으로 건너뛸 때: 모달만 닫고, 플레이 중이었다면 안전하게 일시정지 화면으로 전환
+function v802SpeedModalToStore() {
+  const wasPaused = _v802SpeedPaused;
+  v802SpeedModalHide();
+  _v802SpeedPaused = false;
+  if (wasPaused) {
+    G.state = 'paused';
+    try { if (typeof renderPause === 'function') renderPause(); } catch (e) { /* ignore */ }
+    try { showOverlay('pauseScreen'); } catch (e) { /* ignore */ }
+  }
+  applySpeedUI();
+}
+
+// HUD 1.5× 버튼(잠금) 클릭 → 해금 안내 모달
+function v802OpenSpeedUnlock() {
+  if (v802SpeedUnlocked()) return false;
+  // 광고 제거 구매자 — 광고 대기 없이 즉시 영구 해금 + 1.5× ON
+  if (typeof v80AdsRemoved === 'function' && v80AdsRemoved()) { v802SpeedGrant(true); return true; }
+  const el = document.getElementById('speedUnlockScreen');
+  if (!el) return false;
+  if (!el.hidden) return true;
+  _v802SpeedPaused = (G.state === 'playing');
+  if (_v802SpeedPaused) G.state = 'paused';
+  el.hidden = false;
+  try { Sound.sfx.ui(); } catch (e) { /* ignore */ }
+  return true;
+}
+
+// [광고 보고 영구 해금] → 보상형 광고 1회 → rewarded 시 영구 해금 · dismissed/unavailable 은 미해금 유지
+function v802WatchSpeedAd() {
+  if (v802SpeedUnlocked()) { v802CloseSpeedUnlock(); v802SpeedGrant(true); return Promise.resolve('rewarded'); }
+  if (typeof AbyssAds === 'undefined' || AbyssAds.busy()) return Promise.resolve('dismissed');
+  if (typeof v80AdsRemoved === 'function' && v80AdsRemoved()) { v802CloseSpeedUnlock(); v802SpeedGrant(true); return Promise.resolve('rewarded'); }
+  const b0 = document.getElementById('btnSpeedAdWatch');
+  if (b0) { b0.disabled = true; b0.textContent = '광고 재생 중…'; }
+  const restore = function () { const b = document.getElementById('btnSpeedAdWatch'); if (b) { b.disabled = false; b.textContent = '📺 광고 보고 영구 해금'; } };
+  return AbyssAds.showRewarded('speed_unlock').then(function (res) {
+    restore();
+    const scr = document.getElementById('storeScreen');
+    const storeOpen = !!(scr && !scr.hidden);
+    if (res === 'rewarded') {
+      v802CloseSpeedUnlock();
+      v802SpeedGrant(true);
+    } else if (res === 'dismissed') {
+      if (storeOpen) v802SpeedModalToStore();   // #104 광고 화면 상점 아이콘 → 상점 이동
+      else { v802CloseSpeedUnlock(); try { toast('광고를 끝까지 보면 평생 1.5배속이 열려요', 1700); } catch (e) { /* ignore */ } }
+    } else {
+      v802CloseSpeedUnlock();
+      try { toast('광고를 불러오지 못했어요 — 잠시 후 다시 시도해 주세요', 1700); } catch (e) { /* ignore */ }
+    }
+    return res;
+  }).catch(function () { restore(); return 'unavailable'; });
+}
+
+// 4,900원 광고 제거 적용(구매·복원) → 광고 없이 즉시 평생 해금 + 1.5× ON
+function v802OnAdsRemoved() {
+  if (LS.get(V802_SPEED_KEY, '') === '1') { applySpeedUI(); return; }
+  LS.set(V802_SPEED_KEY, '1');
+  meta.speed = 1.5;
+  LS.set('pd_speed', '1.5');
+  applySpeedUI();
+  try { toast('⚡ 광고 제거 적용 — 평생 1.5배속 해금 완료!', 1900); } catch (e) { /* ignore */ }
+}
+
+function v802BindSpeedUI() {
+  const b1 = document.getElementById('btnSpeedAdWatch');
+  if (b1 && !b1._v802Bound) { b1._v802Bound = true; b1.addEventListener('click', function () { v802WatchSpeedAd(); }); }
+  const b2 = document.getElementById('btnSpeedAdCancel');
+  if (b2 && !b2._v802Bound) { b2._v802Bound = true; b2.addEventListener('click', function () { try { Sound.sfx.ui(); } catch (e) { /* ignore */ } v802CloseSpeedUnlock(); }); }
+}
+
+// =====================================================================
+// #107 — 50층마다 1회 짧은 휴식(전면) 광고
+// =====================================================================
+const V802_FLOOR_AD_EVERY = 50;
+let _v802FloorAdShown = {};   // 이번 런에서 이미 광고를 보여준 층 (같은 런·같은 층 1회)
+let _v802FloorAdLog = [];     // 검증용 — { floor, result, at }
+
+function v802FloorAdDue() {
+  if (typeof G === 'undefined' || !G || !G.player) return false;
+  if (!G.floorCleared) return false;
+  const f = Math.floor(numOr(G.floor, 0));
+  if (f <= 0 || (f % V802_FLOOR_AD_EVERY) !== 0) return false;
+  if (_v802FloorAdShown[f]) return false;   // 같은 런·같은 층 중복 0
+  if (typeof v80AdsRemoved === 'function' && v80AdsRemoved()) return false;   // 광고 제거 구매자 0회
+  return true;
+}
+
+// finishFloorFlow: 층 클리어 보상 → (조각 상인·교환 상인·문 선택) 단일 관문.
+//   #107 — 50층 배수 층이면 클리어 흐름을 마친 직후 안전하게 준비된 화면(문 선택·상점 등) 위로 휴식 광고를 1회 띄운다.
+//   · 광고(z-index 400 오버레이)는 흐름을 막지 않고 위에 뜬다 — 닫으면 바로 아래 준비된 다음 화면(문 선택 등)이 보인다.
+//   · 상점 아이콘(#104)으로 닫으면 같은 오버레이에서 즉시 4,900원 상점 모달이 열린다.
+const _v802OrigFinishFloorFlow = finishFloorFlow;
+finishFloorFlow = function () {
+  const self = this, args = arguments;
+  const due = v802FloorAdDue() && typeof AbyssAds !== 'undefined' && !AbyssAds.busy();
+  const r = _v802OrigFinishFloorFlow.apply(self, args);
+  if (due) {
+    const f = Math.floor(numOr(G.floor, 0));
+    _v802FloorAdShown[f] = true;
+    AbyssAds.showInterstitial('floor_50').then(function (res) {
+      _v802FloorAdLog.push({ floor: f, result: res || '', at: Date.now() });
+    }).catch(function () { _v802FloorAdLog.push({ floor: f, result: 'error', at: Date.now() }); });
+  }
+  return r;
+};
+
+// 새 런(새 도전·NG+) 시작 → 층별 광고 기록 초기화
+const _v802OrigStartRun = startRun;
+startRun = function () {
+  _v802FloorAdShown = {};
+  _v802FloorAdLog = [];
+  return _v802OrigStartRun.apply(this, arguments);
+};
+
+// =====================================================================
+// 부팅 — 광고 제거 구매자 즉시 해금 · 버튼 바인딩 · IAP 리스너
+// =====================================================================
+function v802Boot() {
+  // pd_ads_removed === '1'(4,900원 광고 제거 구매자) — 광고 대기 없이 즉시 영구 해금 + 1.5× ON
+  if (typeof v80AdsRemoved === 'function' && v80AdsRemoved() && LS.get(V802_SPEED_KEY, '') !== '1') {
+    LS.set(V802_SPEED_KEY, '1');
+    if (meta.speed !== 1.5) { meta.speed = 1.5; LS.set('pd_speed', '1.5'); }
+  }
+  try { applySpeedUI(); } catch (e) { /* ignore */ }
+  v802BindSpeedUI();
+  try {
+    if (typeof AbyssIAP !== 'undefined' && AbyssIAP && typeof AbyssIAP.onEntitlementChange === 'function') {
+      AbyssIAP.onEntitlementChange(function (st) { if (st && st.adsRemoved) v802OnAdsRemoved(); });
+    }
+  } catch (e) { /* ignore */ }
+}
+v802Boot();
+
+if (typeof window !== 'undefined') {
+  window.__v802 = {
+    version: V802_VERSION,
+    SPEED_KEY: V802_SPEED_KEY,
+    speedUnlocked: v802SpeedUnlocked,
+    openSpeedUnlock: v802OpenSpeedUnlock,
+    closeSpeedUnlock: v802CloseSpeedUnlock,
+    watchSpeedAd: v802WatchSpeedAd,
+    grantSpeed: v802SpeedGrant,
+    FLOOR_AD_EVERY: V802_FLOOR_AD_EVERY,
+    floorAdDue: v802FloorAdDue,
+    floorAdShown: function () { return _v802FloorAdShown; },
+    floorAdLog: function () { return _v802FloorAdLog.slice(); },
+    resetFloorAd: function () { _v802FloorAdShown = {}; _v802FloorAdLog = []; }
+  };
+  try {
+    if (window.__pd) {
+      window.__pd.v802VERSION = V802_VERSION;
+      window.__pd.v802 = window.__v802;
     }
   } catch (e) { /* ignore */ }
 }
