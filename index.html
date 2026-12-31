@@ -12340,9 +12340,14 @@ function spawnBoss() {
   // v6.9.2 [#59] 1~50층 보스(20·40F 일반 · 30F 중간)만 최종 HP·ATK ×0.85 완화 — 51층 이상은 v6.7.2 값 그대로(lowM = 1)
   // v7.0 [#64] 60층 이상 보스는 HP·ATK ×1.15 상향
   const lowM = v692LowBossMul(f) * v70HighBossMul(f);
+  // v7.8 — 400F+ 보스 난이도 2단계 계단(살짝 매운맛): 401~450F HP ×1.4 · ATK ×1.25 / 451F+ HP ×1.8 · ATK ×1.5
+  const v78hp = (typeof v78BossFloorMul === 'function') ? v78BossFloorMul('hp', f) : 1;
+  const v78atk = (typeof v78BossFloorMul === 'function') ? v78BossFloorMul('atk', f) : 1;
+  // v7.8 — 쉬움 난이도 20층(심연의 해골 기사)만 체력·공격력 ×0.80 (−20%) · 어려움/지옥 20F·다른 층 불변
+  const v78e20 = (typeof v78Easy20Mul === 'function') ? v78Easy20Mul(f, G.diff) : 1;
   const hp672 = bdef.hpBase * cv.bossHp * (guardian ? 1.20 : 1) * V672_BOSS_HP_MUL;
-  const atk672 = cv.bossAtk * V672_BOSS_ATK_MUL;
-  e.maxHp = Math.max(1, Math.round(hp672 * lowM)); e.hp = e.maxHp;
+  const atk672 = cv.bossAtk * V672_BOSS_ATK_MUL * v78atk * v78e20;
+  e.maxHp = Math.max(1, Math.round(hp672 * lowM * v78hp * v78e20)); e.hp = e.maxHp;
   e.contactDmg = Math.max(1, Math.round(bdef.touch * atk672 * V51_CONTACT_MUL * lowM));
   e.atkDmg = Math.max(1, Math.round(bdef.touch * atk672 * lowM));
   e.shotDmg = Math.max(1, Math.round(atk672 * lowM));
@@ -12399,11 +12404,14 @@ function spawnRaidBoss(raid) {
   // v6.9.2 [#59] 50F 레이드(이그니르) 최종 HP·ATK ×0.85 — 150F 이상 레이드(글라시아·파수꾼·솔라리스·나이트메어·시초)는 lowM = 1
   // v7.0 [#64] 60층 이상 레이드(150·250·350·450·500F)도 HP·ATK ×1.15 상향
   const lowM = v692LowBossMul(f) * v70HighBossMul(f);
-  e.maxHp = Math.max(1, Math.round(base * cv.bossHp * (e.guardian ? 1.20 : 1) * (raid.hpMul || 1) * RM.hp * lowM)); e.hp = e.maxHp;
-  e.contactDmg = Math.max(1, Math.round(raid.touch * cv.bossAtk * V62_RAID_ATK_MUL * V51_CONTACT_MUL * RM.atk * lowM));
-  e.atkDmg = Math.max(1, Math.round(raid.touch * cv.bossAtk * V62_RAID_ATK_MUL * RM.atk * lowM));
-  e.shotDmg = Math.max(1, Math.round(cv.bossAtk * V62_RAID_ATK_MUL * RM.atk * lowM));
-  e.patternDmg = Math.max(1, Math.round(2 * cv.bossAtk * V62_RAID_ATK_MUL * RM.atk * lowM));
+  // v7.8 — 400F+ 레이드 보스 난이도 2단계 계단(살짝 매운맛): 401~450F HP ×1.4 · ATK ×1.25 / 451F+ HP ×1.8 · ATK ×1.5
+  const v78hp = (typeof v78BossFloorMul === 'function') ? v78BossFloorMul('hp', f) : 1;
+  const v78atk = (typeof v78BossFloorMul === 'function') ? v78BossFloorMul('atk', f) : 1;
+  e.maxHp = Math.max(1, Math.round(base * cv.bossHp * (e.guardian ? 1.20 : 1) * (raid.hpMul || 1) * RM.hp * lowM * v78hp)); e.hp = e.maxHp;
+  e.contactDmg = Math.max(1, Math.round(raid.touch * cv.bossAtk * V62_RAID_ATK_MUL * V51_CONTACT_MUL * RM.atk * lowM * v78atk));
+  e.atkDmg = Math.max(1, Math.round(raid.touch * cv.bossAtk * V62_RAID_ATK_MUL * RM.atk * lowM * v78atk));
+  e.shotDmg = Math.max(1, Math.round(cv.bossAtk * V62_RAID_ATK_MUL * RM.atk * lowM * v78atk));
+  e.patternDmg = Math.max(1, Math.round(2 * cv.bossAtk * V62_RAID_ATK_MUL * RM.atk * lowM * v78atk));
   // v6.2 [R8] 보스 복합 난이도 — 패턴 간격 단축 · 동시 탄 수 증가 · 안전구역 축소
   e.v62CdMul = cv.bossCdMul * RM.cd; e.v62VolleyAdd = cv.bossVolleyAdd + RM.volley; e.v62SafeR = cv.safeR * RM.safe;
   e.v67RaidMul = RM;
@@ -14024,7 +14032,7 @@ function bossRecover(e, dur) {
   e.st = 'walk'; e.stT = 0; e.telDur = 0;
   e.cd = clamp(d * 0.40, 0.28, 0.52) * (e.cdMul || 1);
   // v6.7.2 — 공격 후 회복해도 배율 유지: 레이드 atk 1.5(V67_RAID_TUNE.atk) · 일반·중간 보스 ×1.3(V672_BOSS_ATK_MUL)
-  e.contactDmg = Math.max(1, Math.round((e.bossDef.touch || 1) * (e.v62Curve ? e.v62Curve.bossAtk : v62FloorCurve(G.floor, G.diff).bossAtk) * (e.raidBoss ? V62_RAID_ATK_MUL * V67_RAID_TUNE.atk : V672_BOSS_ATK_MUL) * V51_CONTACT_MUL * v692LowBossMul(G.floor) * v70HighBossMul(G.floor)));   // v6.2 — 단일 곡선(bossAtk) · v6.9.2 [#59] 1~50층 ×0.85 · v7.0 [#64] 60층+ ×1.15
+  e.contactDmg = Math.max(1, Math.round((e.bossDef.touch || 1) * (e.v62Curve ? e.v62Curve.bossAtk : v62FloorCurve(G.floor, G.diff).bossAtk) * (e.raidBoss ? V62_RAID_ATK_MUL * V67_RAID_TUNE.atk : V672_BOSS_ATK_MUL) * V51_CONTACT_MUL * v692LowBossMul(G.floor) * v70HighBossMul(G.floor) * (typeof v78BossFloorMul === 'function' ? v78BossFloorMul('atk', G.floor) : 1) * (typeof v78Easy20Mul === 'function' ? v78Easy20Mul(G.floor, G.diff) : 1)));   // v6.2 — 단일 곡선(bossAtk) · v6.9.2 [#59] 1~50층 ×0.85 · v7.0 [#64] 60층+ ×1.15 · v7.8 400F+ 계단
   // v5.1 — 공격 후 반동(recoil) 애니메이션 트리거
   if (typeof bossRecoil === 'function') bossRecoil(e, 1, 0.26);
 }
@@ -17407,6 +17415,7 @@ function renderGame() {
   for (let i = 0; i < G.hazards.length; i++) drawHazard(ctx, G.hazards[i]);
   for (let i = 0; i < G.enemies.length; i++) drawEnemyTelegraph(ctx, G.enemies[i]);
   ctx.restore();
+  if (typeof v78DrawGroundFx === 'function') v78DrawGroundFx(ctx);   // v7.8 — 보스 공격 예고 장판·균열·충격파(지면 레이어)
   // v5.0 — 스킬 지속 영역(용암 장판 등)은 캐릭터 아래 지면 레이어에 그린다
   if (typeof drawSkillZones === 'function') drawSkillZones(ctx);
   if (typeof v63DrawZones === 'function') { ctx.save(); ctx.globalAlpha = V69_TEL_DIM; v63DrawZones(ctx); ctx.restore(); }   // v6.3 [R4] 적 장판 · v6.9 [#50] 0.74× 완화
@@ -17450,6 +17459,7 @@ function renderGame() {
   }
   drawShots(ctx);
   drawBullets(ctx);
+  if (typeof v78DrawTopFx === 'function') v78DrawTopFx(ctx);   // v7.8 — 보스 2.5D 스킬 이펙트(브레스 콘·참격·기둥·불티·플래시)
   drawEffects(ctx);
   // v3.0 — 심연 추격 파동 (바닥 아래에서 차오르는 어둠/용암)
   drawAbyssWave(ctx);
@@ -19039,6 +19049,8 @@ function drawEnemy(ctx, e) {
   }
   // v7.6 (#87) — 발바닥 기준선(baseline) 정렬: 투명 여백 행(h-1-baseline)만큼 아래로 내려 기준 행을 footY 에 정확히 접지
   const v76yOff = (v76d && v76d.baseline !== null && v76d.baseline !== undefined) ? (v76d.h - 1 - v76d.baseline) : 0;
+  // v7.8 — 보스 리그 포즈 캔버스(팔·무기 통합 회전 등)는 자체 발바닥 앵커를 쓴다
+  const v78anc = (typeof v78BossAnchorOf === 'function') ? v78BossAnchorOf(e, frameKey, faceLeft) : null;
   const blit = function (canvas, alphaMul) {
     const w = canvas.width, h = canvas.height;
     ctx.save();
@@ -19047,7 +19059,8 @@ function drawEnemy(ctx, e) {
     if (tilt) ctx.rotate(tilt);
     ctx.scale(sx * rsc, sy * rsc);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(canvas, -Math.round(w / 2), -h + v76yOff);
+    if (v78anc) ctx.drawImage(canvas, -v78anc.ax, -v78anc.ay);
+    else ctx.drawImage(canvas, -Math.round(w / 2), -h + v76yOff);
     ctx.restore();
   };
   blit(getSpr(frameKey, faceLeft, false), alpha < 1 ? alpha : undefined);
@@ -24477,7 +24490,7 @@ function mqMobFrameOf(e) {
 }
 
 // 프레임 캔버스를 SPR 가상 키(key#mfN)로 등록 → getSpr/getTintSpr(좌우 반전·흰 실루엣·틴트) 캐시를 그대로 재사용
-function mqMobFrameSprKey(e, fr) {
+function v76MobFrameSprKey(e, fr) {
   if (!e) return null;
   const key = enemySprKey(e);
   const baseKey = e.baseSprite || key;
@@ -30379,7 +30392,21 @@ function init() {
     v71AspdCapped: v71AspdCapped, v71MoveCapped: v71MoveCapped, v71AspdParts: v71AspdParts, v71MoveParts: v71MoveParts,
     v71AspdCdMul: v71AspdCdMul, v71MoveSpeedMul: v71MoveSpeedMul, v71StatNoteHtml: v71StatNoteHtml,
     v71MaybeShowFloor1Hint: v71MaybeShowFloor1Hint, v71HideFloor1Hint: v71HideFloor1Hint, v71Floor1HintSeen: v71Floor1HintSeen,
-    v71Floor1HintVisible: v71Floor1HintVisible, v71OnSkillCast: v71OnSkillCast
+    v71Floor1HintVisible: v71Floor1HintVisible, v71OnSkillCast: v71OnSkillCast,
+    // v7.8 — 보스 15종 공격 모션·2.5D 스킬 FX·400F+ 난이도 계단 검증용 훅
+    v78BossFloorMul: (typeof v78BossFloorMul === 'function' ? v78BossFloorMul : null), v78BossFloorMulInfo: (typeof v78BossFloorMulInfo === 'function' ? v78BossFloorMulInfo : null),
+    v78GetCfg: (typeof v78GetCfg === 'function' ? v78GetCfg : null), v78GetFx: (typeof v78GetFx === 'function' ? v78GetFx : null), v78GetPoseMeta: (typeof v78GetPoseMeta === 'function' ? v78GetPoseMeta : null),
+    v78BossGeo: (typeof v78BossGeo === 'function' ? v78BossGeo : null), v78BossPoseName: (typeof v78BossPoseName === 'function' ? v78BossPoseName : null),
+    v78TickBoss: (typeof v78TickBoss === 'function' ? v78TickBoss : null), v78PoseKeyFor: (typeof v78PoseKeyFor === 'function' ? v78PoseKeyFor : null),
+    v78BossAnchorOf: (typeof v78BossAnchorOf === 'function' ? v78BossAnchorOf : null), v78RaidPoseOf: (typeof v78RaidPoseOf === 'function' ? v78RaidPoseOf : null),
+    v78BkMasksInfo: (typeof v78BkMasksInfo === 'function' ? v78BkMasksInfo : null), v78RigInfo: (typeof v78RigInfo === 'function' ? v78RigInfo : null),
+    v78WindZoneOf: (typeof v78WindZoneOf === 'function' ? v78WindZoneOf : null), v78FxStrike: (typeof v78FxStrike === 'function' ? v78FxStrike : null),
+    v78StrikeEmph: (typeof v78StrikeEmph === 'function' ? v78StrikeEmph : null), v78BossPoseAt: (typeof v77BossPoseAt === 'function' ? v77BossPoseAt : null),
+    v78BossMotionStats: (typeof v77BossMotionStats === 'function' ? v77BossMotionStats : null), v78IsWindState: (typeof v78IsWindState === 'function' ? v78IsWindState : null),
+    v78IsStrikeState: (typeof v78IsStrikeState === 'function' ? v78IsStrikeState : null), v78DrawGroundFx: (typeof v78DrawGroundFx === 'function' ? v78DrawGroundFx : null),
+    v78DrawTopFx: (typeof v78DrawTopFx === 'function' ? v78DrawTopFx : null), v78IgnPose: (typeof v78IgnPose === 'function' ? v78IgnPose : null),
+    v78BkWind: (typeof v78BkWind === 'function' ? v78BkWind : null), v78BkStrike: (typeof v78BkStrike === 'function' ? v78BkStrike : null),
+    v78GenericPose: (typeof v78GenericPose === 'function' ? v78GenericPose : null), v78VERSION: '7.8'
   };
 }
 
@@ -33387,7 +33414,7 @@ function v77ToastOverlap() {
 //    실시간 제보: "보스들 움직임이 거의 없는데.." → v7.6 이 레이드 보스 idle 을 상쇄해 hover ±2~3px 만 남던 것 복원·강화
 //    · 발바닥 기준선(rc.bottom · footY) 고정 · 컷 튐 0 · 판정/밸런스 변화 0 (그림 변환만)
 // =====================================================================
-function v57RaidPoseExtras(e, bp, rc, t) {
+function v77RaidPoseExtras(e, bp, rc, t) {
   const seedA = ((e.id || 0) * 1.37);
   const ph = e.phase || 1;
   const spd = ph >= 2 ? 1.30 : 1.0;      // 2페이즈 — 호흡·스웨이 속도 ↑
@@ -33424,7 +33451,7 @@ function v57RaidPoseExtras(e, bp, rc, t) {
 }
 
 // 일반 보스 9종(4컷) + 구형 보스 공용 포즈 — v7.7: idle 호흡·스웨이·기울기·걷기 바운스 강화
-function bossAnimPose(e) {
+function v77BossAnimPose(e) {
   const t = (e && e.t) || 0, seed = ((e && e.id) || 0) * 1.37;
   const face = (e && e.face < 0) ? -1 : 1;
   const big = (e && e.raidBoss) ? 1 : 0;
@@ -33555,6 +33582,1420 @@ function v77BossMotionStats(e, sec) {
   o.sx = Math.round((o.sx[1] - o.sx[0]) * 1000) / 1000; o.sy = Math.round((o.sy[1] - o.sy[0]) * 1000) / 1000;
   o.ox = Math.round((o.ox[1] - o.ox[0]) * 10) / 10; o.oy = Math.round((o.oy[1] - o.oy[0]) * 10) / 10;
   o.rot = Math.round((o.rot[1] - o.rot[0]) * 1000) / 1000;
+  return o;
+}
+
+/* =====================================================================
+   v7.8 — 보스 15종(레이드 6 + 일반 9) 진짜 공격 모션 + 2.5D 도트 스킬 이펙트
+        + 400F+ 보스 난이도 2단계 계단 상향(살짝 매운맛)
+   · 새 상태·새 세이브 키·새 이벤트 타입 없음 (그림 변환 + 순수 시각 FX 레이어)
+   · 스프라이트 파츠 분리는 보스 등장 후 첫 공격 때 1회 오프스크린 베이크 → 이후 캐시 재사용
+   · FX 좌표는 월드 px (방 480×352). 보스 표시 배율 기준 스케일(fx)로 보스별 크기 보정
+   ===================================================================== */
+const V78_VERSION = '7.8';
+
+// ---------- 1) 400F+ 보스 난이도 계단(살짝 매운맛) ----------
+//   401~450F: HP ×1.4 · ATK ×1.25 / 451F~: HP ×1.8 · ATK ×1.5  (일반 몬스터·1~400F·보상 불변)
+const V78_FLOOR_TUNE = { from1: 401, from2: 451, hp1: 1.4, atk1: 1.25, hp2: 1.8, atk2: 1.5 };
+function v78BossFloorMul(kind, floor) {
+  const f = Math.floor(numOr(floor, 1));
+  if (f < V78_FLOOR_TUNE.from1) return 1;
+  if (f >= V78_FLOOR_TUNE.from2) return kind === 'hp' ? V78_FLOOR_TUNE.hp2 : V78_FLOOR_TUNE.atk2;
+  return kind === 'hp' ? V78_FLOOR_TUNE.hp1 : V78_FLOOR_TUNE.atk1;
+}
+// 쉬움(easy) 20층 보스(심연의 해골 기사)만 −20% (체력·공격력 ×0.80) — 어려움/지옥 20F·다른 층·일반 몹·보상 불변
+function v78Easy20Mul(floor, diffKey) {
+  return (Math.floor(numOr(floor, 1)) === 20 && diffKey === 'easy') ? 0.80 : 1;
+}
+function v78BossFloorMulInfo(floor) {
+  const f = Math.floor(numOr(floor, 1));
+  return { floor: f, hp: v78BossFloorMul('hp', f), atk: v78BossFloorMul('atk', f), step: f < 401 ? 0 : (f >= 451 ? 2 : 1) };
+}
+
+// ---------- 2) 속성 팔레트 (2.5D 도트 폭격 화풍 · 안티앨리어싱 0 · 블러 없음) ----------
+//   bands: 브레스 콘 field 임계값(0..1) → 색 · blob: [색, 반지름 비율] 바깥→안쪽 · ring: 충격파 링 [색, 두께 비율]
+const V78_PAL = {
+  fire: {
+    bands: [[0, '#5a1410'], [0.10, '#8f2018'], [0.20, '#c9311b'], [0.32, '#f04a1e'], [0.45, '#ff6a22'], [0.58, '#ff9b3a'], [0.70, '#ffb23c'], [0.80, '#ffd15c'], [0.89, '#ffe98c'], [0.95, '#fff2a8'], [0.985, '#ffffff']],
+    blob: [['#5a1410', 1.0], ['#a8241a', 0.86], ['#e8451f', 0.72], ['#ff6a22', 0.58], ['#ff9b3a', 0.44], ['#ffd15c', 0.30], ['#fff2a8', 0.17], ['#ffffff', 0.07]],
+    ring: [['#7a2412', 1.0], ['#e8451f', 0.76], ['#ffb23c', 0.50], ['#fff2a8', 0.24]],
+    core: [['#ffd15c', 1.0], ['#fff2a8', 0.6], ['#ffffff', 0.28]],
+    ember: ['#ffd15c', '#ff9b3a', '#fff2a8', '#ff6a22'], main: '#ff7a2e', hot: '#fff2a8', dark: '#1a0c0a', crack: '#ff6a22',
+    smoke: ['#2a2024', '#3d2f31', '#54413f'], debris: ['#3a4a44', '#263430', '#566860'], beam: '#ffb23c'
+  },
+  ice: {
+    bands: [[0, '#0c1e3a'], [0.10, '#14305c'], [0.20, '#1c4884'], [0.32, '#2664b4'], [0.45, '#3488d8'], [0.58, '#5eb4f0'], [0.70, '#8fd8ff'], [0.80, '#b8eeff'], [0.89, '#dcf8ff'], [0.95, '#eefdff'], [0.985, '#ffffff']],
+    blob: [['#0c1e3a', 1.0], ['#1c4884', 0.86], ['#2664b4', 0.72], ['#3488d8', 0.58], ['#5eb4f0', 0.44], ['#9be7ff', 0.30], ['#dcf8ff', 0.17], ['#ffffff', 0.07]],
+    ring: [['#14305c', 1.0], ['#3488d8', 0.76], ['#9be7ff', 0.50], ['#eefaff', 0.24]],
+    core: [['#9be7ff', 1.0], ['#eefaff', 0.6], ['#ffffff', 0.28]],
+    ember: ['#9be7ff', '#eefaff', '#5ec8ff', '#ffffff'], main: '#5ec8ff', hot: '#eefaff', dark: '#0a121c', crack: '#8fe6ff',
+    smoke: ['#1c2a3a', '#2c405a', '#3e5878'], debris: ['#3a5878', '#5c86a8', '#1e344e'], beam: '#9be7ff'
+  },
+  void: {
+    bands: [[0, '#140a26'], [0.10, '#241040'], [0.20, '#3a1c6a'], [0.32, '#522a98'], [0.45, '#6e3cc8'], [0.58, '#8f52f0'], [0.70, '#b26bff'], [0.80, '#d0a0ff'], [0.89, '#e6c8ff'], [0.95, '#f4e8ff'], [0.985, '#ffffff']],
+    blob: [['#140a26', 1.0], ['#3a1c6a', 0.86], ['#522a98', 0.72], ['#6e3cc8', 0.58], ['#8f52f0', 0.44], ['#b26bff', 0.30], ['#e6c8ff', 0.17], ['#ffffff', 0.07]],
+    ring: [['#241040', 1.0], ['#6e3cc8', 0.76], ['#b26bff', 0.50], ['#f0e0ff', 0.24]],
+    core: [['#b26bff', 1.0], ['#f0e0ff', 0.6], ['#ffffff', 0.28]],
+    ember: ['#c07bff', '#ff6ae0', '#e6ccff', '#ffd76a'], main: '#9a6cff', hot: '#e6ccff', dark: '#0c0718', crack: '#b26bff',
+    smoke: ['#1a1226', '#2a1c3c', '#3c2a56'], debris: ['#3a2c5a', '#5a4488', '#140a26'], beam: '#c9a0ff'
+  },
+  gold: {
+    bands: [[0, '#3a2410'], [0.10, '#5c3812'], [0.20, '#845416'], [0.32, '#b0781a'], [0.45, '#e09a22'], [0.58, '#ffb82e'], [0.70, '#ffd04a'], [0.80, '#ffe27a'], [0.89, '#fff0a8'], [0.95, '#fff8cc'], [0.985, '#ffffff']],
+    blob: [['#3a2410', 1.0], ['#845416', 0.86], ['#b0781a', 0.72], ['#e09a22', 0.58], ['#ffb82e', 0.44], ['#ffd04a', 0.30], ['#fff0a8', 0.17], ['#ffffff', 0.07]],
+    ring: [['#5c3812', 1.0], ['#e09a22', 0.76], ['#ffd04a', 0.50], ['#fff8d8', 0.24]],
+    core: [['#ffd04a', 1.0], ['#fff8d8', 0.6], ['#ffffff', 0.28]],
+    ember: ['#ffd04a', '#fff2b0', '#ffb347', '#ffffff'], main: '#ffd04a', hot: '#fff2b0', dark: '#2a1a0c', crack: '#ffd04a',
+    smoke: ['#2a2014', '#3e3020', '#564230'], debris: ['#8a6a2a', '#c89a3a', '#3a2a14'], beam: '#ffe27a'
+  },
+  crimson: {
+    bands: [[0, '#2a0614'], [0.10, '#3e0818'], [0.20, '#5c0c1e'], [0.32, '#8a1026'], [0.45, '#b81a2c'], [0.58, '#e02828'], [0.70, '#ff5a2e'], [0.80, '#ffa23c'], [0.89, '#ffe08c'], [0.95, '#fff4c0'], [0.985, '#ffffff']],
+    blob: [['#2a0614', 1.0], ['#5c0c1e', 0.86], ['#8a1026', 0.72], ['#b81a2c', 0.58], ['#e02828', 0.44], ['#ff7a2e', 0.30], ['#ffe08c', 0.17], ['#ffffff', 0.07]],
+    ring: [['#3a0a18', 1.0], ['#c9202e', 0.76], ['#ff7a2e', 0.50], ['#fff2a8', 0.24]],
+    core: [['#ff7a2e', 1.0], ['#fff2a8', 0.6], ['#ffffff', 0.28]],
+    ember: ['#ff4a30', '#ffc24a', '#fff2a8', '#c9202e'], main: '#ff3b4e', hot: '#fff2a8', dark: '#100a0c', crack: '#ff3b30',
+    smoke: ['#241a1c', '#382a2c', '#4e3c3a'], debris: ['#5a4a5a', '#7a6a80', '#2a2232'], beam: '#ff7a2e'
+  },
+  crypt: {
+    bands: [[0, '#08140e'], [0.10, '#102a1c'], [0.20, '#18422c'], [0.32, '#20603a'], [0.45, '#2c8a4a'], [0.58, '#46b85e'], [0.70, '#8cff4a'], [0.80, '#b8ff8c'], [0.89, '#dcffc0'], [0.95, '#f0ffe0'], [0.985, '#ffffff']],
+    blob: [['#08140e', 1.0], ['#18422c', 0.86], ['#20603a', 0.72], ['#2c8a4a', 0.58], ['#46b85e', 0.44], ['#8cff4a', 0.30], ['#dcffc0', 0.17], ['#ffffff', 0.07]],
+    ring: [['#102a1c', 1.0], ['#2c8a4a', 0.76], ['#b58cff', 0.50], ['#f0ffe0', 0.24]],
+    core: [['#8cff4a', 1.0], ['#f0ffe0', 0.6], ['#ffffff', 0.28]],
+    ember: ['#8cff4a', '#c8ff9a', '#b58cff', '#f0ffe0'], main: '#8cff4a', hot: '#eaffd0', dark: '#08140f', crack: '#8cff4a',
+    smoke: ['#141e18', '#20302a', '#2c4038'], debris: ['#3a4a44', '#2a3630', '#566860'], beam: '#8cff4a'
+  },
+  steel: {
+    bands: [[0, '#141c26'], [0.10, '#1e2c3c'], [0.20, '#2a4058'], [0.32, '#385878'], [0.45, '#4a7498'], [0.58, '#6a98b8'], [0.70, '#8fb4d8'], [0.80, '#b8d4f0'], [0.89, '#d8ecff'], [0.95, '#f0f8ff'], [0.985, '#ffffff']],
+    blob: [['#141c26', 1.0], ['#2a4058', 0.86], ['#385878', 0.72], ['#4a7498', 0.58], ['#6a98b8', 0.44], ['#a8c8e8', 0.30], ['#d8ecff', 0.17], ['#ffffff', 0.07]],
+    ring: [['#141c26', 1.0], ['#4a7498', 0.76], ['#a8c8e8', 0.50], ['#f0f8ff', 0.24]],
+    core: [['#a8c8e8', 1.0], ['#f0f8ff', 0.6], ['#ffffff', 0.28]],
+    ember: ['#b8d4f0', '#ffffff', '#ffd15c', '#8fb4d8'], main: '#a8c8e8', hot: '#f0f8ff', dark: '#0e141c', crack: '#a8c8e8',
+    smoke: ['#1c222a', '#2c3440', '#3e4a58'], debris: ['#3c4a58', '#566a80', '#20283a'], beam: '#b8d4f0'
+  },
+  poison: {
+    bands: [[0, '#081408'], [0.10, '#102810'], [0.20, '#1c4016'], [0.32, '#2a5e1e'], [0.45, '#3c8428'], [0.58, '#56b032'], [0.70, '#8cff4a'], [0.80, '#b8ff7a'], [0.89, '#dcffb4'], [0.95, '#f0ffe0'], [0.985, '#ffffff']],
+    blob: [['#081408', 1.0], ['#1c4016', 0.86], ['#2a5e1e', 0.72], ['#3c8428', 0.58], ['#56b032', 0.44], ['#8cff4a', 0.30], ['#dcffb4', 0.17], ['#ffffff', 0.07]],
+    ring: [['#102810', 1.0], ['#3c8428', 0.76], ['#c8ff8a', 0.50], ['#f0ffe0', 0.24]],
+    core: [['#8cff4a', 1.0], ['#f0ffe0', 0.6], ['#ffffff', 0.28]],
+    ember: ['#8cff4a', '#c8ff8a', '#b06cff', '#f0ffe0'], main: '#8cff4a', hot: '#eaffd0', dark: '#0a1408', crack: '#8cff4a',
+    smoke: ['#121e10', '#1c2e18', '#2a4024'], debris: ['#2a4a22', '#3c6630', '#14260e'], beam: '#8cff4a'
+  },
+  storm: {
+    bands: [[0, '#061420'], [0.10, '#0c2236'], [0.20, '#123650'], [0.32, '#1a5078'], [0.45, '#2470a4'], [0.58, '#3a98d4'], [0.70, '#6fd0ff'], [0.80, '#a0e8ff'], [0.89, '#d0f6ff'], [0.95, '#ecfcff'], [0.985, '#ffffff']],
+    blob: [['#061420', 1.0], ['#123650', 0.86], ['#1a5078', 0.72], ['#2470a4', 0.58], ['#3a98d4', 0.44], ['#7fe0ff', 0.30], ['#d0f6ff', 0.17], ['#ffffff', 0.07]],
+    ring: [['#0c2236', 1.0], ['#2470a4', 0.76], ['#7fe0ff', 0.50], ['#f0fcff', 0.24]],
+    core: [['#7fe0ff', 1.0], ['#f0fcff', 0.6], ['#ffffff', 0.28]],
+    ember: ['#7fe0ff', '#e8fbff', '#ffd15c', '#ffffff'], main: '#7fe0ff', hot: '#e8fbff', dark: '#081420', crack: '#7fe0ff',
+    smoke: ['#141c26', '#202c3a', '#30404e'], debris: ['#3a5a7a', '#6a98c0', '#1e3048'], beam: '#7fe0ff'
+  },
+  clock: {
+    bands: [[0, '#1c1828'], [0.10, '#2c243e'], [0.20, '#44365e'], [0.32, '#5e4a82'], [0.45, '#7e64a8'], [0.58, '#a085c8'], [0.70, '#c8a85a'], [0.80, '#e8cc7a'], [0.89, '#ffd76a'], [0.95, '#fff2b8'], [0.985, '#ffffff']],
+    blob: [['#1c1828', 1.0], ['#44365e', 0.86], ['#5e4a82', 0.72], ['#7e64a8', 0.58], ['#a085c8', 0.44], ['#e8cc7a', 0.30], ['#fff2b8', 0.17], ['#ffffff', 0.07]],
+    ring: [['#1c1828', 1.0], ['#7e64a8', 0.76], ['#e8cc7a', 0.50], ['#fff8d8', 0.24]],
+    core: [['#ffd76a', 1.0], ['#fff8d8', 0.6], ['#ffffff', 0.28]],
+    ember: ['#ffd76a', '#c8a85a', '#c9a0ff', '#fff2b8'], main: '#ffd76a', hot: '#fff2b8', dark: '#14101e', crack: '#ffd76a',
+    smoke: ['#1e1a2a', '#2e283e', '#403650'], debris: ['#5a4a78', '#8a72a8', '#c8a85a'], beam: '#ffd76a'
+  }
+};
+V78_PAL.origin = V78_PAL.gold;
+
+// ---------- 3) 작은 수학 / 노이즈 ----------
+function v78Smooth(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+function v78EaseOut(t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
+function v78Hash2(x, y, s) {
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function v78Noise(x, y, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+  const a = v78Hash2(xi, yi, s), b = v78Hash2(xi + 1, yi, s), c = v78Hash2(xi, yi + 1, s), d = v78Hash2(xi + 1, yi + 1, s);
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+function v78Now() { return (typeof G !== 'undefined' && G) ? (G.t || 0) : 0; }
+function v78NewCv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+// ---------- 4) 보스 15종 리그·이펙트 설정 ----------
+//   parts: kind 'wing'(날개 확장) · 'limb'(주먹·방패·다리·손) · 'weapon'(그립 기준 회전)
+//   off.eye / off.mouth / off.chest : 발바닥 앵커 기준 스프라이트 px 오프셋 (y 음수 = 위)
+//   fx: 이펙트 크기 배율 · strike: 기본 발동 이펙트 계열
+const V78_BOSS_CFG = {
+  // ===== 일반 보스 9종 (baseSprite 키) =====
+  bone_knight: { rig: 'bk', fam: 'crimson', fx: 0.80, strike: 'slash', shake: 4.2, noCore: true,
+    off: { eye: [8, -31], mouth: [7.5, -22], chest: [-0.5, -15] } },
+  crypt_bishop: { fam: 'crypt', fx: 0.80, strike: 'cone', shake: 3.2,
+    off: { eye: [0.5, -36], mouth: [0.5, -31], chest: [-1.5, -21] },
+    parts: [{ id: 'weapon', kind: 'weapon', rect: [33, 0, 46, 55], pivot: [36, 37], ang: 32 }] },
+  ignir: { fam: 'fire', fx: 0.84, strike: 'cone', shake: 3.8,
+    off: { eye: [-1, -31], mouth: [0, -26], chest: [-1, -16] },
+    parts: [{ id: 'wingL', kind: 'wing', side: -1, rect: [0, 11, 17, 31], pivot: [17, 20] },
+            { id: 'wingR', kind: 'wing', side: 1, rect: [36, 11, 55, 32], pivot: [37, 20] }] },
+  crystalla: { fam: 'ice', fx: 0.80, strike: 'cone', shake: 3.2,
+    off: { eye: [-2, -25], mouth: [-2, -20], chest: [-2, -14] },
+    parts: [{ id: 'weapon', kind: 'weapon', rect: [33, 2, 47, 52], pivot: [37, 36], ang: 30 }] },
+  arcas: { fam: 'void', fx: 0.84, strike: 'burst', shake: 4.0,
+    off: { eye: [-4, -29], mouth: [-4, -23], chest: [-4, -15] },
+    parts: [{ id: 'wingL', kind: 'wing', side: -1, rect: [0, 16, 17, 37], pivot: [17, 24] },
+            { id: 'wingR', kind: 'wing', side: 1, rect: [37, 16, 51, 37], pivot: [38, 24] },
+            { id: 'hand', kind: 'limb', rect: [41, 35, 55, 49], pivot: [43, 38], lift: 6, dx: 2, sc: 0.06 }] },
+  steel_warden: { fam: 'steel', fx: 0.82, strike: 'slam', shake: 4.6,
+    off: { eye: [-2, -27], mouth: [-2, -21], chest: [-2, -14] },
+    parts: [{ id: 'shield', kind: 'limb', rect: [26, 14, 39, 44], pivot: [28, 28], lift: 5, dx: 4, sc: 0.06 }] },
+  venom_queen: { fam: 'poison', fx: 0.90, strike: 'slash', shake: 3.6,
+    off: { eye: [8, -17], mouth: [8, -12], chest: [-6, -22] },
+    parts: [{ id: 'legL', kind: 'limb', rect: [0, 21, 17, 36], pivot: [16, 22], lift: 5, dx: -2, rot: 0.18 },
+            { id: 'legR', kind: 'limb', rect: [36, 20, 55, 36], pivot: [38, 22], lift: 5, dx: 2, rot: -0.18 }] },
+  storm_crow: { fam: 'storm', fx: 0.86, strike: 'slash', shake: 3.6,
+    off: { eye: [0.5, -25], mouth: [5.5, -22], chest: [-0.5, -16] },
+    parts: [{ id: 'wingL', kind: 'wing', side: -1, rect: [0, 5, 16, 34], pivot: [16, 16] },
+            { id: 'wingR', kind: 'wing', side: 1, rect: [27, 5, 43, 31], pivot: [28, 16] }] },
+  clock_knight: { fam: 'clock', fx: 0.82, strike: 'slam', shake: 4.0,
+    off: { eye: [-3, -33], mouth: [-3, -27], chest: [-2, -22] },
+    parts: [{ id: 'weapon', kind: 'weapon', rect: [36, 0, 53, 52], pivot: [39, 33], ang: 30 }] },
+  // ===== 레이드 보스 6종 (artKey) =====
+  'r:100': { rig: 'ignir', fam: 'fire', fx: 1.00, strike: 'cone', shake: 5.0,
+    off: { eye: [-3, -37], mouth: [2, -27.4], chest: [0, -17] } },
+  'r:300': { fam: 'ice', fx: 1.04, strike: 'cone', shake: 4.8,
+    off: { eye: [1, -39], mouth: [1, -33], chest: [1, -21] },
+    parts: [{ id: 'fistL', kind: 'limb', rect: [0, 18, 19, 51], pivot: [18, 24], lift: 6, dx: -1.5, sc: 0.05, rot: 0.16 },
+            { id: 'fistR', kind: 'limb', rect: [36, 18, 55, 51], pivot: [38, 24], lift: 6, dx: 1.5, sc: 0.05, rot: -0.16 }] },
+  'r:500': { fam: 'void', fx: 1.04, strike: 'slash', shake: 5.0,
+    off: { eye: [-0.5, -37], mouth: [-0.5, -30], chest: [-0.5, -23] },
+    parts: [{ id: 'weapon', kind: 'weapon', rect: [41, 7, 58, 57], pivot: [45, 32], ang: 34 },
+            { id: 'shield', kind: 'limb', rect: [4, 29, 25, 55], pivot: [20, 30], lift: 4, dx: 4, sc: 0.03 }] },
+  'r:700': { fam: 'gold', fx: 1.04, strike: 'slash', shake: 5.2,
+    off: { eye: [1, -33], mouth: [1, -28], chest: [1, -21] },
+    parts: [{ id: 'weapon', kind: 'weapon', rect: [0, 0, 60, 60], pred: 'scythe', pivot: [14, 32], ang: 26 },
+            { id: 'wingL', kind: 'wing', side: -1, rect: [2, 15, 20, 43], pivot: [19, 26] },
+            { id: 'wingR', kind: 'wing', side: 1, rect: [36, 13, 57, 43], pivot: [38, 26] }] },
+  'r:900': { fam: 'void', fx: 1.04, strike: 'burst', shake: 4.8,
+    off: { eye: [0, -36], mouth: [0, -29], chest: [0, -22] },
+    parts: [{ id: 'wingL', kind: 'wing', side: -1, rect: [0, 19, 19, 37], pivot: [18, 25] },
+            { id: 'wingR', kind: 'wing', side: 1, rect: [40, 19, 59, 37], pivot: [41, 25] }] },
+  'r:1000': { fam: 'origin', fx: 1.04, strike: 'slashx', shake: 5.4,
+    off: { eye: [0, -39], mouth: [0, -32], chest: [0, -25] },
+    parts: [{ id: 'wingL', kind: 'wing', side: -1, rect: [0, 1, 23, 40], pivot: [22, 20] },
+            { id: 'wingR', kind: 'wing', side: 1, rect: [38, 1, 59, 40], pivot: [37, 20] }] }
+};
+function v78CfgOf(e) {
+  if (!e || e.kind !== 'boss') return null;
+  if (e.raidBoss) return V78_BOSS_CFG['r:' + e.artKey] || null;
+  return V78_BOSS_CFG[e.baseSprite || e.sprite] || null;
+}
+function v78IdOf(e) {
+  if (!e) return null;
+  if (e.raidBoss) return 'r:' + e.artKey;
+  const k = e.baseSprite || e.sprite;
+  return V78_BOSS_CFG[k] ? k : null;
+}
+
+// ---------- 5) 스프라이트 소스/파츠 분리 (베이크 1회 캐시) ----------
+const _v78PoseCache = {};     // "id|tag" → {cv, ax, ay, w, h}
+const _v78SrcInfo = {};
+const _v78PoseCount = { n: 0 };
+function v78SrcInfo(id) {
+  if (_v78SrcInfo[id]) return _v78SrcInfo[id];
+  let info = null;
+  if (id.indexOf('r:') === 0) {
+    const ak = id.slice(2);
+    const d = (typeof V76_RAID_FRAMES !== 'undefined') ? V76_RAID_FRAMES[ak] : null;
+    const cv0 = (typeof raidBossArtFrameCanvas === 'function') ? raidBossArtFrameCanvas(ak, 0) : null;
+    if (d && cv0) info = { id: id, raid: true, artKey: ak, d: d, w: d.w, h: d.h, yOff: 0, cv0: cv0, scale: d.scale, cv3: raidBossArtFrameCanvas(ak, 3) };
+  } else {
+    const d = (typeof V76_FRAME_DATA !== 'undefined') ? V76_FRAME_DATA[id] : null;
+    const cv0 = (typeof mqMobFrameCanvas === 'function') ? mqMobFrameCanvas(id, 0) : null;
+    if (d && cv0) info = { id: id, raid: false, d: d, w: d.w, h: d.h, yOff: Math.max(0, d.h - 1 - d.baseline), cv0: cv0, scale: (typeof V76_SCALE !== 'undefined' && V76_SCALE[id]) || 1, cv3: mqMobFrameCanvas(id, 3) };
+  }
+  _v78SrcInfo[id] = info;
+  return info;
+}
+function v78PartPred(p) {
+  if (p.pred === 'scythe') return function (x, y) { return (y <= 12 && x >= 3) || (x >= 11 && x <= 18 && y >= 4); };
+  const r = p.rect;
+  return function (x, y) { return x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]; };
+}
+// 원본 프레임 0 → [본체(파츠 제외) 캔버스] + [파츠별 캔버스]
+const _v78Parts = {};
+function v78PartsOf(id, info, cfg) {
+  if (_v78Parts[id]) return _v78Parts[id];
+  const W = info.w, H = info.h, src = info.cv0;
+  const sd = src.getContext('2d').getImageData(0, 0, W, H).data;
+  const parts = cfg.parts || [];
+  const owner = new Int8Array(W * H); owner.fill(-1);
+  for (let pi = 0; pi < parts.length; pi++) {
+    const fn = v78PartPred(parts[pi]);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (owner[i] !== -1 || sd[i * 4 + 3] < 128) continue;
+      if (fn(x, y)) owner[i] = pi;
+    }
+  }
+  const bodyCv = v78NewCv(W, H), bc = bodyCv.getContext('2d');
+  const bimg = bc.createImageData(W, H);
+  const pcvs = parts.map(function () { const cv = v78NewCv(W, H); return { cv: cv, ctx: cv.getContext('2d'), img: null }; });
+  for (let pi = 0; pi < pcvs.length; pi++) pcvs[pi].img = pcvs[pi].ctx.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) {
+    const a = sd[i * 4 + 3]; if (a < 128) continue;
+    const o = owner[i];
+    const dst = o < 0 ? bimg.data : pcvs[o].img.data;
+    dst[i * 4] = sd[i * 4]; dst[i * 4 + 1] = sd[i * 4 + 1]; dst[i * 4 + 2] = sd[i * 4 + 2]; dst[i * 4 + 3] = a;
+  }
+  bc.putImageData(bimg, 0, 0);
+  const out = [];
+  for (let pi = 0; pi < parts.length; pi++) { pcvs[pi].ctx.putImageData(pcvs[pi].img, 0, 0); out.push(Object.assign({ cv: pcvs[pi].cv }, parts[pi])); }
+  _v78Parts[id] = { body: bodyCv, parts: out };
+  return _v78Parts[id];
+}
+// 일반(파츠 변환) 포즈 베이크 — lv: 0..1 예고 강도
+function v78GenericPose(id, lv) {
+  const ck = id + '|g' + Math.round(lv * 100);
+  if (_v78PoseCache[ck]) return _v78PoseCache[ck];
+  const info = v78SrcInfo(id); const cfg = V78_BOSS_CFG[id];
+  if (!info || !cfg) return null;
+  const pd = v78PartsOf(id, info, cfg);
+  const padX = Math.ceil(info.w * 0.42) + 6, padTop = Math.ceil(info.h * 0.42) + 4, padBot = 8;
+  const W = info.w + padX * 2, H = padTop + info.h + padBot, ox = padX;
+  const cv = v78NewCv(W, H), c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+  c.drawImage(pd.body, ox, padTop);
+  for (let i = 0; i < pd.parts.length; i++) {
+    const p = pd.parts[i];
+    let sc = 1, dx = 0, dy = 0, rotRad = 0;
+    if (p.kind === 'wing') { sc = 1 + 0.28 * lv; dx = (p.side || 1) * 4.0 * lv; dy = -5.0 * lv; }
+    else if (p.kind === 'limb') { sc = 1 + (p.sc || 0.05) * lv; dx = (p.dx || 0) * lv; dy = -(p.lift || 4) * lv; rotRad = (p.rot || 0) * lv; }
+    else if (p.kind === 'weapon') { rotRad = (p.ang || 30) * lv * Math.PI / 180; dy = -1.2 * lv; sc = 1 + 0.02 * lv; }
+    if (sc === 1 && dx === 0 && dy === 0 && rotRad === 0) { c.drawImage(p.cv, ox, padTop); continue; }
+    c.save();
+    c.translate(ox + p.pivot[0] + dx, padTop + p.pivot[1] + dy);
+    c.rotate(-rotRad);
+    c.scale(sc, sc);
+    c.translate(-p.pivot[0], -p.pivot[1]);
+    c.drawImage(p.cv, 0, 0);
+    c.restore();
+  }
+  const meta = { cv: cv, ax: ox + info.w / 2, ay: padTop + info.h - info.yOff, w: W, h: H };
+  _v78PoseCache[ck] = meta; _v78PoseCount.n++;
+  return meta;
+}
+
+// ---------- 6) 50F 이그니르 리그 (tmp/bossfx/parts.py 이식 — 날개·꼬리·몸통 분리) ----------
+const V78_IGN = { W: 124, H: 112, AX: 62, AY: 100, FEET_X: 30, FEET_Y: 54, WL: [19, 29], WR: [41, 29], TL: [49, 49], ANCHOR_X: 62, ANCHOR_Y: 102 };
+const _v78IgnParts = {};
+function v78IgnPartsFor(fi) {
+  if (_v78IgnParts[fi]) return _v78IgnParts[fi];
+  const src = raidBossArtFrameCanvas('100', fi ? 3 : 0); if (!src) return null;
+  const W = src.width, H = src.height;
+  const sd = src.getContext('2d').getImageData(0, 0, W, H).data;
+  const op = function (x, y) { return sd[(y * W + x) * 4 + 3] > 127; };
+  const mWL = new Uint8Array(W * H), mWR = new Uint8Array(W * H), mTL = new Uint8Array(W * H);
+  for (let y = 12; y <= 33 && y < H; y++) {
+    const xs = []; for (let x = 0; x < W; x++) if (op(x, y)) xs.push(x);
+    if (!xs.length) continue;
+    if (y <= 25) {
+      const runs = []; let st = xs[0], prev = xs[0];
+      for (let i = 1; i < xs.length; i++) { if (xs[i] !== prev + 1) { runs.push([st, prev]); st = xs[i]; } prev = xs[i]; }
+      runs.push([st, prev]);
+      if (runs.length >= 2) {
+        const l = runs[0]; if (l[1] < 20) for (let x = l[0]; x <= l[1]; x++) mWL[y * W + x] = 1;
+        const r = runs[runs.length - 1]; if (r[0] >= 43 || (r[0] >= 40 && r[1] >= 55)) for (let x = r[0]; x <= r[1]; x++) mWR[y * W + x] = 1;
+      }
+    } else if (y <= 28) {
+      for (let x = 0; x < 20 && x < W; x++) if (op(x, y)) mWL[y * W + x] = 1;
+      for (let x = 38; x < W; x++) if (op(x, y)) mWR[y * W + x] = 1;
+    } else if (y <= 30) {
+      for (let x = 0; x < 18 && x < W; x++) if (op(x, y)) mWL[y * W + x] = 1;
+      const cut = y === 29 ? 43 : 42;
+      for (let x = cut; x < W; x++) if (op(x, y)) mWR[y * W + x] = 1;
+    } else {
+      for (let x = 0; x < 16 && x < W; x++) if (op(x, y)) mWL[y * W + x] = 1;
+      for (let x = 45; x < W; x++) if (op(x, y)) mWR[y * W + x] = 1;
+    }
+  }
+  for (let y = 37; y <= 52 && y < H; y++) { const x0 = y <= 43 ? 48 : 47; for (let x = x0; x < W; x++) if (op(x, y)) mTL[y * W + x] = 1; }
+  const mk = function (which) {
+    const cv = v78NewCv(W, H), c = cv.getContext('2d'); const img = c.createImageData(W, H); const o = img.data;
+    for (let i = 0; i < W * H; i++) {
+      const a = sd[i * 4 + 3]; if (a < 128) continue;
+      const inW = (mWL[i] || mWR[i]), inT = mTL[i];
+      const take = which === 'wingL' ? mWL[i] : which === 'wingR' ? mWR[i] : which === 'tail' ? inT : (which === 'body' ? (!inW && !inT) : false);
+      if (!take) continue;
+      o[i * 4] = sd[i * 4]; o[i * 4 + 1] = sd[i * 4 + 1]; o[i * 4 + 2] = sd[i * 4 + 2]; o[i * 4 + 3] = a;
+    }
+    c.putImageData(img, 0, 0); return cv;
+  };
+  const res = { body: mk('body'), wingL: mk('wingL'), wingR: mk('wingR'), tail: mk('tail') };
+  _v78IgnParts[fi] = res; return res;
+}
+const V78_IGN_POSES = {
+  wind: { fi: 0, oy: -4.5, sx: 1.012, sy: 1.045, wing: 1.0, tail: 0.9 },
+  fireA: { fi: 1, oy: 9.0, sx: 0.975, sy: 1.040, wing: 0.20, wb: 0.95, tail: -0.5 },
+  fireB: { fi: 1, oy: 8.2, sx: 0.980, sy: 1.030, wing: 0.30, wb: 0.80, tail: -0.35 },
+  rec: { fi: 0, oy: 5.5, sx: 0.990, sy: 1.020, wing: 0.06, wb: 0.55, tail: -0.15 }
+};
+function v78IgnPose(name) {
+  const ck = 'r:100|' + name;
+  if (_v78PoseCache[ck]) return _v78PoseCache[ck];
+  const P = V78_IGN_POSES[name]; if (!P) return null;
+  const pt = v78IgnPartsFor(P.fi); if (!pt) return null;
+  const I = V78_IGN;
+  const cv = v78NewCv(I.W, I.H), c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+  const sx = P.sx, sy = P.sy, shear = P.shear || 0, oy = P.oy, wing = P.wing || 0, wb = P.wb || 0, tail = P.tail || 0;
+  const e = I.AX - sx * I.FEET_X + sx * shear * I.FEET_Y, f = I.AY + oy - sy * I.FEET_Y;
+  const applyBody = function () { c.transform(sx, 0, -sx * shear, sy, e, f); };
+  const sw = 1 + 0.30 * wing - 0.24 * wb;
+  const wl = [{ cv: pt.wingL, root: I.WL, side: -1 }, { cv: pt.wingR, root: I.WR, side: 1 }];
+  for (let i = 0; i < 2; i++) {
+    const wd = wl[i];
+    c.save(); applyBody();
+    c.translate(wd.root[0], wd.root[1]);
+    c.translate(wd.side * (4.0 * wing - 2.0 * wb) / sx, (-5.0 * wing + 3.5 * wb) / sy);
+    c.scale(sw, sw);
+    c.translate(-wd.root[0], -wd.root[1]);
+    c.drawImage(wd.cv, 0, 0);
+    c.restore();
+  }
+  if (Math.abs(tail) > 1e-3) {
+    const st = 1 + 0.08 * tail;
+    c.save(); applyBody();
+    c.translate(I.TL[0], I.TL[1]); c.translate(0, -3.0 * tail / sy); c.scale(st, st); c.translate(-I.TL[0], -I.TL[1]);
+    c.drawImage(pt.tail, 0, 0); c.restore();
+  } else { c.save(); applyBody(); c.drawImage(pt.tail, 0, 0); c.restore(); }
+  c.save(); applyBody(); c.drawImage(pt.body, 0, 0); c.restore();
+  const meta = { cv: cv, ax: I.ANCHOR_X, ay: I.ANCHOR_Y, w: I.W, h: I.H };
+  _v78PoseCache[ck] = meta; _v78PoseCount.n++;
+  return meta;
+}
+
+// ---------- 7) 20F 해골 기사 v2 리그 (tmp/bossfx/bkrig2.py 이식 — 어깨·팔·대검 한 몸 회전) ----------
+const V78_BK = { W: 110, H: 132, AX: 55, AY: 102, ANCHOR_X: 55, ANCHOR_Y: 103, PX: 10.5, PY: 23.6, G0X: 11.0, G0Y: 31.4, OX: 24, OY: 44 };
+let _v78BkM = null;
+function v78BkMasks() {
+  if (_v78BkM) return _v78BkM;
+  const src = mqMobFrameCanvas('bone_knight', 0); if (!src) return null;
+  const W = src.width, H = src.height;
+  const sd = src.getContext('2d').getImageData(0, 0, W, H).data;
+  const N = W * H;
+  const A = new Uint8Array(N), RED = new Uint8Array(N), DARK = new Uint8Array(N);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, r = sd[i * 4], g = sd[i * 4 + 1], b = sd[i * 4 + 2], a = sd[i * 4 + 3];
+    if (a <= 127) continue;
+    A[i] = 1;
+    if (r > 110 && r > g + 25 && r > b + 15) RED[i] = 1;
+    if (r < 95 && g < 75 && b < 95) DARK[i] = 1;
+  }
+  // ARM — 왼팔(건틀릿 포함) 영역 [x 5..13, y 23..34] 안의 비(RED) 픽셀, (8,28)에서 4-연결 플러드
+  const ARM = new Uint8Array(N), allowed = new Uint8Array(N);
+  for (let y = 23; y <= 34; y++) for (let x = 5; x <= 13; x++) { const i = y * W + x; if (A[i] && !RED[i]) allowed[i] = 1; }
+  const st = [28 * W + 8]; ARM[28 * W + 8] = 1;
+  while (st.length) {
+    const i = st.pop(), x = i % W, y = (i / W) | 0;
+    const nb = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
+    for (let k = 0; k < 4; k++) {
+      const xx = nb[k][0], yy = nb[k][1]; if (xx < 5 || xx > 13 || yy < 23 || yy > 34) continue;
+      const j = yy * W + xx; if (allowed[j] && !ARM[j]) { ARM[j] = 1; st.push(j); }
+    }
+  }
+  for (let y = 0; y <= 27; y++) for (let x = 13; x < W; x++) ARM[y * W + x] = 0;   // 몸통 침범 방지
+  // SWORD — 적색 우세 블레이드 + 인접 외곽선(DARK) 2회 팽창 + 최대 연결요소 + 자루 끝(퐁멜)
+  const dil = function (m) { const d = new Uint8Array(N); for (let i = 0; i < N; i++) { if (!m[i]) continue; const x = i % W, y = (i / W) | 0; d[i] = 1; if (x + 1 < W) d[i + 1] = 1; if (x > 0) d[i - 1] = 1; if (y + 1 < H) d[i + W] = 1; if (y > 0) d[i - W] = 1; } return d; };
+  const bseed = new Uint8Array(N);
+  for (let y = 27; y < H; y++) for (let x = 11; x < W; x++) { const i = y * W + x; if (RED[i]) bseed[i] = 1; }
+  let sw = bseed.slice();
+  for (let it = 0; it < 2; it++) {
+    const d = dil(sw);
+    for (let y = 26; y < H; y++) for (let x = 10; x < W; x++) { const i = y * W + x; if (d[i] && DARK[i]) sw[i] = 1; }
+  }
+  // 최대 연결요소
+  const lab = new Int32Array(N); let cur = 0; const cnts = [0];
+  for (let i0 = 0; i0 < N; i0++) {
+    if (!sw[i0] || lab[i0]) continue;
+    cur++; let n = 0; const q = [i0]; lab[i0] = cur;
+    while (q.length) {
+      const i = q.pop(); n++; const x = i % W, y = (i / W) | 0;
+      const nb = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
+      for (let k = 0; k < 4; k++) { const xx = nb[k][0], yy = nb[k][1]; if (xx < 0 || xx >= W || yy < 0 || yy >= H) continue; const j = yy * W + xx; if (sw[j] && !lab[j]) { lab[j] = cur; q.push(j); } }
+    }
+    cnts.push(n);
+  }
+  let main = 1; for (let c = 1; c <= cur; c++) if (cnts[c] > cnts[main]) main = c;
+  const SWORD = new Uint8Array(N), BLADE = new Uint8Array(N);
+  for (let i = 0; i < N; i++) { if ((lab[i] === main) || bseed[i]) { SWORD[i] = 1; BLADE[i] = 1; } }
+  for (let y = 28; y <= 30; y++) for (let x = 1; x <= 4; x++) { const i = y * W + x; if (A[i]) SWORD[i] = 1; }
+  // 주축(PHI0) 계산 — 블레이드 픽셀 공분산 최대 고유벡터
+  let n = 0, mx = 0, my = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (BLADE[y * W + x]) { n++; mx += x; my += y; } }
+  mx /= n; my /= n;
+  let vx = 0, vy = 0, cxy = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (BLADE[y * W + x]) { const dx = x - mx, dy = y - my; vx += dx * dx; vy += dy * dy; cxy += dx * dy; } }
+  let phi = 0.5 * Math.atan2(2 * cxy, vx - vy);
+  if (Math.cos(phi) < 0) phi += Math.PI;
+  const PHI0 = phi * 180 / Math.PI;
+  const TH0 = Math.atan2(31.4 - 23.6, 11.0 - 10.5) * 180 / Math.PI;
+  // 파츠 캔버스
+  const mk = function (which) {
+    const cv = v78NewCv(W, H), c = cv.getContext('2d'); const img = c.createImageData(W, H); const o = img.data;
+    for (let i = 0; i < N; i++) {
+      if (!A[i]) continue;
+      let take = false;
+      if (which === 'arm') take = !!ARM[i];
+      else if (which === 'sword') take = !!SWORD[i];
+      else take = !ARM[i] && !SWORD[i];
+      if (!take) continue;
+      o[i * 4] = sd[i * 4]; o[i * 4 + 1] = sd[i * 4 + 1]; o[i * 4 + 2] = sd[i * 4 + 2]; o[i * 4 + 3] = sd[i * 4 + 3];
+    }
+    if (which === 'sword') {   // 자루(손에 가려져 있던 부분) — 손아귀 안에서 칼이 돌 때 보이도록
+      const put = function (x, y) { const k = (y * W + x) * 4; o[k] = 150; o[k + 1] = 35; o[k + 2] = 68; o[k + 3] = 255; };
+      for (let x = 5; x <= 11; x++) put(x, 30);
+      for (let x = 6; x <= 10; x++) put(x, 31);
+    }
+    c.putImageData(img, 0, 0); return cv;
+  };
+  _v78BkM = { W: W, H: H, armCv: mk('arm'), swordCv: mk('sword'), bodyCv: mk('body'), PHI0: PHI0, TH0: TH0, armN: ARM.reduce(function (a, b) { return a + b; }, 0), swordN: SWORD.reduce(function (a, b) { return a + b; }, 0), bodyN: 0 };
+  let bn = 0; for (let i = 0; i < N; i++) if (A[i] && !ARM[i] && !SWORD[i]) bn++;
+  _v78BkM.bodyN = bn;
+  return _v78BkM;
+}
+const V78_BK_UP = { ARM_UP: 226.0, PHI_UP: -70.0 };
+const V78_BK_STRIKE = [
+  [2.5, 0.985, 0.000, 250.0, -52.0, 1.00],
+  [5.0, 0.970, 0.015, 292.0, -18.0, 0.95],
+  [7.5, 0.960, 0.035, 336.0, 22.0, 0.87],
+  [9.5, 0.955, 0.050, 376.0, 62.0, 0.78],
+  [9.5, 0.955, 0.055, 404.0, 80.0, 0.70],
+  [9.0, 0.960, 0.050, 410.0, 83.0, 0.68],
+  [8.6, 0.965, 0.045, 410.0, 82.0, 0.68],
+  [8.2, 0.970, 0.040, 408.0, 80.0, 0.70]
+];
+function v78BkCompose(tag, p) {
+  const ck = 'bone_knight|bk|' + tag;
+  if (_v78PoseCache[ck]) return _v78PoseCache[ck];
+  const mk = v78BkMasks(); if (!mk) return null;
+  const TH0 = mk.TH0, PHI0 = mk.PHI0;
+  const cv = v78NewCv(V78_BK.W, V78_BK.H); const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+  const sx = p.sx === undefined ? 1 : p.sx, sy = p.sy === undefined ? 1 : p.sy, shear = p.shear || 0, oy = p.oy || 0;
+  const armTheta = p.armTheta === undefined ? TH0 : p.armTheta, bladePhi = p.bladePhi === undefined ? PHI0 : p.bladePhi;
+  const bladeScale = p.bladeScale === undefined ? 1 : p.bladeScale, shoulderDy = p.shoulderDy || 0;
+  const Px = V78_BK.PX, Py = V78_BK.PY + shoulderDy, G0x = V78_BK.G0X, G0y = V78_BK.G0Y;
+  const wrap = function (d) { return ((d + 180) % 360 + 360) % 360 - 180; };
+  const da = wrap(TH0 - armTheta);
+  const car = Math.cos(da * Math.PI / 180), sar = Math.sin(da * Math.PI / 180);
+  const Gx = Px + (G0x - V78_BK.PX) * car + (G0y - V78_BK.PY) * sar;
+  const Gy = Py - (G0x - V78_BK.PX) * sar + (G0y - V78_BK.PY) * car;
+  const beta = wrap(PHI0 - bladePhi);
+  c.save();
+  c.transform(sx, 0, -shear * sx, sy, 55 - sx * 22.5 + shear * sx * 44, 102 + oy - sy * 44);
+  const dBody = function () { c.drawImage(mk.bodyCv, 0, 0); };
+  const dArm = function () { c.save(); c.translate(Px, Py); c.rotate(-da * Math.PI / 180); c.translate(-Px, -Py); c.drawImage(mk.armCv, 0, 0); c.restore(); };
+  const dSword = function () { c.save(); c.translate(Gx, Gy); c.rotate(-beta * Math.PI / 180); c.scale(bladeScale, bladeScale); c.translate(-G0x, -G0y); c.drawImage(mk.swordCv, 0, 0); c.restore(); };
+  const swordBack = (bladePhi < 12 && bladePhi > -68);
+  if (swordBack) { dSword(); dBody(); dArm(); } else { dBody(); dSword(); dArm(); }
+  c.restore();
+  const meta = { cv: cv, ax: V78_BK.ANCHOR_X, ay: V78_BK.ANCHOR_Y, w: V78_BK.W, h: V78_BK.H };
+  _v78PoseCache[ck] = meta; _v78PoseCount.n++;
+  return meta;
+}
+function v78BkWind(k, tag) {
+  const mk = v78BkMasks(); if (!mk) return null;
+  const TH0 = mk.TH0, PHI0 = mk.PHI0;
+  const ka = v78Smooth(k), kb = v78Smooth(clamp((k - 0.40) / 0.42, 0, 1));
+  return v78BkCompose(tag, { armTheta: lerp(TH0, V78_BK_UP.ARM_UP, ka), bladePhi: lerp(PHI0, V78_BK_UP.PHI_UP, kb),
+    bladeScale: 1, shoulderDy: -0.8 * ka, oy: 1.5 * ka, sy: 1 - 0.055 * ka, shear: -0.045 * ka });
+}
+function v78BkStrike(idx) {
+  const f = V78_BK_STRIKE[clamp(idx, 0, 7)];
+  return v78BkCompose('s' + idx, { oy: f[0], sy: f[1], shear: f[2], armTheta: f[3], bladePhi: f[4], bladeScale: f[5] });
+}
+function v78BkRecover(pr) {
+  const mk = v78BkMasks(); if (!mk) return null;
+  const TH0 = mk.TH0, PHI0 = mk.PHI0;
+  const e = v78Smooth(clamp((pr - 0.12) / 0.78, 0, 1));
+  return v78BkCompose('r' + Math.round(pr * 20), { armTheta: lerp(408.0, TH0 + 360.0, e), bladePhi: lerp(80.0, PHI0, e), bladeScale: lerp(0.70, 1.0, e),
+    oy: lerp(8.2, 0.0, e), sy: lerp(0.97, 1.0, e), shear: lerp(0.04, 0.0, e), shoulderDy: 0 });
+}
+
+// ---------- 8) 보스 상태 → 공격 포즈/스트라이크 판정 ----------
+const V78_POSE_META = {};
+function v78IsStrikeState(st) {
+  if (!st) return false;
+  if (typeof BOSS_LUNGE_STATES !== 'undefined' && BOSS_LUNGE_STATES[st]) return true;
+  if (typeof V60_RAID_ATTACK_STATES !== 'undefined' && V60_RAID_ATTACK_STATES[st]) return true;
+  if (typeof MQ_BOSS_ATTACK_STATES !== 'undefined' && MQ_BOSS_ATTACK_STATES[st]) return true;
+  return st === 'fanFire' || st === 'cross2' || st === 'ring8b' || st === 'double2' || st === 'boneRing2' || st === 'webFire' || st === 'featherFire' ||
+    st === 'gear2' || st === 'spiral' || st === 'v70blizFire' || st === 'v70clock2' || st === 'v57sweepFire' || st === 'scythe1' || st === 'scythe2' || st === 'shCharge' || st === 'whirlMove';
+}
+function v78IsWindState(st) { return !!(st && typeof BOSS_WIND_STATES !== 'undefined' && BOSS_WIND_STATES[st] && !v78IsStrikeState(st)); }
+function v78WindK(e) { const dur = Math.max(0.05, e.telDur || 0.8); return clamp(1 - (e.stT === undefined ? 0 : e.stT) / dur, 0, 1); }
+
+function v78TickBoss(e, now) {
+  if (!e || e.dead || e.kind !== 'boss' || !v78CfgOf(e)) return;
+  if (e._v78Tk === now) return;
+  e._v78Tk = now;
+  const st = e.st || 'idle';
+  const windNow = v78IsWindState(st);
+  if (e._v78St !== st) {
+    const prev = e._v78St;
+    e._v78St = st;
+    if (windNow) e._v78WindSt = st;
+    const prevWind = prev && v78IsWindState(prev);
+    if (prevWind && !windNow) {
+      e._v78LastWind = prev;
+      v78StrikeStart(e, now, v78IsStrikeState(st) ? 'state' : 'resolve', prev);
+    }
+  }
+  if (windNow) e._v78WindK = v78WindK(e);
+  // 지속형 발동 상태(돌진·나선 등) — 스트라이크 포즈 유지
+  if (v78IsStrikeState(st)) {
+    const sk = now - (e._v78StrikeAt === undefined ? -99 : e._v78StrikeAt);
+    if (sk > 0.32) e._v78StrikeAt = now - 0.02;
+  }
+  // 반동(recoil) 새로 시작 → 예고 없이 발동하는 패턴 트리거
+  const rc = e.recoilT || 0, prc = e._v78PrevRc || 0;
+  if (rc > prc + 0.05 && (e.recoilPow || 0) >= 1.15) {
+    if (now - (e._v78FxAt === undefined ? -99 : e._v78FxAt) >= 0.2) v78StrikeStart(e, now, 'recoil', e._v78LastWind || '');
+  }
+  e._v78PrevRc = rc;
+  // 내려찍기 임팩트(v72SlamT) — diveX/diveY 지점 강타
+  if (e.v72SlamT !== undefined && e.v72SlamT !== e._v78PrevSlam) {
+    e._v78PrevSlam = e.v72SlamT;
+    if (now - (e._v78FxAt === undefined ? -99 : e._v78FxAt) >= 0.12) {
+      e._v78FxAt = now; e._v78StrikeAt = now; e._v78StrikeDur = 0.50; e._v78StrikeKind = 'slam';
+      v78FxSlam(e, now);
+    }
+  }
+  // 레이드 보스 공격 프레임 신호(v60AtkT)
+  if (e.raidBoss && e.v60AtkT && e.v60AtkT !== e._v78PrevAtk) {
+    e._v78PrevAtk = e.v60AtkT;
+    if (now - (e._v78FxAt === undefined ? -99 : e._v78FxAt) >= 0.2) v78StrikeStart(e, now, 'atk', e._v78LastWind || '');
+  }
+  const sk = now - (e._v78StrikeAt === undefined ? -99 : e._v78StrikeAt);
+  const dur = e._v78StrikeDur || 0.45;
+  e._v78StrikeP = (sk >= 0 && sk < dur) ? sk / dur : -1;
+  e._v78StrikeLive = (e._v78StrikeP >= 0) || v78IsStrikeState(st) || !!(e.v60AtkT && e.v60AtkT > now) || (e.v72SlamT !== undefined && now - e.v72SlamT < 0.42);
+}
+function v78StrikeStart(e, now, cause, windSt) {
+  if (now - (e._v78FxAt === undefined ? -99 : e._v78FxAt) < 0.14) return;
+  e._v78FxAt = now; e._v78StrikeAt = now; e._v78StrikeDur = e.raidBoss ? 0.50 : 0.45; e._v78StrikeKind = cause;
+  v78FxStrike(e, cause, windSt || '', now);
+}
+function v78BossPoseName(e, now) {
+  v78TickBoss(e, now);
+  if (e.spawnT > 0) return { kind: 'idle' };
+  const st = e.st || 'idle';
+  if (v78IsWindState(st)) return { kind: 'wind', k: e._v78WindK === undefined ? v78WindK(e) : e._v78WindK };
+  const sk = now - (e._v78StrikeAt === undefined ? -99 : e._v78StrikeAt);
+  const dur = e._v78StrikeDur || (e.raidBoss ? 0.50 : 0.45);
+  if (e._v78StrikeLive) return { kind: 'strike', p: (sk >= 0 && sk < dur) ? sk / dur : 0.45 };
+  if (sk >= dur && sk < dur + 0.55) return { kind: 'recover', p: (sk - dur) / 0.55 };
+  return { kind: 'idle' };
+}
+function v78StrikeEmph(e, now) {
+  v78TickBoss(e, now);
+  const sk = now - (e._v78StrikeAt === undefined ? -99 : e._v78StrikeAt);
+  const dur = e._v78StrikeDur || (e.raidBoss ? 0.50 : 0.45);
+  if (sk < 0 || sk > dur) return 0;
+  return Math.sin(clamp((sk / dur) * 1.25, 0, 1) * Math.PI);
+}
+
+// ---------- 9) 포즈 캔버스 키/앵커 (drawEnemy · mqMobFrameSprKey 연결) ----------
+function v78StrikeFrameMeta(id) {
+  const ck = id + '|f3';
+  if (_v78PoseCache[ck]) return _v78PoseCache[ck];
+  const info = v78SrcInfo(id); if (!info || !info.cv3) return null;
+  const meta = { cv: info.cv3, ax: info.w / 2, ay: info.h - info.yOff, w: info.w, h: info.h };
+  _v78PoseCache[ck] = meta; return meta;
+}
+function v78RecolorPose(cv, e) {
+  const st = clamp(numOr(e.abyssStage, 0), 1, 10);
+  const th = (typeof ABYSS_THEMES !== 'undefined') ? ABYSS_THEMES[st] : null;
+  if (!th || typeof abyssRecolorCanvas !== 'function' || typeof v76GentleTheme !== 'function') return cv;
+  return abyssRecolorCanvas(cv, v76GentleTheme(th));
+}
+function v78PoseMetaFor(id, cfg, tag) {
+  if (cfg.rig === 'bk') {
+    if (tag.indexOf('w') === 0) return v78BkWind(parseFloat(tag.slice(1)) / 100, tag);
+    if (tag.indexOf('s') === 0) return v78BkStrike(parseInt(tag.slice(1), 10));
+    if (tag.indexOf('r') === 0) return v78BkRecover(parseFloat(tag.slice(1)) / 100);
+    return null;
+  }
+  if (tag === 'strike') return v78StrikeFrameMeta(id);
+  if (tag.indexOf('w') === 0) return v78GenericPose(id, parseFloat(tag.slice(1)) / 100);
+  return null;
+}
+function v78PoseKeyFor(e) {
+  const id = v78IdOf(e); if (!id) return null;
+  const cfg = V78_BOSS_CFG[id];
+  if (cfg.rig === 'ignir') return null;   // 레이드 전용 리그(drawRaidBoss)
+  const now = v78Now();
+  const ps = v78BossPoseName(e, now);
+  const isBk = cfg.rig === 'bk';
+  let tag = '';
+  if (ps.kind === 'wind') {
+    if (isBk) tag = 'w' + (ps.k < 0.38 ? 25 : ps.k < 0.62 ? 50 : ps.k < 0.85 ? 75 : 100);
+    else tag = 'w' + (ps.k < 0.35 ? 30 : ps.k < 0.72 ? 65 : 100);
+  } else if (ps.kind === 'strike') {
+    if (isBk) tag = 's' + clamp(Math.floor(ps.p * 8), 0, 7);
+    else tag = 'strike';
+  } else if (ps.kind === 'recover') {
+    if (isBk) tag = 'r' + (ps.p < 0.30 ? 15 : ps.p < 0.64 ? 40 : 70);
+    else tag = 'w30';
+  }
+  if (!tag) return null;
+  const key = enemySprKey(e) + '#v78' + tag;
+  if (!SPR[key]) {
+    const meta = v78PoseMetaFor(id, cfg, tag);
+    if (!meta) return null;
+    let cv = meta.cv;
+    if (enemySprKey(e) !== (e.baseSprite || id)) cv = v78RecolorPose(cv, e);
+    SPR[key] = cv;
+    V78_POSE_META[key] = { ax: meta.ax, ay: meta.ay, w: meta.w, h: meta.h, id: id, tag: tag };
+    if (SPR.flip) delete SPR.flip[key];
+    if (SPR.white) delete SPR.white[key];
+    if (SPR.whiteFlip) delete SPR.whiteFlip[key];
+    if (SPR.tint) { for (const tk in SPR.tint) if (tk.indexOf(key) === 0) delete SPR.tint[tk]; }
+  }
+  return key;
+}
+function mqMobFrameSprKey(e, fr) {
+  if (e && e.kind === 'boss') { const k = v78PoseKeyFor(e); if (k) return k; }
+  return v76MobFrameSprKey(e, fr);
+}
+function v78BossAnchorOf(e, frameKey, faceLeft) {
+  if (!frameKey) return null;
+  const m = V78_POSE_META[frameKey];
+  if (!m) return null;
+  return faceLeft ? { ax: m.w - m.ax, ay: m.ay } : { ax: m.ax, ay: m.ay };
+}
+
+// ---------- 10) 매크로 포즈(기존 v7.7 함수 감싸기) — 돌진·내려찍기 체중감 추가 ----------
+function v57RaidPoseExtras(e, bp, rc, t) {
+  const vx = v77RaidPoseExtras(e, bp, rc, t);
+  const now = v78Now();
+  const sk = v78StrikeEmph(e, now);
+  if (sk > 0.001) {
+    vx.oy += 5.5 * sk;
+    vx.sx = (vx.sx || 1) * (1 + 0.05 * sk);
+    vx.sy = (vx.sy || 1) * (1 - 0.04 * sk);
+    vx.rot = (vx.rot || 0) + Math.sin(now * 42) * 0.006 * sk;
+  }
+  return vx;
+}
+function bossAnimPose(e) {
+  const bp = v77BossAnimPose(e);
+  if (e && e.kind === 'boss') {
+    const now = v78Now();
+    const sk = v78StrikeEmph(e, now);
+    if (sk > 0.001) {
+      const face = (e.face < 0) ? -1 : 1;
+      bp.ox = Math.round((bp.ox + face * 9 * sk) * 100) / 100;
+      bp.oy = Math.round((bp.oy - 1.5 * sk) * 100) / 100;
+      bp.rot = Math.round((bp.rot + face * 0.075 * sk) * 1000) / 1000;
+      bp.sx = Math.round(bp.sx * (1 + 0.07 * sk) * 1000) / 1000;
+      bp.sy = Math.round(bp.sy * (1 - 0.05 * sk) * 1000) / 1000;
+      bp.lungeK = Math.round(Math.max(bp.lungeK || 0, sk) * 100) / 100;
+    }
+  }
+  return bp;
+}
+
+// ---------- 11) 레이드 보스 렌더 (drawRaidBoss v7.8 — 리그 포즈 캔버스) ----------
+const _v78White = {};
+function v78WhiteOf(key, cv) {
+  if (!_v78White[key]) _v78White[key] = makeWhiteSprite(cv);
+  return _v78White[key];
+}
+function v78RaidPoseOf(e, now) {
+  v78TickBoss(e, now);
+  const id = 'r:' + e.artKey; const cfg = V78_BOSS_CFG[id]; if (!cfg) return null;
+  const st = e.st || 'idle';
+  const sk = now - (e._v78StrikeAt === undefined ? -99 : e._v78StrikeAt);
+  const dur = e._v78StrikeDur || 0.50;
+  if (cfg.rig === 'ignir') {
+    if (v78IsWindState(st)) return { meta: v78IgnPose('wind'), tag: 'wind' };
+    if (e._v78StrikeLive) { const fl = (Math.floor(now * 14) & 1); const tg = fl ? 'fireB' : 'fireA'; return { meta: v78IgnPose(tg), tag: tg }; }
+    if (sk >= dur && sk < dur + 0.6) return { meta: v78IgnPose('rec'), tag: 'rec' };
+    return { meta: null, tag: 'idle' };
+  }
+  if (v78IsWindState(st)) {
+    const k = e._v78WindK === undefined ? v78WindK(e) : e._v78WindK;
+    const lv = k < 0.35 ? 0.30 : k < 0.72 ? 0.65 : 1.0;
+    return { meta: v78GenericPose(id, lv), tag: 'w' + Math.round(lv * 100) };
+  }
+  if (e._v78StrikeLive) return { meta: v78StrikeFrameMeta(id), tag: 'strike' };
+  if (sk >= dur && sk < dur + 0.5) return { meta: v78GenericPose(id, 0.30), tag: 'w30' };
+  return { meta: null, tag: 'idle' };
+}
+function drawRaidBoss(ctx) {
+  const b = G.boss;
+  if (!b || b.dead || !b.raidBoss) return;
+  const rc = raidBossRect(b.artKey);
+  if (!rc) return;
+  const t = G.t;
+  const d = (typeof V76_RAID_FRAMES !== 'undefined') ? V76_RAID_FRAMES[b.artKey] : null;
+  const S = (d && d.scale) ? d.scale : 2.25;
+  const pr = v78RaidPoseOf(b, t);
+  let cv = null, pax = 0, pay = 0, wit = null;
+  if (pr && pr.meta) { cv = pr.meta.cv; pax = pr.meta.ax; pay = pr.meta.ay; wit = b.artKey + '|' + pr.tag; }
+  else {
+    const fr = (typeof raidBossFrameOf === 'function') ? raidBossFrameOf(b) : 0;
+    cv = raidBossArtFrameCanvas(b.artKey, fr);
+    if (cv) { pax = cv.width / 2; pay = cv.height; wit = b.artKey + '|f' + fr; }
+  }
+  if (!cv) return;
+  const bp = bossAnimPose(b);
+  if (typeof v57RaidPoseExtras === 'function') {
+    const vx = v57RaidPoseExtras(b, bp, rc, t);
+    if (vx) { bp.ox += vx.ox; bp.oy += vx.oy; bp.rot += vx.rot; bp.sx *= vx.sx; bp.sy *= vx.sy; }
+  }
+  if (typeof v57DrawRaidGroundFx === 'function') v57DrawRaidGroundFx(ctx, b, rc, t);
+  let alpha = 1, enterOy = 0, sc = 1;
+  const enterDur = Math.max(0.3, b.telDur || 0.9);
+  if (b.st === 'enter') {
+    const k = clamp(1 - b.stT / enterDur, 0, 1);
+    alpha = 0.25 + 0.75 * k; enterOy = Math.round((1 - easeOutCubic(k)) * 26); sc = 0.94 + 0.06 * easeOutCubic(k);
+  }
+  let diveX = 0, diveY = 0;
+  if (bp.diveK > 0) {
+    const tx = (b.diveX !== undefined ? b.diveX : rc.cx), ty = (b.diveY !== undefined ? b.diveY : rc.bottom);
+    diveX = (tx - rc.cx) * 0.55 * bp.diveK;
+    diveY = Math.max(0, (ty - rc.bottom)) * 0.55 * bp.diveK + 10 * bp.diveK;
+    sc *= 1 + 0.08 * bp.diveK;
+  }
+  sc *= bp.sx;
+  const scY = sc * bp.sy;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(rc.cx + bp.ox + diveX, rc.bottom + enterOy + bp.oy + diveY);
+  ctx.rotate(bp.rot);
+  ctx.scale(sc, scY);
+  ctx.imageSmoothingEnabled = false;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const gr0 = rc.w * (0.62 + 0.08 * bp.glow + 0.14 * bp.pulseK);
+  const glow = ctx.createRadialGradient(0, -rc.h * 0.45, 8, 0, -rc.h * 0.45, gr0);
+  glow.addColorStop(0, (b.bossColor || '#ff5a3c') + '55');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(0, -rc.h * 0.45, gr0, 0, Math.PI * 2); ctx.fill();
+  if (bp.glow > 0.02) {
+    ctx.globalAlpha = alpha * Math.min(0.68, 0.6 * bp.glow);
+    const g2 = ctx.createRadialGradient(0, -rc.h * 0.5, 4, 0, -rc.h * 0.5, rc.w * 0.5);
+    g2.addColorStop(0, (b.bossColor || '#ff5a3c') + 'ee'); g2.addColorStop(0.6, (b.bossColor || '#ff5a3c') + '44'); g2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(0, -rc.h * 0.5, rc.w * 0.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  ctx.drawImage(cv, -Math.round(pax * S), -Math.round(pay * S), Math.round(cv.width * S), Math.round(cv.height * S));
+  if (bp.flashK > 0.02) {
+    const wcv = v78WhiteOf(wit, cv);
+    if (wcv) { ctx.save(); ctx.globalAlpha = alpha * Math.min(0.92, bp.flashK * 0.8); ctx.drawImage(wcv, -Math.round(pax * S), -Math.round(pay * S), Math.round(cv.width * S), Math.round(cv.height * S)); ctx.restore(); }
+  }
+  if (b.phase >= 2) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.12 + 0.08 * Math.sin(t * 7);
+    ctx.fillStyle = '#ff3b2e';
+    ctx.beginPath(); ctx.ellipse(0, -rc.h * 0.5, rc.w * 0.46, rc.h * 0.46, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  if (bp.pulseK > 0.02) {
+    const pk = 1 - bp.pulseK;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = alpha * (1 - pk) * 0.95;
+    ctx.strokeStyle = b.bossColor || '#ff5a3c'; ctx.lineWidth = 5 * (1 - pk) + 1.5;
+    ctx.beginPath(); ctx.ellipse(0, -rc.h * 0.5, rc.w * (0.42 + pk * 0.5), rc.h * (0.45 + pk * 0.5), 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(0, -rc.h * 0.5, rc.w * (0.36 + pk * 0.5), rc.h * (0.39 + pk * 0.5), 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  if (typeof v57DrawRaidOverlayFx === 'function') v57DrawRaidOverlayFx(ctx, b, rc, bp, t);
+  if ((b.roarT || 0) > 0.05) {
+    ctx.save();
+    ctx.globalAlpha = alpha * Math.min(1, (b.roarT || 0) / 0.25);
+    ctx.font = 'bold 13px "Galmuri11", "Pretendard", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.lineWidth = 4; ctx.strokeStyle = '#0a0716'; ctx.strokeText(b.phase >= 3 ? '2차 격노!!' : '격노!', 0, -rc.h - 8);
+    ctx.fillStyle = '#ff5a3c'; ctx.fillText(b.phase >= 3 ? '2차 격노!!' : '격노!', 0, -rc.h - 8);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// =====================================================================
+// 13) 2.5D 도트 FX 프리미티브 (월드 px · 칼각 경계 · 블러 없음)
+// =====================================================================
+function v78DotEllipse(ctx, cx, cy, rx, ry, col, alpha, step) {
+  if (rx < 0.6 || ry < 0.5 || alpha <= 0.01) return;
+  step = step || (rx > 9 ? 2 : 1);
+  ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1); ctx.fillStyle = col;
+  const cxr = Math.round(cx), cyr = Math.round(cy);
+  for (let y = -Math.floor(ry); y < ry; y += step) {
+    const yy = y + step * 0.5;
+    const t = 1 - (yy * yy) / (ry * ry); if (t <= 0) continue;
+    const hw = Math.sqrt(t) * rx;
+    const x0 = Math.round(cxr - hw), x1 = Math.round(cxr + hw);
+    if (x1 > x0) ctx.fillRect(x0, cyr + y, x1 - x0, step);
+  }
+  ctx.restore();
+}
+// pal: [[color, frac(0..1 반지름 비율)], ...] 바깥→안쪽
+function v78Blob(ctx, cx, cy, rx, ry, pal, alpha, seed) {
+  if (rx < 1 || alpha <= 0.01) return;
+  for (let i = 0; i < pal.length; i++) {
+    const f = pal[i][1];
+    const jx = seed ? (v78Hash2(i, seed, 7) - 0.5) * 3.0 : 0, jy = seed ? (v78Hash2(i, seed, 13) - 0.5) * 2.4 : 0;
+    v78DotEllipse(ctx, cx + jx * (1 - f), cy + jy * (1 - f), Math.max(0.8, rx * f), Math.max(0.6, ry * f), pal[i][0], alpha, rx * f > 10 ? 2 : 1);
+  }
+}
+function v78RingBand(ctx, cx, cy, rx, ry, thick, col, alpha) {
+  if (rx <= 1.2 || thick < 0.6 || alpha <= 0.01) return;
+  ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1); ctx.fillStyle = col;
+  const iy = Math.max(0.01, ry - thick), ix = Math.max(0.01, rx - thick);
+  const cxr = Math.round(cx), cyr = Math.round(cy);
+  for (let y = -Math.ceil(ry); y <= Math.ceil(ry); y++) {
+    const to = 1 - (y * y) / (ry * ry); if (to <= 0) continue;
+    const xo = Math.sqrt(to) * rx;
+    const ti = 1 - (y * y) / (iy * iy);
+    const xi = ti > 0 ? Math.sqrt(ti) * ix : 0;
+    const w = Math.max(1, Math.round(xo - xi));
+    ctx.fillRect(Math.round(cxr - xo), cyr + y, w, 1);
+    ctx.fillRect(Math.round(cxr + xi), cyr + y, w, 1);
+  }
+  ctx.restore();
+}
+function v78Ring(ctx, cx, cy, rx, ry, thick, ringPal, alpha) {
+  for (let i = 0; i < ringPal.length; i++) {
+    const t = thick * ringPal[i][1];
+    if (t < 0.8) continue;
+    v78RingBand(ctx, cx, cy, rx, ry, t, ringPal[i][0], alpha);
+  }
+}
+// 초승달 참격 — 원호를 따라 2~4px 도트 블록을 찍어 계단 팔레트 밴드로 만든다 (안티앨리어싱 0)
+function v78Crescent(ctx, cx, cy, rx, ry, thick, a0, a1, alpha, pal, taper, rot) {
+  if (alpha <= 0.01 || thick < 0.8 || rx < 2) return;
+  taper = taper === undefined ? 0.85 : taper;
+  const span = Math.abs(a1 - a0);
+  const steps = Math.max(10, Math.round(span * rx * 0.16));
+  ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1);
+  const cr = Math.cos(rot || 0), sr = Math.sin(rot || 0);
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps, a = a0 + (a1 - a0) * u;
+    const th = thick * (1 - taper * Math.pow(Math.abs(u - 0.5) * 2, 2.4));
+    if (th < 0.8) continue;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    for (let k = 0; k < pal.length; k++) {
+      const f = pal[k][1];
+      const rr = 1 - (th / Math.max(ry, 1)) * (1 - f);
+      if (rr <= 0.05) continue;
+      const ex = ca * rx * rr, ey = sa * ry * rr;
+      const px = cx + ex * cr - ey * sr, py = cy + ex * sr + ey * cr;
+      const s = Math.max(1, Math.round((k >= pal.length - 2 ? 0.28 : 0.42) * th));
+      ctx.fillStyle = pal[k][0];
+      ctx.fillRect(Math.round(px - s / 2), Math.round(py - s / 2), s, s);
+    }
+  }
+  ctx.restore();
+}
+function v78Star4(ctx, x, y, r, col, alpha) {
+  r = Math.round(r); if (r < 1 || alpha <= 0.01) return;
+  ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1); ctx.fillStyle = col;
+  const xr = Math.round(x), yr = Math.round(y);
+  ctx.fillRect(xr - r, yr - 1, r * 2 + 2, 2); ctx.fillRect(xr - 1, yr - r, 2, r * 2 + 2);
+  ctx.fillRect(xr - 1, yr - 1, 2, 2);
+  ctx.restore();
+}
+function v78Cracks(ctx, cx, cy, n, len, seed, alpha, prog, squash, darkCol, glowCol, thick) {
+  if (alpha <= 0.01 || prog <= 0) return;
+  ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1);
+  thick = thick || 2;
+  for (let i = 0; i < n; i++) {
+    const ang = (i / n) * Math.PI * 2 + v78Hash2(i, seed, 3) * 0.9;
+    const L = len * (0.55 + 0.45 * v78Hash2(i, seed, 11));
+    const steps = Math.max(2, Math.round(L * prog));
+    const dx = Math.cos(ang), dy = Math.sin(ang) * squash, nx = -Math.sin(ang), ny = Math.cos(ang) * squash;
+    for (let s = 0; s <= steps; s++) {
+      const wob = (v78Hash2(i * 31 + s, seed, 5) - 0.5) * 3.2;
+      const px = Math.round(cx + dx * s + nx * wob), py = Math.round(cy + dy * s + ny * wob);
+      if (s % 2 === 0) { ctx.fillStyle = darkCol; ctx.fillRect(px - 1, py, thick, 1); }
+      if (glowCol && s % 3 !== 0) { ctx.fillStyle = glowCol; ctx.fillRect(px, py, 1, 1); }
+    }
+  }
+  ctx.restore();
+}
+function v78Embers(ctx, cx, cy, n, seed, age, life, speed, spread, gravity, colors, size, alpha) {
+  if (age <= 0 || alpha <= 0.01) return;
+  ctx.save();
+  for (let i = 0; i < n; i++) {
+    const h1 = v78Hash2(i, seed, 1), h2 = v78Hash2(i, seed, 2), h4 = v78Hash2(i, seed, 4);
+    const delay = h4 * 0.14;
+    const a = age - delay; if (a <= 0 || a > life) continue;
+    const ang = -Math.PI / 2 + (h1 - 0.5) * 2 * spread;
+    const sp = speed * (0.35 + 0.65 * h2);
+    const px = cx + Math.cos(ang) * sp * a, py = cy + Math.sin(ang) * sp * a * 0.72 + 0.5 * gravity * a * a;
+    const al = alpha * Math.pow(1 - a / life, 0.6);
+    if (al <= 0.02) continue;
+    ctx.globalAlpha = clamp(al, 0, 1); ctx.fillStyle = colors[i % colors.length];
+    const s = size + (i % 4 === 0 ? 1 : 0);
+    ctx.fillRect(Math.round(px), Math.round(py), s, s);
+  }
+  ctx.restore();
+}
+function v78Debris(ctx, cx, cy, n, seed, u, spread, alpha, colors) {
+  if (u <= 0 || u > 1 || alpha <= 0.01) return;
+  ctx.save();
+  for (let i = 0; i < n; i++) {
+    const h1 = v78Hash2(i, seed, 21), h2 = v78Hash2(i, seed, 22);
+    const ang = -Math.PI * (0.10 + 0.80 * h1);
+    const sp = (26 + 34 * h2) * spread;
+    const px = cx + Math.cos(ang) * sp * u, py = cy + Math.sin(ang) * sp * u + 62 * u * u;
+    const al = alpha * Math.pow(1 - u, 0.6); if (al <= 0.02) continue;
+    const sz = (i % 3) ? 2 : 3;
+    ctx.globalAlpha = clamp(al, 0, 1); ctx.fillStyle = colors[i % colors.length];
+    ctx.fillRect(Math.round(px), Math.round(py), sz, sz);
+    ctx.fillStyle = '#8a9a96'; ctx.fillRect(Math.round(px), Math.round(py), Math.max(1, sz - 1), 1);
+  }
+  ctx.restore();
+}
+function v78Smoke(ctx, cx, cy, n, seed, u, rise, r0, alpha, cols) {
+  if (u <= 0 || u > 1 || alpha <= 0.01) return;
+  for (let i = 0; i < n; i++) {
+    const h1 = v78Hash2(i, seed, 31), h2 = v78Hash2(i, seed, 32), h3 = v78Hash2(i, seed, 33);
+    const ox = (h1 * 2 - 1) * 22;
+    const oy = -rise * h3 - 10 * u;
+    const rr = r0 * (0.7 + 0.5 * h3) * (0.6 + 0.7 * u);
+    const al = alpha * Math.pow(1 - u, 1.1) * (0.55 + 0.45 * h3);
+    if (al <= 0.02) continue;
+    const x = cx + ox * (0.5 + 0.5 * u) + Math.sin(u * 4 + i) * 3, y = cy + oy * (0.35 + 0.65 * u);
+    v78DotEllipse(ctx, x, y, rr, rr * 0.85, cols[0], al * 0.8, 2);
+    v78DotEllipse(ctx, x - rr * 0.1, y - rr * 0.15, rr * 0.62, rr * 0.5, cols[1], al * 0.7, 1);
+  }
+}
+function v78Beam(ctx, x0, y0, ang, len, wid, p, pal, alpha) {
+  const g = v78EaseOut(clamp(p / 0.22, 0, 1));
+  const fade = clamp((1 - p) / 0.35, 0, 1);
+  const L = len * g; if (L < 4 || fade <= 0.01) return;
+  ctx.save(); ctx.translate(Math.round(x0), Math.round(y0)); ctx.rotate(ang);
+  const layers = [[wid, pal.beam, 0.55], [wid * 0.55, pal.hot, 0.7], [wid * 0.22, '#ffffff', 0.95]];
+  for (let li = 0; li < layers.length; li++) {
+    const w = layers[li][0] * (0.55 + 0.45 * Math.sin(clamp(p * 2.2, 0, 1) * Math.PI / 2));
+    ctx.globalAlpha = clamp(alpha * fade * layers[li][2], 0, 1); ctx.fillStyle = layers[li][1];
+    for (let s = 0; s < L; s += 5) {
+      const t = s / Math.max(1, L);
+      const prof = Math.pow(Math.sin(Math.min(1, t * 1.06) * Math.PI * 0.94 + 0.08), 0.55);
+      const jit = 0.82 + 0.36 * v78Hash2(Math.floor(s / 5), Math.floor(p * 29), 77);
+      const hw = Math.max(1, w * prof * jit);
+      ctx.fillRect(s, -hw, 5, hw * 2);
+    }
+  }
+  ctx.restore();
+}
+function v78PillarDraw(ctx, cx, baseY, h, t, seed, w, pal, alpha) {
+  if (h <= 2 || alpha <= 0.01) return;
+  const fl = 0.9 + 0.1 * Math.sin(seed * 3.1 + t * 14);
+  v78Blob(ctx, cx, baseY + 1, w * 1.7, w * 0.62, pal.blob, alpha * 0.95, seed + 3);
+  const n = 3;
+  for (let i = 0; i < n; i++) {
+    const f = (i + 0.6) / (n + 0.4);
+    const by = baseY - h * f * 0.78;
+    const rx = w * (0.62 + 0.30 * Math.sin(f * Math.PI)) * fl, ry = Math.max(2, h * 0.20);
+    v78Blob(ctx, cx + Math.sin(seed + i * 1.7 + t * 9) * 1.2, by, rx, ry, pal.blob, alpha * 0.94, seed + 11 + i + (Math.floor(t * 12) % 2) * 3);
+  }
+  v78Blob(ctx, cx, baseY - h * 0.92, w * 1.25 * fl, Math.max(3, w * 0.78), pal.blob, alpha * 0.95, seed + 23 + (Math.floor(t * 12) % 2));
+  if (h > 8) v78Blob(ctx, cx, baseY - h * 0.42, Math.max(1.6, w * 0.30), Math.max(2.2, h * 0.36), pal.core, alpha, seed + 37);
+}
+// 브레스 콘 스프라이트 (1/2 해상도 도트 블록 · LRU 캐시) — 필드 노이즈 평가 → 11단 팔레트 밴드
+const V78_CONE_CS = 2;
+const _v78ConeCache = {}; const _v78ConeOrder = [];
+function v78ConeSprite(palKey, L, w0, w1, reach, widen, frame) {
+  const rq = Math.round(clamp(reach, 0, 1) * 25) / 25, wq = Math.round(clamp(widen, 0, 1.2) * 12) / 12;
+  const ck = palKey + '|' + Math.round(L) + '|' + Math.round(w0 * 10) + '|' + Math.round(w1) + '|' + rq + '|' + wq + '|' + (frame % 3);
+  if (_v78ConeCache[ck]) return _v78ConeCache[ck];
+  const pal = V78_PAL[palKey] || V78_PAL.fire;
+  const CS = V78_CONE_CS;
+  const uStart = -10, uEnd = L + 26, vHalf = w1 + 22;
+  const cw = Math.ceil((uEnd - uStart) / CS), ch = Math.ceil((2 * vHalf) / CS);
+  const cv = v78NewCv(cw, ch); const c = cv.getContext('2d'); const img = c.createImageData(cw, ch); const o = img.data;
+  const W1 = Math.max(1, w1 * widen);
+  const hd = clamp(0.16 + 0.10 * widen, 0.12, 0.4);
+  const bands = pal.bands;
+  const f3 = frame % 3, f2 = frame % 2;
+  if (rq > 0.02) {
+    for (let j = 0; j < ch; j++) {
+      const v = -vHalf + j * CS + CS * 0.5;
+      for (let i = 0; i < cw; i++) {
+        const u = uStart + i * CS + CS * 0.5;
+        const uc = clamp(u / L, 0, 1);
+        const half = w0 + (W1 - w0) * Math.pow(uc, 1.2);
+        const rv = Math.abs(v) / Math.max(half, 1e-3);
+        if (rv >= 1.08) continue;
+        const headf = clamp(1 - (u / L - rq) / hd, 0, 1);
+        if (headf <= 0.01) continue;
+        const nf = v78Noise(u / 9 + 31, v / 9 + 17, 101 + f3), nf2 = v78Noise(u / 15 + 5, v / 15 + 9, 202 + f2);
+        const core = 1 - rv;
+        const field = (core * 1.02 + 0.20 * nf + 0.09 * nf2 - 0.10 * uc + 0.05 * (1 - uc)) * headf;
+        if (field <= 0.012) continue;
+        let col = null;
+        for (let b = bands.length - 1; b >= 0; b--) { if (field >= bands[b][0]) { col = bands[b][1]; break; } }
+        if (!col) continue;
+        col = col.replace('#', '');
+        const k = (j * cw + i) * 4;
+        o[k] = parseInt(col.slice(0, 2), 16); o[k + 1] = parseInt(col.slice(2, 4), 16); o[k + 2] = parseInt(col.slice(4, 6), 16);
+        o[k + 3] = Math.round((field >= 0.95 ? 0.74 : 0.94) * 255);
+      }
+    }
+  }
+  c.putImageData(img, 0, 0);
+  const rec = { cv: cv, uStart: uStart, vHalf: vHalf, cw: cw, ch: ch, L: L, w1: w1 };
+  _v78ConeCache[ck] = rec; _v78ConeOrder.push(ck);
+  if (_v78ConeOrder.length > 40) { const old = _v78ConeOrder.shift(); delete _v78ConeCache[old]; }
+  return rec;
+}
+
+// =====================================================================
+// 14) FX 이벤트 큐 · 발동 트리거 (보스 상태 전이만 읽는다 — 새 상태 없음)
+// =====================================================================
+const V78_FX = [];
+let _v78FxSeq = 0;
+function v78FxPush(o) { if (o.t0 === undefined) o.t0 = v78Now(); o._id = ++_v78FxSeq; V78_FX.push(o); if (V78_FX.length > 90) V78_FX.shift(); return o; }
+const V78_CRES = {
+  crimson: [['#2a0614', 1.00], ['#6e0e22', 0.93], ['#b81a2c', 0.82], ['#f0302e', 0.64], ['#ff6a2e', 0.44], ['#ffb23c', 0.26], ['#ffe98c', 0.11]],
+  gold: [['#3a2410', 1.00], ['#845416', 0.93], ['#b0781a', 0.82], ['#e09a22', 0.64], ['#ffb82e', 0.44], ['#ffd04a', 0.26], ['#fff0a8', 0.11]],
+  void: [['#140a26', 1.00], ['#3a1c6a', 0.93], ['#522a98', 0.82], ['#6e3cc8', 0.64], ['#8f52f0', 0.44], ['#b26bff', 0.26], ['#e6c8ff', 0.11]],
+  fire: [['#3a0c08', 1.00], ['#8f2018', 0.93], ['#c9311b', 0.82], ['#f04a1e', 0.64], ['#ff7a2e', 0.44], ['#ffb23c', 0.26], ['#ffe98c', 0.11]],
+  ice: [['#0c1e3a', 1.00], ['#1c4884', 0.93], ['#2664b4', 0.82], ['#3488d8', 0.64], ['#5eb4f0', 0.44], ['#9be7ff', 0.26], ['#eefaff', 0.11]],
+  crypt: [['#08140e', 1.00], ['#18422c', 0.93], ['#20603a', 0.82], ['#2c8a4a', 0.64], ['#46b85e', 0.44], ['#8cff4a', 0.26], ['#dcffc0', 0.11]],
+  steel: [['#141c26', 1.00], ['#2a4058', 0.93], ['#385878', 0.82], ['#4a7498', 0.64], ['#6a98b8', 0.44], ['#a8c8e8', 0.26], ['#d8ecff', 0.11]],
+  poison: [['#081408', 1.00], ['#1c4016', 0.93], ['#2a5e1e', 0.82], ['#3c8428', 0.64], ['#56b032', 0.44], ['#8cff4a', 0.26], ['#dcffb4', 0.11]],
+  storm: [['#061420', 1.00], ['#123650', 0.93], ['#1a5078', 0.82], ['#2470a4', 0.64], ['#3a98d4', 0.44], ['#7fe0ff', 0.26], ['#d0f6ff', 0.11]],
+  clock: [['#1c1828', 1.00], ['#44365e', 0.93], ['#5e4a82', 0.82], ['#7e64a8', 0.64], ['#a085c8', 0.44], ['#e8cc7a', 0.26], ['#fff2b8', 0.11]]
+};
+function v78CresOf(fam) { return V78_CRES[fam] || V78_CRES.fire; }
+
+function v78BossGeo(e, now) {
+  const id = v78IdOf(e); if (!id) return null;
+  const cfg = V78_BOSS_CFG[id];
+  let wx, wy, sc, rot;
+  if (e.raidBoss) {
+    const rc = (typeof raidBossRect === 'function') ? raidBossRect(e.artKey) : null; if (!rc) return null;
+    const d = (typeof V76_RAID_FRAMES !== 'undefined') ? V76_RAID_FRAMES[e.artKey] : null; const S = (d && d.scale) ? d.scale : 2.25;
+    const bp = bossAnimPose(e); const vx = (typeof v57RaidPoseExtras === 'function') ? v57RaidPoseExtras(e, bp, rc, now) : null;
+    const sx = bp.sx * (vx ? vx.sx : 1), sy = bp.sy * (vx ? vx.sy : 1);
+    wx = rc.cx + bp.ox + (vx ? vx.ox : 0); wy = rc.bottom + bp.oy + (vx ? vx.oy : 0); rot = bp.rot + (vx ? vx.rot : 0); sc = S * (sx + sy) / 2;
+  } else {
+    const bp = bossAnimPose(e); const rsc = (typeof enemyRenderScale === 'function') ? enemyRenderScale(e) : 1;
+    wx = e.x + bp.ox; wy = e.y + e.r; rot = bp.rot; sc = rsc * (bp.sx + bp.sy) / 2;
+  }
+  const cr = Math.cos(rot), sr = Math.sin(rot);
+  const pt = function (o) { const lx = o[0] * sc, ly = o[1] * sc; return { x: wx + lx * cr - ly * sr, y: wy + lx * sr + ly * cr }; };
+  const off = cfg.off || {};
+  return {
+    id: id, cfg: cfg, wx: wx, wy: wy, sc: sc, rot: rot,
+    eye: off.eye ? pt(off.eye) : { x: wx, y: wy - 40 },
+    mouth: off.mouth ? pt(off.mouth) : { x: wx, y: wy - 28 },
+    chest: off.chest ? pt(off.chest) : { x: wx, y: wy - 18 }
+  };
+}
+function v78TargetPoint(e) {
+  const P = (typeof G !== 'undefined' && G) ? G.player : null;
+  if (P) return { x: clamp(P.x, IN_X0 + 26, IN_X1 - 26), y: clamp(P.y + 2, IN_Y0 + 30, IN_Y1 - 16) };
+  return { x: e.x, y: clamp(e.y + 70, IN_Y0 + 30, IN_Y1 - 20) };
+}
+function v78FxSlam(e, now) {
+  const cfg = v78CfgOf(e); if (!cfg) return;
+  const fam = V78_PAL[cfg.fam] ? cfg.fam : 'fire'; const fx = cfg.fx || 1;
+  const x = (e.diveX !== undefined) ? e.diveX : v78TargetPoint(e).x, y = (e.diveY !== undefined) ? e.diveY : v78TargetPoint(e).y;
+  v78FxPush({ kind: 'flash', t0: now, dur: 0.13 });
+  v78FxPush({ kind: 'burst', t0: now, dur: 0.62, x: x, y: y, rx: 74 * fx, ry: 31 * fx, palKey: fam, waves: 2, embers: true, cracks: true, clen: 54 * fx, debris: true, big: true });
+  v78FxPush({ kind: 'embers', t0: now, dur: 0.8, x: x, y: y - 4, n: 20, seed: 29, speed: 64 * fx, spread: 1.25, gravity: 50, palKey: fam, size: 2 });
+  v78FxPush({ kind: 'smoke', t0: now + 0.1, dur: 0.75, x: x, y: y - 4, n: 5, seed: 41, rise: 32 * fx, r0: 7 * fx, palKey: fam });
+  if (typeof addShake === 'function') addShake(cfg.shake || 4.5);
+}
+function v78FxStrike(e, cause, windSt, now) {
+  const cfg = v78CfgOf(e); if (!cfg) return;
+  const fam = V78_PAL[cfg.fam] ? cfg.fam : 'fire'; const pal = V78_PAL[fam]; const fx = cfg.fx || 1;
+  const geo = v78BossGeo(e, now); if (!geo) return;
+  let kind = cfg.strike || 'slash';
+  const ws = windSt || '';
+  if (ws === 'fanTel' || ws === 'v70breathTel') kind = 'cone';
+  else if (ws === 'v57sweepTel' || ws === 'v57sweepFire') kind = 'sweep';
+  else if (ws === 'v57spikeTel') kind = 'spikes';
+  else if (ws === 'v57voidTel' || ws === 'v57meteorTel' || ws === 'crossfreezeTel' || ws === 'v70blizTel' || ws === 'v70collapseTel' || ws === 'v70bellTel') kind = 'burst';
+  else if (ws === 'diveTel') kind = 'slam';
+  else if (ws === 'safeTel') kind = 'safe';
+  v78FxPush({ kind: 'flash', t0: now, dur: 0.13 });
+  if (typeof addShake === 'function') addShake(cfg.shake || 3.5);
+  const tp = v78TargetPoint(e);
+  const dur = e.raidBoss ? 0.55 : 0.46;
+  if (kind === 'cone') {
+    const mx = geo.mouth.x, my = geo.mouth.y;
+    let dx = tp.x - mx, dy = tp.y - my;
+    if (Math.hypot(dx, dy) < 34) { dy = 60; if (Math.abs(dx) < 10) dx = 0; }
+    const ang = Math.atan2(dy, dx), dist = Math.hypot(dx, dy);
+    const L = clamp(dist + 14, 90, 270);
+    v78FxPush({ kind: 'cone', t0: now, dur: dur + 0.16, palKey: fam, mx: mx, my: my, ang: ang, L: L, w0: 5 * fx, w1: 56 * fx });
+    for (let i = 0; i < 3; i++) {
+      const oxx = (i - 1) * 46 * fx;
+      v78FxPush({ kind: 'pillar', t0: now + (i === 1 ? 0.14 : 0.04 + i * 0.04), dur: 0.5, x: tp.x + oxx, y: tp.y + 8 - (i === 1 ? 0 : 3), h: (i === 1 ? 64 : 42) * fx, w: (i === 1 ? 8.5 : 6) * fx, palKey: fam, seed: 11 + i });
+    }
+    v78FxPush({ kind: 'burst', t0: now + 0.02, dur: 0.62, x: tp.x, y: tp.y, rx: 76 * fx, ry: 28 * fx, palKey: fam, waves: 2, embers: false, cracks: true, clen: 44 * fx });
+    v78FxPush({ kind: 'embers', t0: now + 0.02, dur: 0.85, x: tp.x, y: tp.y - 4, n: 26, seed: 51, speed: 60 * fx, spread: 1.2, gravity: 40, palKey: fam, size: 2 });
+    v78FxPush({ kind: 'smoke', t0: now + 0.16, dur: 0.8, x: tp.x, y: tp.y - 6, n: 5, seed: 13, rise: 34 * fx, r0: 7 * fx, palKey: fam });
+  } else if (kind === 'sweep') {
+    const ang = (e.aimDir !== undefined) ? e.aimDir : Math.atan2(tp.y - geo.chest.y, tp.x - geo.chest.x);
+    v78FxPush({ kind: 'sweep', t0: now, dur: 0.55, x: geo.chest.x, y: geo.chest.y, ang: ang, len: 330, wid: 26 * fx, palKey: fam });
+    v78FxPush({ kind: 'burst', t0: now + 0.1, dur: 0.6, x: tp.x, y: tp.y, rx: 70 * fx, ry: 28 * fx, palKey: fam, waves: 2, embers: true, cracks: true, clen: 42 * fx });
+  } else if (kind === 'spikes') {
+    for (let i = 0; i < 3; i++) v78FxPush({ kind: 'pillar', t0: now + i * 0.04, dur: 0.5, x: tp.x + (i - 1) * 40 * fx, y: tp.y + (i === 1 ? 0 : 6), h: (i === 1 ? 70 : 48) * fx, w: (i === 1 ? 8 : 6) * fx, palKey: fam, seed: 31 + i });
+    v78FxPush({ kind: 'burst', t0: now, dur: 0.6, x: tp.x, y: tp.y, rx: 78 * fx, ry: 30 * fx, palKey: fam, waves: 2, cracks: true, clen: 40 * fx });
+  } else if (kind === 'slam') {
+    const sx0 = (e.diveX !== undefined) ? e.diveX : tp.x, sy0 = (e.diveY !== undefined) ? e.diveY : tp.y;
+    v78FxPush({ kind: 'burst', t0: now, dur: 0.6, x: sx0, y: sy0, rx: 70 * fx, ry: 30 * fx, palKey: fam, waves: 2, embers: true, cracks: true, clen: 52 * fx, debris: true, big: true });
+    v78FxPush({ kind: 'embers', t0: now, dur: 0.8, x: sx0, y: sy0 - 4, n: 20, seed: 29, speed: 64 * fx, spread: 1.25, gravity: 50, palKey: fam, size: 2 });
+    v78FxPush({ kind: 'smoke', t0: now + 0.1, dur: 0.75, x: sx0, y: sy0 - 4, n: 5, seed: 41, rise: 32 * fx, r0: 7 * fx, palKey: fam });
+  } else if (kind === 'burst') {
+    v78FxPush({ kind: 'burst', t0: now, dur: 0.68, x: tp.x, y: tp.y, rx: 86 * fx, ry: 34 * fx, palKey: fam, waves: 3, embers: true, cracks: true, clen: 48 * fx, orb: true, pillar: (fam === 'ice'), big: true });
+    v78FxPush({ kind: 'embers', t0: now, dur: 0.85, x: tp.x, y: tp.y - 4, n: 26, seed: 77, speed: 54 * fx, spread: 1.6, gravity: -16, palKey: fam, size: 2 });
+  } else if (kind === 'safe') {
+    v78FxPush({ kind: 'burst', t0: now, dur: 0.8, x: 240, y: 190, rx: 214, ry: 98, palKey: fam, waves: 2, embers: true, cracks: false, big: true });
+  } else {
+    // slash / slashx — 2.5D 초승달 참격
+    const ang = Math.atan2(tp.y - geo.chest.y, tp.x - geo.chest.x);
+    const dist = Math.hypot(tp.x - geo.chest.x, tp.y - geo.chest.y);
+    const cx = geo.chest.x + Math.cos(ang) * Math.min(dist * 0.60, 104 * fx), cy = geo.chest.y + Math.sin(ang) * Math.min(dist * 0.60, 104 * fx) + 10;
+    if (kind === 'slashx') {
+      v78FxPush({ kind: 'slash', t0: now + 0.02, dur: 0.36, cx: cx, cy: cy, rx: 90 * fx, ry: 60 * fx, thick: 20 * fx, a0: ang - 0.95, a1: ang + 0.95, rot: -0.48, pal: V78_CRES.gold });
+      v78FxPush({ kind: 'slash', t0: now + 0.05, dur: 0.36, cx: cx, cy: cy, rx: 88 * fx, ry: 58 * fx, thick: 18 * fx, a0: ang - 0.95, a1: ang + 0.95, rot: 0.48, pal: V78_CRES.crimson });
+      v78FxPush({ kind: 'burst', t0: now + 0.04, dur: 0.7, x: tp.x, y: tp.y, rx: 92 * fx, ry: 34 * fx, palKey: fam, waves: 3, embers: true, cracks: true, clen: 50 * fx, pillar: true, big: true });
+    } else if (fam === 'poison' || fam === 'storm') {
+      const nArc = (fam === 'poison') ? 3 : 2;
+      for (let i = 0; i < nArc; i++) {
+        const off = (i - (nArc - 1) / 2) * 0.42;
+        v78FxPush({ kind: 'slash', t0: now + 0.03 + i * 0.02, dur: 0.34, cx: cx, cy: cy, rx: (94 - Math.abs(off) * 18) * fx, ry: 54 * fx, thick: 20 * fx, a0: ang + off - 0.75, a1: ang + off + 0.75, rot: 0, pal: v78CresOf(fam) });
+      }
+      v78FxPush({ kind: 'burst', t0: now + 0.04, dur: 0.6, x: tp.x, y: tp.y + 4, rx: 66 * fx, ry: 25 * fx, palKey: fam, waves: 2, embers: true, cracks: true, clen: 44 * fx, big: false });
+      if (fam === 'poison') v78FxPush({ kind: 'pool', t0: now + 0.05, dur: 0.75, x: tp.x, y: tp.y, rx: 40 * fx, ry: 16 * fx, palKey: fam });
+    } else {
+      v78FxPush({ kind: 'slash', t0: now + 0.03, dur: 0.34, cx: cx, cy: cy, rx: 95 * fx, ry: 56 * fx, thick: 25 * fx, a0: ang - 1.2, a1: ang + 1.2, rot: 0, pal: v78CresOf(fam) });
+      v78FxPush({ kind: 'burst', t0: now + 0.04, dur: 0.58, x: tp.x, y: tp.y + 6, rx: 66 * fx, ry: 25 * fx, palKey: fam, waves: 2, embers: true, cracks: true, clen: 46 * fx, debris: true, big: false });
+    }
+    v78FxPush({ kind: 'embers', t0: now + 0.03, dur: 0.8, x: tp.x, y: tp.y - 2, n: 24, seed: 131, speed: 70 * fx, spread: 1.3, gravity: 46, palKey: fam, size: 2 });
+  }
+}
+
+// =====================================================================
+// 15) FX 그리기 — 지면 레이어 / 상단 레이어
+// =====================================================================
+function v78DrawDottedZone(ctx, zx, zy, rx, ry, k, col, fillCol) {
+  if (k <= 0.02 || rx < 4) return;
+  const rr = v78EaseOut(clamp(k * 1.15, 0, 1));
+  const RX = rx * rr, RY = ry * rr;
+  v78DotEllipse(ctx, zx, zy, RX, RY, fillCol || '#7a1f2a', 0.22 * k, 2);
+  ctx.save();
+  ctx.fillStyle = col || '#ff3b3b'; ctx.globalAlpha = clamp(0.55 + 0.3 * Math.sin(k * 30), 0, 1);
+  const per = Math.max(16, Math.round((RX + RY) * 0.9));
+  for (let i = 0; i < per; i++) {
+    if (i % 2) continue;
+    const a = (i / per) * Math.PI * 2;
+    ctx.fillRect(Math.round(zx + Math.cos(a) * RX) - 1, Math.round(zy + Math.sin(a) * RY) - 1, 2, 2);
+  }
+  ctx.restore();
+  v78Ring(ctx, zx, zy, Math.max(2, RX * k), Math.max(1, RY * k), 2.4, [[col || '#ff3b3b', 1.0], ['#ffd0c8', 0.4]], 0.9);
+}
+function v78WindZoneOf(e, geo) {
+  const cfg = v78CfgOf(e); const fx = (cfg && cfg.fx) || 1;
+  if (e.st === 'diveTel' && e.diveX !== undefined) { const r = (typeof RAID_SLAM_R !== 'undefined' ? RAID_SLAM_R : 38) * (e.raidBoss ? 1.1 : 1); return { x: e.diveX, y: e.diveY, rx: r, ry: r * 0.55 }; }
+  const tp = v78TargetPoint(e);
+  const fk = (cfg && cfg.strike) || 'slash';
+  if (fk === 'cone') return { x: tp.x, y: tp.y, rx: 76 * fx, ry: 28 * fx };
+  if (fk === 'slash' || fk === 'slashx') return { x: tp.x, y: tp.y, rx: 62 * fx, ry: 26 * fx };
+  return { x: tp.x, y: tp.y, rx: 54 * fx, ry: 24 * fx };
+}
+function v78DottedGuide(ctx, x0, y0, x1, y1, alpha, now, pal) {
+  if (alpha <= 0.02) return;
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy); if (L < 8) return;
+  const n = Math.floor(L / 10), ph = Math.floor(now * 12) % 2;
+  ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1); ctx.fillStyle = (pal && pal.hot) || '#ffd0c8';
+  for (let i = 0; i < n; i++) { if ((i + ph) % 2 === 0) continue; const u = (i + 0.5) / n; ctx.fillRect(Math.round(x0 + dx * u), Math.round(y0 + dy * u), 2, 2); }
+  ctx.restore();
+}
+function v78DrawBurstGround(ctx, f, age, pal) {
+  const waves = f.waves || 2, ryRatio = f.ry / Math.max(1, f.rx);
+  for (let w = 0; w < waves; w++) {
+    const dl = w * 0.09, wd = 0.42;
+    const u = (age - dl) / wd; if (u <= 0 || u >= 1) continue;
+    const rx = 12 * (f.big ? 1.6 : 1) + f.rx * v78EaseOut(u);
+    const th = Math.max(2.4, (f.big ? 7.2 : 5.4) * (1 - 0.55 * u));
+    v78Ring(ctx, f.x, f.y, rx, rx * ryRatio, th, pal.ring, 1 - 0.5 * u);
+  }
+  if (f.cracks) {
+    const prog = clamp(age / 0.12, 0, 1);
+    const ca = age < f.dur ? 1 : clamp(1 - (age - f.dur) / 0.35, 0, 1);
+    if (ca > 0.01) {
+      const sa = 0.36 * clamp(1 - age / (f.dur + 0.35), 0, 1);
+      if (sa > 0.01) v78DotEllipse(ctx, f.x, f.y, f.rx * 0.8, f.ry * 0.8, pal.dark, sa, 2);
+      v78Cracks(ctx, f.x, f.y, 10, f.clen || 46, 7, ca, prog, 0.42, pal.dark, pal.crack, 2);
+      if (age < 0.14) v78Cracks(ctx, f.x, f.y, 8, (f.clen || 46) * 0.7, 7, ca * 0.72, prog, 0.42, pal.hot, null, 1);
+    }
+  }
+  if (f.orb) { const oa = clamp(1 - age / 0.4, 0, 1); if (oa > 0.01) v78Blob(ctx, f.x, f.y - 10, 22 * oa + 8, 18 * oa + 6, pal.blob, oa * 0.8, 5); }
+}
+function v78DrawConeTop(ctx, f, age, pal) {
+  const p = age / f.dur; if (p > 1.28) return;
+  const reach = Math.min(1, p / 0.14), widen = 0.5 + 0.5 * Math.min(1, p / 0.2);
+  const fr = Math.floor(age * 15);
+  const sp = v78ConeSprite(f.palKey, f.L, f.w0, f.w1, reach, widen, fr);
+  ctx.save();
+  ctx.globalAlpha = clamp(1 - Math.max(0, (p - 0.82) / 0.4), 0, 1);
+  ctx.translate(Math.round(f.mx), Math.round(f.my)); ctx.rotate(f.ang); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sp.cv, sp.uStart, -sp.vHalf, sp.cw * V78_CONE_CS, sp.ch * V78_CONE_CS);
+  ctx.restore();
+  const ux = Math.cos(f.ang), uy = Math.sin(f.ang), px_ = -uy, py_ = ux;
+  const W1 = Math.max(1, f.w1 * widen);
+  for (let i = 0; i < 4; i++) {
+    const uu = (0.28 + 0.22 * i + 0.05 * Math.sin(fr * 1.7 + i * 2.1)) * reach;
+    if (uu > reach + 0.02) continue;
+    const hw = f.w0 + (W1 - f.w0) * Math.pow(Math.max(0.05, Math.min(1, uu)), 1.2);
+    const vv = Math.sin(fr * 2.3 + i * 1.9) * 0.26 * hw;
+    const cx = f.mx + ux * (uu * f.L) + px_ * vv, cy = f.my + uy * (uu * f.L) + py_ * vv;
+    const rr = hw * (0.36 + 0.10 * Math.sin(fr * 2.0 + i));
+    if (rr < 1.5) continue;
+    v78Blob(ctx, cx, cy, rr, rr * 0.92, pal.blob, 0.94, 31 + (i % 3) + (fr % 2) * 7);
+  }
+  v78Blob(ctx, f.mx + ux * 6, f.my + uy * 6, Math.max(3, f.w0 * 1.5), Math.max(2.4, f.w0 * 1.2), [[pal.hot, 1], ['#ffffff', 0.45]], 0.95, 5);
+  for (let i = 0; i < 14; i++) {
+    if ((i + fr) % 3 === 0) continue;
+    const uu = v78Hash2(i, 777, 1); if (uu > reach) continue;
+    const hw = f.w0 + (W1 - f.w0) * Math.pow(uu, 1.2);
+    const vv = (v78Hash2(i, 777, 2) * 2 - 1) * 0.95 * hw;
+    const bx = f.mx + ux * (uu * f.L) + px_ * vv, by = f.my + uy * (uu * f.L) + py_ * vv;
+    ctx.fillStyle = pal.ember[i % 4];
+    for (let k = 0; k < 3; k++) { ctx.globalAlpha = 0.9 - 0.15 * k; ctx.fillRect(Math.round(bx - ux * k * 2.4), Math.round(by - uy * k * 2.4), 2, 2); }
+  }
+  ctx.globalAlpha = 1;
+}
+function v78DrawWindTop(ctx, e, geo, k, pal, cfg, now) {
+  if (k <= 0.02) return;
+  const flick = 0.9 + 0.1 * Math.sin(now * 17);
+  if (geo.eye) {
+    v78Star4(ctx, geo.eye.x, geo.eye.y, 2 + 5 * k * flick, '#fff2e0', 0.95 * k);
+    v78Star4(ctx, geo.eye.x, geo.eye.y, 1 + 3 * k, pal.hot, 0.9 * k);
+    v78DotEllipse(ctx, geo.eye.x, geo.eye.y, 3 + 5 * k, 2 + 3 * k, pal.main, 0.5 * k, 1);
+  }
+  const ch = geo.chest, mt = geo.mouth;
+  if (!cfg.noCore) {
+    v78DotEllipse(ctx, ch.x, ch.y, (5 + 12 * k) * flick, (5 + 10 * k) * flick, pal.main, 0.42 * k, 1);
+    v78DotEllipse(ctx, ch.x, ch.y, (3 + 7 * k) * flick, (3 + 6 * k) * flick, pal.hot, 0.58 * k, 1);
+    v78Star4(ctx, ch.x, ch.y, 2 + 4 * k, pal.hot, 0.8 * k);
+    v78DotEllipse(ctx, mt.x, mt.y, 3 + 6 * k, 2.5 + 4 * k, pal.main, 0.7 * k, 1);
+    v78DotEllipse(ctx, mt.x, mt.y, 1.5 + 3 * k, 1.5 + 2.5 * k, pal.hot, 0.8 * k, 1);
+  } else {
+    v78DotEllipse(ctx, mt.x, mt.y, 2 + 4 * k, 2 + 3 * k, pal.hot, 0.55 * k, 1);
+    for (let i = 0; i < 4; i++) { const a = i * 1.57 + now * 3.1; v78Star4(ctx, ch.x + Math.cos(a) * (16 + 12 * k), ch.y + Math.sin(a) * (10 + 6 * k), 2 + 2 * k, pal.hot, 0.7 * k); }
+  }
+  const z = v78WindZoneOf(e, geo);
+  if (cfg.strike === 'cone') {
+    if (k > 0.15) {
+      for (let i = 0; i < 10; i++) {
+        const h1 = v78Hash2(i, 909, 1), h2 = v78Hash2(i, 909, 2), h3 = v78Hash2(i, 909, 3);
+        const sx = z.x + Math.cos(h1 * 6.283) * z.rx * Math.sqrt(h2), sy = z.y + Math.sin(h1 * 6.283) * z.ry * Math.sqrt(h2);
+        const ph = (k * 1.6 - h3 * 0.5 + i * 0.07) % 1; if (ph < 0.05 || ph > 0.95) continue;
+        const t = v78Smooth(ph);
+        ctx.globalAlpha = 0.9; ctx.fillStyle = pal.ember[i % 4];
+        ctx.fillRect(Math.round(sx + (mt.x - sx) * t), Math.round(sy + (mt.y - sy) * t), 2, 2);
+      }
+      ctx.globalAlpha = 1;
+    }
+    const rr = v78EaseOut(clamp(k * 1.15, 0, 1));
+    v78DottedGuide(ctx, mt.x, mt.y + 2, z.x - z.rx * 0.86 * rr, z.y + 3, 0.5 * k, now, pal);
+    v78DottedGuide(ctx, mt.x, mt.y + 2, z.x + z.rx * 0.86 * rr, z.y + 3, 0.5 * k, now, pal);
+  } else {
+    v78DottedGuide(ctx, mt.x, mt.y + 2, z.x, z.y, 0.42 * k, now, pal);
+  }
+}
+function v78DrawGroundFx(ctx) {
+  if (typeof G === 'undefined' || !G || !G.enemies) return;
+  const now = v78Now();
+  for (let i = 0; i < G.enemies.length; i++) { const e = G.enemies[i]; if (e && !e.dead && e.kind === 'boss') v78TickBoss(e, now); }
+  for (let i = V78_FX.length - 1; i >= 0; i--) { const f = V78_FX[i]; if (now > f.t0 + (f.dur || 0.5) + 1.05) V78_FX.splice(i, 1); }
+  // 예고 장판 (현재 wind 상태인 보스)
+  for (let i = 0; i < G.enemies.length; i++) {
+    const e = G.enemies[i]; if (!e || e.dead || e.kind !== 'boss' || !v78IsWindState(e.st)) continue;
+    const cfg = v78CfgOf(e); if (!cfg) continue;
+    const geo = v78BossGeo(e, now); if (!geo) continue;
+    const k = e._v78WindK === undefined ? v78WindK(e) : e._v78WindK;
+    const z = v78WindZoneOf(e, geo);
+    v78DrawDottedZone(ctx, z.x, z.y, z.rx, z.ry, k, '#ff3b3b', '#7a1f2a');
+  }
+  for (let i = 0; i < V78_FX.length; i++) {
+    const f = V78_FX[i]; const age = now - f.t0; if (age < 0) continue;
+    const pal = V78_PAL[f.palKey] || V78_PAL.fire;
+    if (f.kind === 'burst') v78DrawBurstGround(ctx, f, age, pal);
+    else if (f.kind === 'pool') { const a = clamp(1 - age / f.dur, 0, 1); v78DotEllipse(ctx, f.x, f.y, f.rx, f.ry, pal.main, 0.3 * a, 2); v78Ring(ctx, f.x, f.y, f.rx, f.ry, 3, [[pal.main, 1.0]], 0.5 * a); }
+  }
+}
+function v78DrawTopFx(ctx) {
+  if (typeof G === 'undefined' || !G || !G.enemies) return;
+  const now = v78Now();
+  // 예고 중 충전 광채·안광·수렴 불티
+  for (let i = 0; i < G.enemies.length; i++) {
+    const e = G.enemies[i]; if (!e || e.dead || e.kind !== 'boss' || !v78IsWindState(e.st)) continue;
+    const cfg = v78CfgOf(e); if (!cfg) continue;
+    const geo = v78BossGeo(e, now); if (!geo) continue;
+    const k = e._v78WindK === undefined ? v78WindK(e) : e._v78WindK;
+    const pal = V78_PAL[cfg.fam] || V78_PAL.fire;
+    v78DrawWindTop(ctx, e, geo, k, pal, cfg, now);
+  }
+  for (let i = 0; i < V78_FX.length; i++) {
+    const f = V78_FX[i]; const age = now - f.t0; if (age < 0) continue;
+    const pal = V78_PAL[f.palKey] || V78_PAL.fire;
+    if (f.kind === 'cone') v78DrawConeTop(ctx, f, age, pal);
+    else if (f.kind === 'slash') {
+      const p = clamp(age / f.dur, 0, 1);
+      if (p >= 1) continue;
+      const du = p, al = clamp(1 - Math.pow(p, 2.2), 0, 1);
+      const rx = f.rx * (0.55 + 0.5 * v78EaseOut(p)), ry = f.ry * (0.55 + 0.5 * v78EaseOut(p)), th = f.thick * (1 - 0.72 * p);
+      v78Crescent(ctx, f.cx, f.cy + 2 * du, rx, ry, th, f.a0, f.a1, al, f.pal, 0.85, f.rot || 0);
+      if (p < 0.34) v78Crescent(ctx, f.cx, f.cy - 3, rx * 1.14, ry * 1.1, Math.max(3, th * 0.28), f.a0 + (f.a1 - f.a0) * 0.12, f.a1 - (f.a1 - f.a0) * 0.12, al * 0.85, f.pal, 0.9, f.rot || 0);
+    } else if (f.kind === 'pillar') {
+      const p = age / f.dur; if (p >= 1) continue;
+      const g = clamp(age / 0.12, 0, 1);
+      const h = f.h * v78EaseOut(g);
+      let al = 1; if (p > 0.62) al = clamp(1 - (p - 0.62) / 0.38, 0, 1);
+      if (al > 0.02) v78PillarDraw(ctx, f.x, f.y, h, age + (f.seed || 0), f.seed || 1, f.w, pal, al);
+    } else if (f.kind === 'burst') {
+      if (age < f.dur + 0.5) {
+        if (f.pillar) v78PillarDraw(ctx, f.x, f.y + 6, 46, age, 5, 6, pal, clamp(1 - age / 0.42, 0, 1));
+        if (f.embers) v78Embers(ctx, f.x, f.y - 2, f.big ? 26 : 18, 51 + (f._id % 17), age, 0.8, f.big ? 66 : 48, 1.3, 44, pal.ember, 2, 0.95);
+        if (f.debris) v78Debris(ctx, f.x, f.y - 4, 12, 29 + (f._id % 11), clamp(age / 0.5, 0, 1), 1.0, 1.0, pal.debris);
+      }
+    } else if (f.kind === 'embers') {
+      const p = age / f.dur; if (p < 1) v78Embers(ctx, f.x, f.y, f.n, f.seed, age, f.dur, f.speed, f.spread, f.gravity, pal.ember, f.size || 2, 0.95);
+    } else if (f.kind === 'smoke') {
+      const p = age / f.dur; if (p < 1) v78Smoke(ctx, f.x, f.y, f.n, f.seed, p, f.rise, f.r0, 0.55, pal.smoke);
+    } else if (f.kind === 'sweep') {
+      const p = age / f.dur; if (p < 1) v78Beam(ctx, f.x, f.y, f.ang, f.len, f.wid, p, pal, 0.95);
+    } else if (f.kind === 'flash') {
+      const p = age / f.dur; if (p < 1) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = age < 0.06 ? 0.19 : 0.055;
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-600, -600, 1800, 1400);
+        ctx.restore();
+      }
+    } else if (f.kind === 'pool') {
+      const p = age / f.dur; if (p < 1) { v78DotEllipse(ctx, f.x, f.y - 4, f.rx * 0.4, f.ry * 0.5, pal.hot, 0.25 * (1 - p), 1); }
+    }
+  }
+}
+
+// =====================================================================
+// 16) 검증용 조회 훅 (const 는 함수로 감싼다 — 70_main 의 __pd 는 이 파트보다 먼저 실행된다)
+// =====================================================================
+function v78GetCfg() { return V78_BOSS_CFG; }
+function v78GetFx() { return V78_FX; }
+function v78GetPoseMeta() { return V78_POSE_META; }
+function v78BkMasksInfo() {
+  const mk = v78BkMasks(); if (!mk) return null;
+  return { armN: mk.armN, swordN: mk.swordN, bodyN: mk.bodyN, PHI0: Math.round(mk.PHI0 * 1000) / 1000, TH0: Math.round(mk.TH0 * 1000) / 1000, W: mk.W, H: mk.H };
+}
+function v78RigInfo() {
+  const o = { poseCount: _v78PoseCount.n, coneCache: Object.keys(_v78ConeCache).length, poseMetaKeys: Object.keys(V78_POSE_META).length, fx: V78_FX.length };
   return o;
 }
 
