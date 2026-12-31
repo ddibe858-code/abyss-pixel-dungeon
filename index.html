@@ -74,8 +74,26 @@
   #btnPotion:active { transform:translateY(1px); }
   #btnPotion:disabled { filter: grayscale(.75) brightness(.62); cursor:default; }
   /* v5.2 — 장비 칩 줄: 한 줄에 다 안 들어가면(반지 이름이 잘리던 문제) 가로 스크롤 대신 다음 줄로 줄바꿈 */
-  #equipRow { display:flex; gap:3px; row-gap:2px; flex-wrap:wrap; max-width:100%; overflow:visible; }
-  #equipRow .eq-chip { flex:0 1 auto; max-width:100%; }
+  /* v7.12 [#94] 상단 HUD 가로 배치 효율화 — 좌: 무기 카드(48px 스프라이트 + 이름·등급 2줄) · 우: 방어구·날개·세트 칩 컴팩트 세로 스택 */
+  #equipRow { display:flex; align-items:flex-start; gap:3px; flex-wrap:nowrap; max-width:100%; overflow:visible; }
+  #weaponChip { flex:0 0 auto; max-width:100%; }
+  .eq-txt { display:inline-flex; align-items:center; gap:2px; min-width:0; }
+  #weaponChip .eq-txt { flex-direction:column; align-items:flex-start; gap:0; line-height:1.15; }
+  #equipSide { flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+  #equipSide .eq-chip { flex:0 0 auto; max-width:100%; padding:0 4px; font-size:9px; gap:2px; line-height:1.25; }
+  #equipSide .eq-chip .itm-dot { width:12px; height:12px; }
+  #equipSide .eq-chip .eq-tier { font-size:7.5px; padding:0 2px; margin-left:1px; }
+  @media (max-width:359px) {
+    #weaponChip .itm-dot { width:32px; height:32px; }
+    #weaponChip { font-size:9px; }
+    #weaponChip .eq-tier { font-size:7px; padding:0 2px; }
+    #equipSide .eq-chip { padding:0 3px; font-size:8.5px; gap:1px; }
+    #equipSide .eq-chip .itm-dot { width:10px; height:10px; }
+    #equipSide .eq-chip .eq-txt { flex-direction:column; align-items:flex-start; gap:0; line-height:1.12; }
+    #equipSide .eq-chip .eq-tier { font-size:7px; padding:0 2px; margin-left:0; }
+    #equipSide #setChip.set-chip { font-size:8px; padding:0 2px; gap:1px; }
+    #equipSide #setChip.set-chip .set-chip-dot { width:6px; height:6px; }
+  }
   .eq-chip {
     display:inline-flex; align-items:center; gap:3px; padding:1px 4px; font-size:10px; line-height:1.25;
     background:rgba(16,11,32,.88); border:2px solid var(--edge); box-shadow: inset 0 0 0 1px var(--rc,#3d3170);
@@ -586,6 +604,17 @@
   .diff-card.locked .dc-sum2 { color:#ff9aa6; font-weight:700; }
   .eq-chip.superlegend { color:#5cf2d6; box-shadow: inset 0 0 0 1px #5cf2d6, 0 0 8px rgba(92,242,214,.55); }
   .eq-tier.superlegend { background: linear-gradient(90deg,#5cf2d6,#d6fff6); color:#063a35; }
+  /* v7.12 [#95] 심연(7) · 초심연(8) 등급 색/오라 — 심연: 짙은 보라-진홍 · 초심연: 흑요석 위 금빛-청록 우주 광택 */
+  .eq-chip.abyss { color:#f3e8ff; box-shadow: inset 0 0 0 1px #a855f7, 0 0 9px rgba(244,63,94,.62), 0 0 16px rgba(168,85,247,.42); }
+  .eq-tier.abyss { background: linear-gradient(90deg,#a855f7,#f43f5e); color:#fff4fb; }
+  .eq-chip.superabyss { color:#d9fbff; box-shadow: inset 0 0 0 1px #22d3ee, 0 0 10px rgba(34,211,238,.66), 0 0 18px rgba(251,191,36,.42); }
+  .eq-tier.superabyss { background: linear-gradient(90deg,#22d3ee,#fbbf24); color:#06202c; }
+  .item-card.abyss, .eu-slot.abyss { border-color:#a855f7; box-shadow: inset 0 0 0 1px #f43f5e, 0 0 18px rgba(168,85,247,.7), 0 3px 0 var(--edge); }
+  .item-card.superabyss, .eu-slot.superabyss { border-color:#22d3ee; box-shadow: inset 0 0 0 1px #fbbf24, 0 0 20px rgba(34,211,238,.75), 0 0 30px rgba(251,191,36,.36), 0 3px 0 var(--edge); }
+  .ic-badge.abyss, .pc-tier.abyss, .eu-tag.abyss { background: linear-gradient(90deg,#a855f7,#f43f5e) !important; color:#fff4fb !important; }
+  .ic-badge.superabyss, .pc-tier.superabyss, .eu-tag.superabyss { background: linear-gradient(90deg,#22d3ee,#fbbf24) !important; color:#06202c !important; }
+  #promoteBanner.abyss { border-color:#a855f7; box-shadow: inset 0 0 0 2px #f43f5e, 0 0 34px rgba(244,63,94,.8), 0 0 60px rgba(168,85,247,.55), 0 4px 0 var(--edge); }
+  #promoteBanner.superabyss { border-color:#22d3ee; box-shadow: inset 0 0 0 2px #fbbf24, 0 0 36px rgba(34,211,238,.85), 0 0 64px rgba(251,191,36,.5), 0 4px 0 var(--edge); }
   .rk-name .rk-tag.diff { background:#5a3a10; color:#ffd7a0; }
   .rk-name .rk-tag.diff.hard { background:#1f4f7a; color:#cfeaff; }
   .rk-name .rk-tag.diff.hell { background:#7a1f2a; color:#ffd0d6; }
@@ -1715,9 +1744,11 @@
         </div>
         <div id="equipRow">
           <span class="eq-chip" id="weaponChip">녹슨 나무검</span>
-          <span class="eq-chip empty" id="armorChip">방어구 없음</span>
-          <span class="eq-chip empty" id="ringChip">날개 없음</span>
-          <span class="eq-chip set-chip" id="setChip" hidden></span>
+          <div id="equipSide">
+            <span class="eq-chip empty" id="armorChip">방어구 없음</span>
+            <span class="eq-chip empty" id="ringChip">날개 없음</span>
+            <span class="eq-chip set-chip" id="setChip" hidden></span>
+          </div>
         </div>
         <div id="passiveRow"></div>
       </div>
@@ -1905,7 +1936,7 @@
       <div class="shop-tabs" id="shopTabs">
         <button class="shop-tab on" id="shopTabStats" data-tab="stats">📊 스탯 강화</button>
       </div>
-      <div class="shop-note">골드로 기초 스탯 6종(전 6종 Lv.200 통일 · 체력·공격력·골드 획득은 ∞!)을 강화하고, 장비는 <b>골드</b>로 +0~+100 레벨업 · <b>조각</b>은 등급 진화 전용!<br>장비 조각 누적 → 가방에서 등급 진화: 4 → 12 → 32 → 75 → 160 → 320개 (일반→희귀→영웅→전설→초전설→신화→초신화) · 등급마다 특수옵션 해금!<br>장비(무기·방어구·날개)는 상점에서 팔지 않아요 — 던전 파밍으로만 획득!</div>
+      <div class="shop-note">골드로 기초 스탯 6종(전 6종 Lv.200 통일 · 체력·공격력·골드 획득은 ∞!)을 강화하고, 장비는 <b>골드</b>로 +0~+100 레벨업 · <b>조각</b>은 등급 진화 전용!<br>장비 조각 누적 → 가방에서 등급 진화: 4 → 12 → 32 → 75 → 160 → 320 → 640 → 1280개 (일반→희귀→영웅→전설→초전설→신화→초신화→심연→초심연) · 등급마다 특수옵션 해금!<br>심연은 <b>어려움 해금</b>, 초심연은 <b>지옥 해금</b> 후 승급할 수 있어요!<br>장비(무기·방어구·날개)는 상점에서 팔지 않아요 — 던전 파밍으로만 획득!</div>
       <div class="shop-souls">🪙 보유 골드 <b id="shopGold">0</b></div>
       <div id="shopList"></div>
       <div id="shopEquipUp" hidden></div>
@@ -6138,11 +6169,28 @@ const RARITY = {
   // v5.9 [N13] 등급 사다리 확장: 전설 → 초전설(청록 백금) → 신화(진홍 골드) → 초신화(프리즘 마젠타)
   superlegend: { key: 'superlegend', name: '초전설', color: '#5cf2d6', color2: '#d6fff6', glow: 'rgba(92,242,214,0.80)', order: 4 },
   mythic: { key: 'mythic', name: '신화', color: '#ff4d8d', color2: '#ffd166', glow: 'rgba(255,77,141,0.78)', order: 5 },
-  supermythic: { key: 'supermythic', name: '초신화', color: '#ff7ae6', color2: '#9ffcff', glow: 'rgba(255,122,230,0.90)', order: 6 }
+  supermythic: { key: 'supermythic', name: '초신화', color: '#ff7ae6', color2: '#9ffcff', glow: 'rgba(255,122,230,0.90)', order: 6 },
+  // v7.12 [#95] 초신화 다음 등급 — 어려움 해금 시 심연(7) · 지옥 해금 시 초심연(8)
+  abyss: { key: 'abyss', name: '심연', color: '#a855f7', color2: '#f43f5e', glow: 'rgba(168,85,247,0.92)', order: 7 },
+  superabyss: { key: 'superabyss', name: '초심연', color: '#22d3ee', color2: '#fbbf24', glow: 'rgba(34,211,238,0.95)', order: 8 }
 };
-// v5.9 [N13] 등급 승급 체인 (7단계): 일반(0) → 희귀(1) → 영웅(2) → 전설(3) → 초전설(4) → 신화(5) → 초신화(6)
+// v5.9 [N13] 등급 승급 체인 → v7.12 [#95] 9단계: 일반(0) → 희귀(1) → 영웅(2) → 전설(3) → 초전설(4) → 신화(5) → 초신화(6) → 심연(7) → 초심연(8)
 //   · 기존 저장(pd_equip_tier)의 4(신화)는 로드 시 5(신화)로 읽어 레벨·등급을 잃지 않는다 (pd_equip_tier_ver 로 구분 · 로드만으로 저장값을 쓰지 않음)
-const RARITY_CHAIN = ['common', 'rare', 'epic', 'legend', 'superlegend', 'mythic', 'supermythic'];
+//   · 심연(7)은 어려움 해금(쉬움 500F 클리어) 후 · 초심연(8)은 지옥 해금(어려움 500F 클리어) 후 승급 가능 (V712_TIER_UNLOCK)
+const RARITY_CHAIN = ['common', 'rare', 'epic', 'legend', 'superlegend', 'mythic', 'supermythic', 'abyss', 'superabyss'];
+// v7.12 [#95] 등급 해금 게이트 — tierUnlocked(7)=어려움 해금 · tierUnlocked(8)=지옥 해금 · 1~6 은 기존대로
+const V712_TIER_UNLOCK = { 7: 'hard', 8: 'hell' };
+function tierUnlockDiff(tier) { return V712_TIER_UNLOCK[tier] || null; }
+function tierUnlocked(tier) {
+  const k = V712_TIER_UNLOCK[tier];
+  if (!k) return true;
+  return (typeof diffUnlocked === 'function') ? !!diffUnlocked(k) : false;
+}
+function tierLockReason(tier) {
+  const k = V712_TIER_UNLOCK[tier];
+  if (!k || tierUnlocked(tier)) return '';
+  return k === 'hard' ? '어려움 해금(쉬움 500층 클리어) 후 승급 가능' : '지옥 해금(어려움 500층 클리어) 후 승급 가능';
+}
 const TIER_VER_KEY = 'pd_equip_tier_ver';
 const TIER_VERSION = '59';
 const tierLegacySaved = (LS.get(TIER_VER_KEY, '') !== TIER_VERSION);   // v5.9 이전 등급 번호(4=신화)로 저장된 상태
@@ -6435,7 +6483,7 @@ const SWING_STYLE = {
 const WING_DEFS = {
   wing_flame: { kind: 'ring', wing: true, id: 'wing_flame', name: '불사조의 날개', icon: '🪶', rarity: 'epic', fxId: 'wing_flame', fxBase: 0.35,
     identity: '불사조의 부활', desc: '런당 1회 부활(체력 40%) + 부활 시 화염 폭발 + 화상 3초',
-    stages: ['부활 시 120px 화염 폭발', '효과 ×1.20', '효과 ×1.40 · 반경 140px', '효과 ×1.60 · 반경 160px · 부활 후 1초 무적'] },
+    stages: ['부활 시 120px 화염 폭발', '효과 ×1.20', '효과 ×1.40 · 반경 140px', '효과 ×1.60 · 반경 160px · 부활 후 1.4초 무적'] },
   wing_frost: { kind: 'ring', wing: true, id: 'wing_frost', name: '빙정익', icon: '❄️', rarity: 'epic', fxId: 'wing_frost', fxBase: 0.30,
     identity: '빙하의 인장', desc: '피격 시 70px 내 적 빙결 (쿨 8초 · 상한 2.5초)',
     stages: ['빙결 지속 ×1.00', '지속 ×1.20', '지속 ×1.40 · 반경 85px', '지속 ×1.60 · 반경 100px · 쿨 6초'] },
@@ -6473,7 +6521,7 @@ const WING_DEFS = {
 const RING_DEFS = WING_DEFS;   // v7.11 — 슬롯(kind:'ring') 이름만 유지 · 정의는 날개 10종 (구 변수명은 별칭)
 
 // ===== v7.11 등급 절대 배율 · 날개 수치 =====
-const V711_TIER_MUL = [1.0, 1.25, 1.5625, 1.953125, 2.441406, 3.051758, 3.814697];   // 1.25^tier (일반 1.00 → 초신화 3.81)
+const V711_TIER_MUL = [1.0, 1.25, 1.5625, 1.953125, 2.441406, 3.051758, 3.814697, 4.768372, 5.960464];   // 1.25^tier (일반 1.00 → 초신화 3.81 → v7.12 심연 4.77 · 초심연 5.96)
 const V711_WING_CORE_ATK = 0.18;          // 모든 날개 공통 코어 공격력 +18% (완만 모드 — 설계 17% → 18%)
 const V711_WING_LV_GAIN = 0.008;          // 코어 강화 성장 ×(1 + 0.8%/Lv)
 const V711_WING_STAGE_MUL = [1.00, 1.20, 1.40, 1.60];   // 4단계: +0 / +20 / +40 / +60+
@@ -6483,7 +6531,7 @@ const V711_ARMOR_TIER_HP = 2.2, V711_ARMOR_DEF_LV = 0.0015, V711_ARMOR_DEF_TIER 
 function v711WingStage(lv) { lv = Math.floor(numOr(lv, 0)); return lv >= 60 ? 3 : lv >= 40 ? 2 : lv >= 20 ? 1 : 0; }
 function v711WingCoreAtk(tier, lv) { return V711_WING_CORE_ATK * V711_TIER_MUL[clamp(Math.floor(numOr(tier, 0)), 0, EQUIP_TIER_MAX)] * (1 + V711_WING_LV_GAIN * clamp(numOr(lv, 0), 0, EQUIP_LV_MAX)); }
 const V711_WING_TABLE = {
-  wing_flame:     { r: [120, 120, 140, 160], inv: [0, 0, 0, 1.0] },                          // 부활 폭발 반경 · 부활 후 무적(초)
+  wing_flame:     { r: [120, 120, 140, 160], inv: [0, 0, 0, 1.4] },                          // 부활 폭발 반경 · 부활 후 무적(초) — 기본 부활 무적 1.4초와 동일(상한)
   wing_frost:     { r: [70, 70, 85, 100], cd: [8, 8, 8, 6] },                                  // 피격 빙결 반경 · 쿨(스테이지4 6초) · 지속 상한 2.5초
   wing_thunder:   { r: [60, 60, 75, 90], shock: [0.5, 0.5, 0.5, 0.8], crit: [0, 0, 0.03, 0.05] },
   wing_shadow:    { thr: [0.30, 0.30, 0.35, 0.40], critDmg: [0, 0, 0.10, 0.15] },              // 처형 기준 HP · 3·4단계 치명타 피해
@@ -6500,10 +6548,11 @@ function v711WingInfo(defOrId, lvIn) {
   const def = (typeof defOrId === 'string') ? WING_DEFS[defOrId] : defOrId;
   if (!def || !def.wing) return null;
   const lv = clamp(Math.floor(numOr(lvIn === undefined ? getEquipLv(def.id) : lvIn, 0)), 0, EQUIP_LV_MAX);
-  const key = def.id + '|' + lv;
+  const tier = getEquipTier(def.id);
+  // v7.12 [v7.11 QA M1] 캐시 키에 tier 포함 — 승급 즉시 전투 스탯·가방 UI 가 새 등급 수치로 갱신된다
+  const key = def.id + '|' + tier + '|' + lv;
   let o = _v711WingInfoCache[key];
   if (o) return o;
-  const tier = getEquipTier(def.id);
   const stage = v711WingStage(lv);
   const tm = V711_TIER_MUL[tier], sm = V711_WING_STAGE_MUL[stage];
   const T = V711_WING_TABLE[def.id] || {};
@@ -6524,6 +6573,8 @@ function v711WingInfo(defOrId, lvIn) {
   _v711WingInfoCache[key] = o;
   return o;
 }
+// v7.12 [v7.11 QA M1] 날개 승급 시 캐시 무효화 (tryPromoteEquip · evolveEquipByShard 에서 호출)
+function v712InvalidateWingCache() { for (const k in _v711WingInfoCache) delete _v711WingInfoCache[k]; }
 // 반지 → 날개 1:1 이관표 (23종 전부 · 누락 0)
 const RING_TO_WING = {
   wing_flame: ['emberring', 'phoenix'],
@@ -6569,7 +6620,7 @@ function armorSynergyOf(armorDef, weaponDef) {
   };
 }
 // v5.9 [N13] — 7단계로 확장 (단조 증가 · 기존 일반 2 / 희귀 4 / 영웅 8 / 전설 13 / 신화 20 값 유지)
-const ARMOR_GRADE_HP = { common: 2, rare: 4, epic: 8, legend: 13, superlegend: 16, mythic: 20, supermythic: 25 };
+const ARMOR_GRADE_HP = { common: 2, rare: 4, epic: 8, legend: 13, superlegend: 16, mythic: 20, supermythic: 25, abyss: 30, superabyss: 36 };
 const ARMOR_LV_HP_GAIN = 0.15;   // v5.9 [N15] — 강화 +0→+20 체력 증가율 상한 +20% → +15% (레벨당 +0.75%)
 function armorGradeHpOf(tierKey) { return ARMOR_GRADE_HP[tierKey] || 0; }
 // v7.4 [#80] 망토 계열(민첩형 noHp 방어구 — 원소·흡혈 로브류는 제외)에 소량 최대 체력 — 등급별 +1~2 · 승급 +1/등급 · 강화 +1%/Lv
@@ -6725,7 +6776,7 @@ const ITEM_POOL = {
   epic:   [['weapon', 'thunder', 2], ['weapon', 'scythe', 2], ['weapon', 'starblade', 2], ['weapon', 'twinblade', 2],
            ['armor', 'flamecoat', 1.4], ['armor', 'frostcuirass', 1.4], ['armor', 'vampirerobe', 1.4],
            ['ring', 'wing_flame', 1.2], ['ring', 'wing_frost', 1.2], ['ring', 'wing_thunder', 1.2], ['ring', 'wing_shadow', 1.2],
-           ['ring', 'wing_abyss', 1.2], ['ring', 'wing_holy', 1.2], ['ring', 'wing_earth', 1.2], ['ring', 'wing_flame', 1.2],
+           ['ring', 'wing_abyss', 1.2], ['ring', 'wing_holy', 1.2], ['ring', 'wing_earth', 1.2],
            ['weapon', 'thunderrapier', 1.6], ['weapon', 'katana', 1.6], ['weapon', 'flail', 1.6], ['weapon', 'halberd', 1.6],
            ['weapon', 'crossbow', 1.6], ['weapon', 'firewand', 1.6], ['weapon', 'thunderrod', 1.6], ['weapon', 'holylance', 1.6],
            ['armor', 'thunderplate', 1.4], ['armor', 'magmamail', 1.4], ['armor', 'frostveil', 1.4], ['armor', 'arcanerobe', 1.4]],
@@ -7831,7 +7882,7 @@ function ensureRoomBackdrop(room) {
 // =====================================================================
 // 누적 조각 요구량: 일반(1) → 희귀(3) → 영웅(9) → 전설(27) → 신화(81)
 // v5.9 [N6]·[N13] — 7단계 사다리: 일반(1) → 희귀 4 → 영웅 12 → 전설 32 → 초전설 75 → 신화 160 → 초신화 320
-const SHARD_REQ = [1, 4, 12, 32, 75, 160, 320];
+const SHARD_REQ = [1, 4, 12, 32, 75, 160, 320, 640, 1280];   // v7.12 [#95] + 심연 640 · 초심연 1280
 const SHARD_KEY = 'pd_shards';
 const STARTER_KEY = 'pd_starter';
 const shards = (function () {
@@ -7894,10 +7945,12 @@ function v61StarterExcludedWeapons(floor) {
 function getShards(id) { return Math.max(0, Math.floor(numOr(shards[id], 0))); }
 function shardProgress(id) {
   const t = getEquipTier(id), cur = getShards(id);
-  if (t >= EQUIP_TIER_MAX) return { cur: cur, need: SHARD_REQ[EQUIP_TIER_MAX], next: null, nextName: '', remain: 0, maxed: true, tier: t };
+  if (t >= EQUIP_TIER_MAX) return { cur: cur, need: SHARD_REQ[EQUIP_TIER_MAX], next: null, nextName: '', remain: 0, maxed: true, tier: t, locked: false, lockReason: '' };
   const need = SHARD_REQ[t + 1];
   const nk = RARITY_CHAIN[t + 1];
-  return { cur: cur, need: need, next: nk, nextName: RARITY[nk].name, remain: Math.max(0, need - cur), maxed: false, tier: t };
+  // v7.12 [#95] 다음 등급이 난이도 해금 전이면 locked — 조각이 모여도 승급 불가 안내
+  const lk = (typeof tierLockReason === 'function') ? tierLockReason(t + 1) : '';
+  return { cur: cur, need: need, next: nk, nextName: RARITY[nk].name, remain: Math.max(0, need - cur), maxed: false, tier: t, locked: !!lk, lockReason: lk };
 }
 // v4.5 — 조각 시스템 친절 안내 문구 (실제 승급 기준 SHARD_REQ·RARITY_CHAIN 에서 자동 생성 → 코드와 100% 일치)
 //   일반 → (3개) 희귀 → (9개) 영웅 → (27개) 전설 → (81개) 신화
@@ -7927,6 +7980,7 @@ function canEvolveEquip(defId) {
   if (!def || def.hidden) return false;
   const t = getEquipTier(defId);
   if (t >= EQUIP_TIER_MAX) return false;
+  if (typeof tierUnlocked === 'function' && !tierUnlocked(t + 1)) return false;   // v7.12 [#95] 심연=어려움 해금 · 초심연=지옥 해금
   return getShards(defId) >= SHARD_REQ[t + 1];
 }
 // v5.9 [N25] — 등급 진화(승급) 실행: 조각 전용 · 골드 강화(+0~+20)와 완전 분리 · 아이템을 절대 삭제하지 않는다
@@ -7936,6 +7990,8 @@ function evolveEquipByShard(defId) {
   if (def.hidden) { try { Sound.sfx.locked(); } catch (e) {} toast('★ 상인 전용 히든 — 조각 진화 없음 (교환상인 구매 · 골드 강화 +0~+' + EQUIP_LV_MAX + ')', 1500); return null; }
   const cur = getEquipTier(defId);
   if (cur >= EQUIP_TIER_MAX) { try { Sound.sfx.locked(); } catch (e) {} toast('이미 최고 등급 [' + RARITY[RARITY_CHAIN[EQUIP_TIER_MAX]].name + ']!', 1200); return null; }
+  const lockMsg = (typeof tierLockReason === 'function') ? tierLockReason(cur + 1) : '';
+  if (lockMsg) { try { Sound.sfx.locked(); } catch (e) {} toast('🔒 [' + RARITY[RARITY_CHAIN[cur + 1]].name + '] 승급 잠김 — ' + lockMsg, 1700); return null; }
   const need = SHARD_REQ[cur + 1];
   if (getShards(defId) < need) {
     try { Sound.sfx.locked(); } catch (e) {}
@@ -7945,6 +8001,7 @@ function evolveEquipByShard(defId) {
   const curShards = getShards(defId);
   const promo = tryPromoteEquip(defId);
   if (!promo) return null;
+  if (typeof v712InvalidateWingCache === 'function') v712InvalidateWingCache();   // v7.12 [v7.11 QA M1] 승급 즉시 날개 수치 갱신
   promo.shardCur = curShards; promo.shardNeed = need;
   announceShardPromotion(promo, def);
   if (G.player) { recalcStats(G.player, false); if (typeof updateAllHud === 'function') updateAllHud(); }
@@ -7975,7 +8032,9 @@ function promoUnlockText(promo, defId) {
   const stage = clamp(getEquipPromo(def.id), 0, 3);
   const lines = equipSpecialLines(def.id);
   let unlock = '';
-  if (promo && promo.toKey === 'supermythic') unlock = '최고 등급 [초신화] 달성!';
+  if (promo && promo.toKey === 'superabyss') unlock = '최고 등급 [초심연] 달성!';
+  else if (promo && promo.toKey === 'abyss') unlock = '[심연] 승급 — 초신화를 넘어선 새 경지!';
+  else if (promo && promo.toKey === 'supermythic') unlock = '[초신화] 승급 — 기본 효과 한 단계 강화!';
   else if (promo && promo.toKey === 'superlegend') unlock = '[초전설] 승급 — 기본 효과 한 단계 강화!';
   else if (promo && promo.toKey === 'mythic') unlock = '[신화] 승급 — 기본 효과 한 단계 강화!';
   else if (stage >= 1 && lines[stage - 1]) unlock = '[' + lines[stage - 1].tier + '] ' + lines[stage - 1].text;
@@ -8047,6 +8106,7 @@ function spendExcessShards(n) {
   const ids = Object.keys(shards).sort(function (a, b) { return shardExcessOf(b) - shardExcessOf(a); });
   for (let i = 0; i < ids.length && left > 0; i++) {
     const id = ids[i];
+    if (typeof equipDefOfId === 'function' && !equipDefOfId(id)) continue;   // v7.12 [v7.11 QA] 옛 반지 id 등 유령 키 방어
     const ex = shardExcessOf(id);
     const take = Math.min(ex, left);
     if (take > 0) { shards[id] = getShards(id) - take; left -= take; }
@@ -9263,25 +9323,9 @@ function v56AfterMeleeAttack(p, def, fin, base, dir, hits) {
   }
 }
 
-// 반지 번개 반지: 5콤보마다 연쇄 번개 (공격력 80% · 3마리) — hitEnemy(!quiet) 에서 호출
+// 반지 번개 반지: 5콤보마다 연쇄 번개 (구 반지 전용) — v7.11 날개 전환으로 폐지 (v7.12 [v7.11 QA] 데드 분기 'sparkring' 정리 · 호출 지점은 유지)
 function v56OnPlayerHitCombo(p, e) {
-  const rf = v56RingFx(p);
-  if (!rf || rf.fxId !== 'sparkring') return;
-  p.v56SparkN = (p.v56SparkN || 0) + 1;
-  const every = rf.fxEvery || 5;
-  if (p.v56SparkN % every !== 0) return;
-  const base = v56BaseDmg(p);
-  const list = G.enemies.filter(function (x) { return !x.dead && x.spawnT <= 0 && x !== e; })
-    .sort(function (a, b) { return dist2(a.x, a.y, e.x, e.y) - dist2(b.x, b.y, e.x, e.y); }).slice(0, rf.fxN || 3);
-  const targets = [e].concat(list).slice(0, rf.fxN || 3);
-  for (let i = 0; i < targets.length; i++) {
-    const t = targets[i];
-    addEffect({ type: 'lightning', x1: e.x, y1: e.y - e.h * 0.5, x2: t.x, y2: t.y - t.h * 0.5, t: 0, dur: 0.18, color: '#ffe35c' });
-    hitEnemy(t, Math.max(1, Math.round(base * (rf.fxVal || 0.80))), false, 0, 0, 60, true, false);
-    if (t.kind !== 'boss') t.stunT = Math.max(t.stunT || 0, 0.2);
-  }
-  G.lastWeaponFx = 'sparkring_chain';
-  addText(e.x, e.y - e.h - 6, '⚡ 뇌전 연쇄!', '#ffe35c', 2, true);
+  return;   // v7.12 [v7.11 QA] 옛 반지 fxId 'sparkring' 은 더 이상 존재하지 않음 — 무동작
 }
 
 // 피격 직전: 뼈 방패(5층마다 1회 피해 무효)
@@ -9458,8 +9502,9 @@ function v56OnKill(e, p) {
       if (e2.dead || e2 === e) continue;
       if (dist(e2.x, e2.y, e.x, e.y) <= R + enemyHurtR(e2)) {
         addEffect({ type: 'lightning', x1: e.x, y1: e.y - e.h * 0.5, x2: e2.x, y2: e2.y - e2.h * 0.5, t: 0, dur: 0.18, color: '#ffe35c' });
-        e2.shockT = Math.max(e2.shockT || 0, sDur);
+        // v7.12 [v7.11 QA] 폭발 피해는 툴팁 값 그대로(base×fx) — 감전 +10% 는 폭발 뒤에 감전을 걸어 다음 타격부터 적용
         hitEnemy(e2, Math.max(1, Math.round(base * (rf.fx || 1.336))), false, 0, 0, 90, true, false);
+        if (!e2.dead) e2.shockT = Math.max(e2.shockT || 0, sDur);
       }
     }
     addEffect({ type: 'shockring', x: e.x, y: e.y + 1.5, r: R, color: '#ffe35c', core: '#fffbd6', t: 0, dur: 0.32 });
@@ -9497,7 +9542,7 @@ function upgradeEquipByShard(defId) {
 }
 // 여분 조각 분해 → 골드 (현재 등급 요구량 SHARD_REQ[tier] 이상은 절대 건드리지 않음 → 수집 영구 보관)
 // v5.9 [N13] — 7단계 사다리 (일반 15 → 초신화 480 · 기존 일반 15 / 희귀 35 / 영웅 80 / 전설 180 / 신화 360 값 유지)
-const SHARD_DISMANTLE_GOLD = [15, 35, 80, 180, 270, 360, 480];
+const SHARD_DISMANTLE_GOLD = [15, 35, 80, 180, 270, 360, 480, 620, 780];   // v7.12 [#95] + 심연 620 · 초심연 780
 function shardDismantleGoldOf(defId) {
   const ex = shardExcessOf(defId);
   const rate = SHARD_DISMANTLE_GOLD[getEquipTier(defId)] || 15;
@@ -11591,11 +11636,11 @@ function computeStats(ringDef, passives, buffs, armorDef, ringLv, armorLv, pctx)
   const ringFxVal = ringDef ? ((typeof v70RingFxVal === 'function') ? v70RingFxVal(ringDef, ringDef.fxVal || 0) : (ringDef.fxVal || 0)) : 0;   // v7.0 [#67] 반지 효과 +25%/등급
   // v6.4 [#23] — 아이템 받는 피해 감소(DR) 상한 40%: 아이템 몫(itemDRMul: 방어구·반지)과 비아이템 몫(otherDRMul: 철갑 버프)을
   //   분리해 누적하고, recalcStats 끝에서 방어구+반지+근접 시너지+세트 아이템 DR 합산을 max 40% 로 하드 캡한다.
-  let itemDRMul = (am ? (1 - am.def) : 1) * (ringFxId === 'golemring' ? (1 - ringFxVal) : 1);
+  let itemDRMul = (am ? (1 - am.def) : 1);   // v7.12 [v7.11 QA] 구 반지 golemring 분기 제거 (날개 전환으로 도달 불가)
   let otherDRMul = iron;
   let dmgTakenMul = otherDRMul * itemDRMul;
   let bossSlayerMul = 1 + 0.05 * (pv.bossSlayer || 0);   // v5.9 [N21] 15% → 10% → v7.3 [#73] 10% → 5%
-  if (ringFxId === 'hunter') bossSlayerMul *= (1 + ringFxVal);    // (구) 사냥꾼의 표식
+  // v7.12 [v7.11 QA] 구 반지 hunter 분기 제거 (날개 전환으로 도달 불가)
   if (wg && wg.bossAdd) bossSlayerMul *= (1 + wg.bossAdd);   // v7.11 혈익·광전사의 날개 — 보스·정예에게 주는 피해 증가
   return {
     maxHp: maxHp,
@@ -12770,6 +12815,7 @@ function isAttackHeld() {
   return !!input.keys.Space || Object.keys(input.atkPtrs).length > 0;
 }
 
+const V712_COMBO_WINDOW = 1.0;   // v7.12 [v7.11 QA M2] 3타 피니셔 콤보 창 0.6 → 1.0초 (초반 공속 0%에서도 발동)
 function updatePlayer(dt) {
   const p = G.player;
   if (!p) return;
@@ -12784,7 +12830,7 @@ function updatePlayer(dt) {
   p.atkCd = Math.max(0, p.atkCd - dt);
   p.swingT = Math.max(0, p.swingT - dt);
   p.comboT += dt;
-  if (p.comboT > 0.6) p.combo = 0;
+  if (p.comboT > V712_COMBO_WINDOW) p.combo = 0;
   p.skillCd = Math.max(0, p.skillCd - dt);
   p.dodgeCd = Math.max(0, p.dodgeCd - dt);
   p.inv = Math.max(0, p.inv - dt);
@@ -12964,7 +13010,7 @@ function doAttack() {
   p.atkCd = Math.max(0.12, def.cd * p.attackCdMul * earlyAspdMul(p.attackCdMul) * (p.v63TimeSlow ? (1 / 0.70) : 1));   // v6.3 [R4] 시간 감속 장판 — 공속 −30%
 
   // 3-hit combo: 1) top->bottom slash  2) bottom->top reverse slash  3) heavier finisher
-  if (p.comboT > 0.6) p.combo = 0;
+  if (p.comboT > V712_COMBO_WINDOW) p.combo = 0;
   const hitIdx = p.combo;
   p.combo = (p.combo + 1) % 3;
   p.comboT = 0;
@@ -15374,7 +15420,7 @@ function hurtPlayer(dmg, sx, sy, opts) {
         P.hp = Math.max(1, Math.round(P.maxHp * 0.40));   // v7.11 불사조의 날개 — 체력 40% 로 부활
         P.v56PhoenixBurst = true;
         if (typeof v56OnHurt === 'function') v56OnHurt(P);   // 부활 폭발 (120~160px · 공격력 × 134%~214% · 화상 3초)
-        if (P.v711Wing.invuln > 0) { P.inv = Math.max(P.inv, P.v711Wing.invuln); P.flicker = Math.max(P.flicker, P.v711Wing.invuln); }   // 4단계 — 부활 후 1초 무적
+        if (P.v711Wing.invuln > 0) { P.inv = Math.max(P.inv, P.v711Wing.invuln); P.flicker = Math.max(P.flicker, P.v711Wing.invuln); }   // 4단계 — 부활 후 1.4초 무적 (기본 부활 무적 1.4초와 동일)
         toast('🪶 불사조의 날개 — 부활!', 1500);
       } else toast('💠 부활!', 1500);
       Sound.sfx.perk(); updateHpHud();
@@ -15972,12 +16018,15 @@ function tryPromoteEquip(defId) {
   const def = equipDefOfId(defId);
   const cur = getEquipTier(defId);
   if (!def || cur >= EQUIP_TIER_MAX) return null;
+  if (typeof tierUnlocked === 'function' && !tierUnlocked(cur + 1)) return null;   // v7.12 [#95] 심연=어려움 해금 · 초심연=지옥 해금
   const fromKey = RARITY_CHAIN[cur], toKey = RARITY_CHAIN[cur + 1];
   equipTier[defId] = cur + 1;
   // v6.2 — 강화 한도가 +100 으로 넓고 승급이 레벨을 지우면 그동안의 골드 투자가 날아가므로 레벨을 유지한다
   if (equipLv[defId] === undefined) equipLv[defId] = 0;
   saveEquipTier(); saveEquipLv();
   if (typeof v56OnPromoteEquip === 'function') v56OnPromoteEquip(defId);   // v5.6 현재 사이클 골드 지불 기록 초기화
+  if (typeof v712InvalidateWingCache === 'function') v712InvalidateWingCache();   // v7.12 [v7.11 QA M1] 날개 승급 즉시 스탯·UI 갱신
+  if (typeof v67WarmHandSprite === 'function') { try { v67WarmHandSprite(defId); } catch (e) {} }
   return { defId: defId, def: def, fromKey: fromKey, toKey: toKey, from: RARITY[fromKey], to: RARITY[toKey], tier: cur + 1 };
 }
 // +1 레벨 상승 공통 처리 (골드 강화 · 중복 합성 모두 사용). v5.9 [N25] — +20 에서도 자동 등급 승급 없음 (등급 진화는 조각 전용)
@@ -18435,8 +18484,10 @@ function shadeHex(hex, f) {
 //  - 일반·희귀·영웅 등급과 +0~+14 저강화는 null → 거대 글로우·번쩍이는 링·파티클 없이 아주 얇은 1px 테두리 광택(sheen)만.
 function equipAuraStyle(promo, lv, tier) {
   const hasTier = (tier !== undefined && tier !== null);
-  // v5.9 [N13] — 7단계: 초전설(4)·신화(5)·초신화(6)
+  // v5.9 [N13] — 7단계: 초전설(4)·신화(5)·초신화(6) → v7.12 [#95] 9단계: 심연(7)·초심연(8)
   const t = hasTier ? tier : (promo >= 4 ? 5 : promo);
+  if (t >= 8) return { stage: 8, key: 'superabyss', color: '#22d3ee', color2: '#fbbf24', glow: 'rgba(34,211,238,0.52)', particles: 'star', rune: true };
+  if (t >= 7) return { stage: 7, key: 'abyss', color: '#a855f7', color2: '#f43f5e', glow: 'rgba(168,85,247,0.48)', particles: 'star', rune: true };
   if (t >= 6) return { stage: 6, key: 'supermythic', color: '#ff7ae6', color2: '#9ffcff', glow: 'rgba(255,122,230,0.46)', particles: 'star', rune: true };
   if (t >= 5) return { stage: 5, key: 'mythic', color: '#ff4d8d', color2: '#ffd166', glow: 'rgba(255,77,141,0.40)', particles: 'star', rune: true };
   if (t >= 4) return { stage: 4, key: 'superlegend', color: '#5cf2d6', color2: '#d6fff6', glow: 'rgba(92,242,214,0.36)', particles: 'star', rune: true };
@@ -24987,7 +25038,7 @@ else v66InitDoorUI();
    ===================================================================== */
 
 // ---------- #14 등급별 무기 스프라이트: 데이터 URI 조회 ----------
-function v67WeaponTierOf(id) { return (typeof getEquipTier === 'function') ? getEquipTier(id) : 0; }
+function v67WeaponTierOf(id) { return clamp((typeof getEquipTier === 'function') ? getEquipTier(id) : 0, 0, 6); }   // v7.12 [#95] 심연(7)·초심연(8)은 6등급 스프라이트로 클램프 (210장 아틀라스 범위)
 function v67WeaponSpriteUri(id, tierIdx) {
   const arr = (typeof V67_WEAPON_TIER_SPRITES !== 'undefined') ? V67_WEAPON_TIER_SPRITES[id] : null;
   if (!arr) return null;
@@ -25466,16 +25517,19 @@ function updateHudStats() {
   if (pot) { const dis = potionDisabled(); if (pot.disabled !== dis) pot.disabled = dis; }
   updatePassiveRow();
 }
-function equipTierCls(rcKey) { return (rcKey === 'mythic' || rcKey === 'supermythic') ? ' mythic' : (rcKey === 'superlegend' ? ' superlegend' : ''); }
+function equipTierCls(rcKey) { return (rcKey === 'abyss' || rcKey === 'superabyss') ? (' ' + rcKey) : ((rcKey === 'mythic' || rcKey === 'supermythic') ? ' mythic' : (rcKey === 'superlegend' ? ' superlegend' : '')); }
 function equipChipHtml(def, lv, rc, promo) {
   const mk = equipTierCls(rc.key);
   // v3.3 — [희귀 +3] 형태의 승급·강화 배지 · v4.5 — 이모지 대신 1:1 도트 아이콘(상단 장착 칩)
-  return itemDotIcon(def.id, 'eq-dot') + escapeHtml(def.name) +
-    '<b class="eq-tier' + mk + '">[' + rc.name + (lv > 0 ? ' +' + lv : '') + ']</b>';
+  // v7.12 [#94] 이름·등급 배지를 .eq-txt 로 묶어 무기 칩은 세로 2줄(우측 공간 확보)로 쌓을 수 있게 함
+  return itemDotIcon(def.id, 'eq-dot') + '<span class="eq-txt"><span class="eq-name">' + escapeHtml(def.name) + '</span>' +
+    '<b class="eq-tier' + mk + '">[' + rc.name + (lv > 0 ? ' +' + lv : '') + ']</b></span>';
 }
 function setEquipChipTierCls(el, rcKey) {
   el.classList.toggle('mythic', rcKey === 'mythic' || rcKey === 'supermythic');
   el.classList.toggle('superlegend', rcKey === 'superlegend');
+  el.classList.toggle('abyss', rcKey === 'abyss');
+  el.classList.toggle('superabyss', rcKey === 'superabyss');
 }
 function updateEquipHud() {
   const P = G.player; if (!P) return;
@@ -25497,7 +25551,7 @@ function updateEquipHud() {
       ac.style.setProperty('--rc', aRc.color);
     } else {
       ac.textContent = '방어구 없음';
-      ac.classList.remove('mythic'); ac.classList.remove('superlegend');
+      ac.classList.remove('mythic'); ac.classList.remove('superlegend'); ac.classList.remove('abyss'); ac.classList.remove('superabyss');
       ac.classList.add('empty');
       ac.style.setProperty('--rc', '#2a2348');
     }
@@ -25512,7 +25566,7 @@ function updateEquipHud() {
     rc2.style.setProperty('--rc', rRc.color);
   } else {
     rc2.textContent = '날개 없음';
-    rc2.classList.remove('mythic'); rc2.classList.remove('superlegend');
+    rc2.classList.remove('mythic'); rc2.classList.remove('superlegend'); rc2.classList.remove('abyss'); rc2.classList.remove('superabyss');
     rc2.classList.add('empty');
     rc2.style.setProperty('--rc', '#2a2348');
   }
@@ -26185,7 +26239,7 @@ function itemCardHtml(item, cur, opts) {
   opts = opts || {};
   const def = item.def;
   const rcKey = itemRarityKey(item), rc = RARITY[rcKey] || RARITY.common;
-  const mk = rcKey === 'mythic' ? ' mythic' : '';
+  const mk = equipTierCls(rcKey);
   const elv = getEquipLv(def.id);
   const promo = getEquipPromo(def.id);
   const tier = getEquipTier(def.id);
@@ -26250,7 +26304,7 @@ function showPromoteBanner(promo, def, fromShard, info) {
   if (!el) return;
   const mp = document.getElementById('mergePopup');
   if (mp) { mp.classList.remove('show'); mp.hidden = true; }
-  const mk = (promo.to.key === 'mythic' || promo.to.key === 'supermythic') ? ' mythic' : (promo.to.key === 'superlegend' ? ' superlegend' : '');
+  const mk = (promo.to.key === 'mythic' || promo.to.key === 'supermythic') ? ' mythic' : (promo.to.key === 'superlegend' ? ' superlegend' : ((promo.to.key === 'abyss' || promo.to.key === 'superabyss') ? (' ' + promo.to.key) : ''));
   let sparks = '';
   for (let i = 0; i < 12; i++) {
     const ang = (i / 12) * Math.PI * 2;
@@ -26392,7 +26446,10 @@ const BP_GRADES = {
   legend: { name: '전설', main: '#ffd968', soft: '#e0a02a', dark: '#5a3c08', deep: '#3a2604', line: '#fff3c4', tab: '#fff7d6', tab2: '#ffd968', ink: '#4a2e02', glow: 'rgba(255,209,92,.6)' },
   superlegend: { name: '초전설', main: '#5cf2d6', soft: '#1fa89a', dark: '#0b4a45', deep: '#062e2b', line: '#d6fff6', tab: '#e0fff9', tab2: '#7af5e2', ink: '#063a35', glow: 'rgba(92,242,214,.7)' },
   mythic: { name: '신화', main: '#ff7ab0', soft: '#ffb347', dark: '#5a1430', deep: '#3a0c20', line: '#ffe0ee', tab: '#ffe6f2', tab2: '#ff8fbf', ink: '#4a0c24', glow: 'rgba(255,90,150,.65)' },
-  supermythic: { name: '초신화', main: '#ff7ae6', soft: '#9ffcff', dark: '#4a0b46', deep: '#2c062a', line: '#ffe6fb', tab: '#fbe6ff', tab2: '#ff9bf0', ink: '#3a0636', glow: 'rgba(255,122,230,.8)' }
+  supermythic: { name: '초신화', main: '#ff7ae6', soft: '#9ffcff', dark: '#4a0b46', deep: '#2c062a', line: '#ffe6fb', tab: '#fbe6ff', tab2: '#ff9bf0', ink: '#3a0636', glow: 'rgba(255,122,230,.8)' },
+  // v7.12 [#95] 심연(7) · 초심연(8) 등급 배너 팔레트
+  abyss: { name: '심연', main: '#a855f7', soft: '#f43f5e', dark: '#3a0c5a', deep: '#22062e', line: '#f3e0ff', tab: '#f1e4ff', tab2: '#c084fc', ink: '#2a0a44', glow: 'rgba(168,85,247,.85)' },
+  superabyss: { name: '초심연', main: '#22d3ee', soft: '#fbbf24', dark: '#0b3a52', deep: '#061e2c', line: '#d9fbff', tab: '#e0fbff', tab2: '#7fe9f7', ink: '#052736', glow: 'rgba(34,211,238,.9)' }
 };
 const BP_PASSIVE_GRADE = { common: 'common', rare: 'rare', epic: 'epic' };
 function bpStyle(gr) {
@@ -26709,7 +26766,7 @@ function renderTrader() {
 //   · 검색/등급 필터 없이 2열 리스트 · 골드 잔액 실시간 · 구매 즉시 세이브 반영
 //   · 아이템 분해 시 골드 획득 구조는 그대로 유지 (무변경)
 // =====================================================================
-const V69_SHARD_SHOP = { EVERY: 50, BASE: 20, PER_FLOOR: 3, TIER_MUL: [1, 1.2, 1.45, 1.75, 2.1, 2.5, 3.0] };
+const V69_SHARD_SHOP = { EVERY: 50, BASE: 20, PER_FLOOR: 3, TIER_MUL: [1, 1.2, 1.45, 1.75, 2.1, 2.5, 3.0, 3.6, 4.3] };   // v7.12 [#95] + 심연 3.6 · 초심연 4.3
 function v69ShardShopFloor(f) { return Math.max(1, Math.floor(numOr(f === undefined ? G.floor : f, 1))) % V69_SHARD_SHOP.EVERY === 0; }
 function v69ShardShopPending(f) {
   // v7.3 [#77] 50층마다(floor % 50 === 0) → 모든 보스 처치 후(G.bossKilled) 오픈
@@ -26719,7 +26776,7 @@ function v69ShardShopPending(f) {
 function v69ShardShopPrice(defId, floor) {
   const f = Math.max(1, Math.floor(numOr(floor === undefined ? G.floor : floor, 1)));
   const tier = (typeof getEquipTier === 'function') ? clamp(getEquipTier(defId), 0, EQUIP_TIER_MAX) : 0;
-  const mul = V69_SHARD_SHOP.TIER_MUL[tier] || 1;
+  const mul = V69_SHARD_SHOP.TIER_MUL[tier] || V69_SHARD_SHOP.TIER_MUL[V69_SHARD_SHOP.TIER_MUL.length - 1];
   return Math.max(5, Math.round((V69_SHARD_SHOP.BASE + f * V69_SHARD_SHOP.PER_FLOOR) * mul / 5) * 5);
 }
 function v69ShardShopIds() {
@@ -26973,7 +27030,7 @@ function upgradeSlotHtml(slot, item) {
       '<div class="eu-pass">' + (slot === 'armor' ? '던전에서 방어구를 주우면 장착됩니다' : slot === 'ring' ? '던전에서 날개를 주우면 장착됩니다' : '던전에서 장비를 주우면 장착됩니다') + '</div></div></div></div></div>';
   }
   const def = item.def, rc = equipRarityOf(def.id);
-  const mk = rc.key === 'mythic' ? ' mythic' : '';
+  const mk = equipTierCls(rc.key);
   const lv = getEquipLv(def.id), tier = getEquipTier(def.id), promo = getEquipPromo(def.id);
   const maxed = lv >= EQUIP_LV_MAX;   // v6.2 — 골드 강화는 +100 까지
   const needPromote = false;
@@ -26990,7 +27047,7 @@ function upgradeSlotHtml(slot, item) {
   }
   const sp = shardProgress(def.id);
   const spPct = Math.round(clamp(sp.cur / Math.max(1, sp.need) * 100, 0, 100));
-  const spTxt = sp.maxed ? (uiDotIcon('shard', 'inline') + sp.cur + ' / ' + sp.need + ' · 최고 등급 MAX') : (uiDotIcon('shard', 'inline') + sp.cur + ' / ' + sp.need + ' · ' + sp.nextName + '까지 ' + sp.remain + '조각');
+  const spTxt = sp.maxed ? (uiDotIcon('shard', 'inline') + sp.cur + ' / ' + sp.need + ' · 최고 등급 MAX') : (uiDotIcon('shard', 'inline') + sp.cur + ' / ' + sp.need + ' · ' + (sp.locked ? '🔒 ' : '') + sp.nextName + '까지 ' + sp.remain + '조각');
   const nx = equipUpgradeNext(item, lv);
   // v4.5 — 아이콘 상단의 오라 설명 텍스트 배지 제거: 도트 아이콘만 깔끔하게 보이도록 (인게임 전투 오라는 equipAuraStyle/drawHeroAura 그대로 유지)
   const specs = equipSpecialLines(def.id);
@@ -27038,9 +27095,9 @@ function equipUpgradeHtml() {
   const src = equipUpgradeItems();
   let html = '<div class="eu-head"><span class="eu-title">' + uiDotIcon('anvil', 'inline') + '장비 강화</span><span class="eu-gold">' + uiDotIcon('coin', 'inline') + meta.wallet + '</span></div>';
   html += shardGuideBoxHtml();
-  html += '<div class="eu-balance-note">등급 진화(🧩조각)는 레벨을 초기화하지 않고 계속 +' + EQUIP_LV_MAX + '까지 성장 — 초신화 +' + EQUIP_LV_MAX + ' 달성 시 전 무기 14종이 최상급 밸런스로 수렴!</div>';
+  html += '<div class="eu-balance-note">등급 진화(🧩조각)는 레벨을 초기화하지 않고 계속 +' + EQUIP_LV_MAX + '까지 성장 — 최종 등급 [심연·초심연] +' + EQUIP_LV_MAX + ' 달성 시 최상급 밸런스!</div>';
   html += '<div class="eu-slots">' + upgradeSlotHtml('weapon', src.items.weapon) + upgradeSlotHtml('armor', src.items.armor) + upgradeSlotHtml('ring', src.items.ring) + '</div>';
-  html += '<div class="eu-note">' + (src.owner === 'none' ? '던전에서 장비를 장착하면 골드로 강화할 수 있어요 (최대 +' + EQUIP_LV_MAX + ' · 골드 강화는 레벨업 전용)' : '강화 레벨은 영구 보존 · 같은 장비를 다시 주우면 공짜 합성 +1 · 등급 진화는 🧩조각 전용 (신화·초신화까지)!') + '</div>';
+  html += '<div class="eu-note">' + (src.owner === 'none' ? '던전에서 장비를 장착하면 골드로 강화할 수 있어요 (최대 +' + EQUIP_LV_MAX + ' · 골드 강화는 레벨업 전용)' : '강화 레벨은 영구 보존 · 같은 장비를 다시 주우면 공짜 합성 +1 · 등급 진화는 🧩조각 전용 (신화·초신화·심연·초심연까지)!') + '</div>';
   return html;
 }
 function paintEquipIconCanvases(root) {
@@ -27128,16 +27185,22 @@ function bagTabDefs(tab) {
   const src = tab === 'weapon' ? WEAPON_DEFS : tab === 'armor' ? ARMOR_DEFS : tab === 'ring' ? RING_DEFS : null;
   const out = [];
   if (src) { for (const k in src) out.push(src[k]); return out; }
-  // 전체 탭: 현재 등급(승급 반영) 높은 순 → 무기·방어구·반지 순 → 기본 등급 순
+  // 전체 탭: v7.12 [#96] 등급(승급 반영) 높은 순 → 강화 +Lv 높은 순 → 보유 우선 → 종류·기본 등급 (bagFilteredDefs 가 최종 정렬)
   const all = bagAllEquipDefs();
-  all.sort(function (a, b) {
-    if (!!a.hidden !== !!b.hidden) return a.hidden ? 1 : -1;   // v5.7 — 히든 아이템은 맨 뒤
-    const ta = getEquipTier(a.id), tb = getEquipTier(b.id);
-    if (ta !== tb) return tb - ta;
-    if (a.kind !== b.kind) return BAG_KIND_ORDER[a.kind] - BAG_KIND_ORDER[b.kind];
-    return (RARITY[a.rarity] ? RARITY[a.rarity].order : 0) - (RARITY[b.rarity] ? RARITY[b.rarity].order : 0);
-  });
+  all.sort(v712BagCmp);
   return all;
+}
+// v7.12 [#96] 가방 자동 정렬 비교자 — 높은 등급(초심연 8 → 심연 7 → 초신화 6 → … → 일반 1) → 높은 강화 +Lv → 보유 우선 → 히든 뒤 → 종류(무기·방어구·날개) → 기본 등급
+function v712BagCmp(a, b) {
+  const ta = getEquipTier(a.id), tb = getEquipTier(b.id);
+  if (ta !== tb) return tb - ta;
+  const la = getEquipLv(a.id), lb = getEquipLv(b.id);
+  if (la !== lb) return lb - la;
+  const oa = bagIsOwned(a.id) ? 1 : 0, ob = bagIsOwned(b.id) ? 1 : 0;
+  if (oa !== ob) return ob - oa;
+  if (!!a.hidden !== !!b.hidden) return a.hidden ? 1 : -1;
+  if (a.kind !== b.kind) return BAG_KIND_ORDER[a.kind] - BAG_KIND_ORDER[b.kind];
+  return (RARITY[a.rarity] ? RARITY[a.rarity].order : 0) - (RARITY[b.rarity] ? RARITY[b.rarity].order : 0);
 }
 function bagIsOwned(id) { return !!id && getShards(id) >= 1; }
 // =====================================================================
@@ -27430,13 +27493,20 @@ function bagFilteredDefs(tab, filter) {
   if (v60BagSetFocus && typeof V60_SETS !== 'undefined' && V60_SETS[v60BagSetFocus]) {
     const setIds = V60_SETS[v60BagSetFocus].items;
     list = list.filter(function (d) { return setIds.indexOf(d.id) >= 0; });
+    list.sort(v712BagCmp);
     return list;
   }
   if (filter === 'owned') list = list.filter(function (d) { return bagIsOwned(d.id); });
   else if (filter === 'promo') {
     list = list.filter(function (d) { return !d.hidden && bagIsOwned(d.id) && getEquipTier(d.id) < EQUIP_TIER_MAX; });
-    list.sort(function (a, b) { return shardProgress(a.id).remain - shardProgress(b.id).remain; });
+    list.sort(function (a, b) {
+      const pa = shardProgress(a.id), pb = shardProgress(b.id);
+      if (!!pa.locked !== !!pb.locked) return pa.locked ? 1 : -1;   // v7.12 [#95] 해금 전 다음 등급은 뒤로
+      return pa.remain - pb.remain;
+    });
+    return list;
   }
+  list.sort(v712BagCmp);   // v7.12 [#96] 등급 높은 순 → 강화 +Lv 높은 순 → 보유 우선
   return list;
 }
 function bagFooterHtml() {
@@ -27545,8 +27615,14 @@ function bagSheetHtml(def, st) {
         const nextN = RARITY[RARITY_CHAIN[tier + 1]].name;
         const needE = SHARD_REQ[tier + 1];
         const canE = canEvolveEquip(id);
-        h += '<button class="btn small wide2' + (canE ? ' gold' : '') + '" data-bag-act="shard" data-bag-id="' + id + '"' + (canE ? '' : ' disabled') + '>' + uiDotIcon('shard', 'inline') + ' 등급 진화 → [' + nextN + '] · ' + uiDotIcon('shard', 'inline') + '조각 ' + sp.cur + ' / ' + needE + '</button>';
-        if (!canE) h += '<div class="bag-btn-reason wide2" style="grid-column:1 / -1">' + uiDotIcon('shard', 'inline') + ' 조각 ' + sp.remain + '개 더 필요 — 보유 ' + sp.cur + ' / 필요 ' + needE + ' (현재 등급 유지 조각 ' + SHARD_REQ[tier] + '개는 보관 · 등급 진화는 아이템을 삭제하지 않아요)</div>';
+        const lockR = sp.lockReason || '';   // v7.12 [#95] 심연=어려움 해금 · 초심연=지옥 해금 전 잠김
+        if (lockR) {
+          h += '<button class="btn small wide2" data-bag-act="shard" data-bag-id="' + id + '" disabled>' + uiDotIcon('shard', 'inline') + ' 🔒 [' + nextN + '] 승급 잠김 — ' + lockR + '</button>';
+          h += '<div class="bag-btn-reason wide2" style="grid-column:1 / -1">' + uiDotIcon('shard', 'inline') + ' 조각 ' + sp.cur + ' / ' + needE + ' 모였지만 아직 승급 불가 — ' + lockR + '</div>';
+        } else {
+          h += '<button class="btn small wide2' + (canE ? ' gold' : '') + '" data-bag-act="shard" data-bag-id="' + id + '"' + (canE ? '' : ' disabled') + '>' + uiDotIcon('shard', 'inline') + ' 등급 진화 → [' + nextN + '] · ' + uiDotIcon('shard', 'inline') + '조각 ' + sp.cur + ' / ' + needE + '</button>';
+          if (!canE) h += '<div class="bag-btn-reason wide2" style="grid-column:1 / -1">' + uiDotIcon('shard', 'inline') + ' 조각 ' + sp.remain + '개 더 필요 — 보유 ' + sp.cur + ' / 필요 ' + needE + ' (현재 등급 유지 조각 ' + SHARD_REQ[tier] + '개는 보관 · 등급 진화는 아이템을 삭제하지 않아요)</div>';
+        }
       }
       // 여분 조각 분해 (현재 등급 유지 조각 위의 초과분만)
       const dg = shardDismantleGoldOf(id);
@@ -27676,7 +27752,7 @@ function bagListCardHtml(def, st) {
     const barPct = owned ? (sp.maxed ? 100 : Math.round(clamp(sp.cur / Math.max(1, sp.need) * 100, 0, 100))) : 0;
     const barTxt = !owned ? (uiDotIcon('shard', 'inline') + ' 0 / 1 · 조각 1개면 해금')
       : (sp.maxed ? (uiDotIcon('shard', 'inline') + ' ' + sp.cur + ' / ' + sp.need + ' · MAX' + (ex > 0 ? ' (여분 ' + ex + ')' : ''))
-        : (uiDotIcon('shard', 'inline') + ' ' + sp.cur + ' / ' + sp.need + ' · ' + sp.nextName + '까지 ' + sp.remain + '개' + (ex > 0 ? ' (여분 ' + ex + ')' : '')));
+        : (uiDotIcon('shard', 'inline') + ' ' + sp.cur + ' / ' + sp.need + ' · ' + (sp.locked ? '🔒 ' : '') + sp.nextName + '까지 ' + sp.remain + '개' + (ex > 0 ? ' (여분 ' + ex + ')' : '')));
     h += '<div class="bag-shard"><div class="bag-bar"><i style="width:' + barPct + '%"></i></div><span class="bag-shard-txt">' + barTxt + '</span></div>';
   }
   h += '<div class="bag-acts">';
@@ -27698,7 +27774,7 @@ function bagListCardHtml(def, st) {
         h += '<button class="btn small" data-bag-act="shard" data-bag-id="' + id + '" disabled>' + uiDotIcon('shard', 'inline') + '등급 MAX</button>';
       } else {
         const canE = canEvolveEquip(id);
-        h += '<button class="btn small' + (canE ? ' gold' : '') + '" data-bag-act="shard" data-bag-id="' + id + '"' + (canE ? '' : ' disabled') + '>' + uiDotIcon('shard', 'inline') + '등급 진화 · ' + sp.need + '</button>';
+        h += '<button class="btn small' + (canE ? ' gold' : '') + '" data-bag-act="shard" data-bag-id="' + id + '"' + (canE ? '' : ' disabled') + '>' + uiDotIcon('shard', 'inline') + (sp.locked ? '🔒' : '') + '등급 진화 · ' + sp.need + '</button>';
       }
       const dg = shardDismantleGoldOf(id);
       h += '<button class="btn small" data-bag-act="dismantle" data-bag-id="' + id + '"' + (ex >= 1 ? '' : ' disabled') + '>' + uiDotIcon('shard', 'inline') + '분해' + (ex >= 1 ? (' +' + dg + uiDotIcon('coin', 'inline')) : '') + '</button>';
@@ -27798,12 +27874,12 @@ function renderCodex(resetScroll) {
   let html = '';
   const list = bagFilteredDefs(bagTab, bagFilter);
   if (!list.length) {
-    html = '<div class="bag-empty">' + (bagFilter === 'owned' ? '아직 보유한 장비가 없어요 — 조각 1개를 모으면 해금!' : bagFilter === 'promo' ? '등급 진화 가능한 장비가 없어요 — 모두 초신화이거나 아직 미보유예요!' : '장비가 없습니다') + '</div>';
+    html = '<div class="bag-empty">' + (bagFilter === 'owned' ? '아직 보유한 장비가 없어요 — 조각 1개를 모으면 해금!' : bagFilter === 'promo' ? '등급 진화 가능한 장비가 없어요 — 모두 초심연이거나 아직 미보유예요!' : '장비가 없습니다') + '</div>';
   } else {
     html = '<div class="bag-list" id="bagList">';
     for (let i = 0; i < list.length; i++) html += bagListCardHtml(list[i], st);
     html += '</div>';
-    if (bagFilter === 'promo') html += '<div class="bag-filter-hint" style="margin-top:5px">등급 진화 가능 = 아직 초신화 전 · 다음 등급까지 남은 조각이 적은 순 (🧩조각 필요)</div>';
+    if (bagFilter === 'promo') html += '<div class="bag-filter-hint" style="margin-top:5px">등급 진화 가능 = 아직 초심연 전 · 다음 등급까지 남은 조각이 적은 순 (🧩조각 필요)</div>';
   }
   body.innerHTML = html;
   body.scrollTop = keepTop;
@@ -30763,7 +30839,18 @@ function init() {
     v711WingAtlasLoad: (typeof v711WingAtlasLoad === 'function' ? v711WingAtlasLoad : null),
     v711WingOf: (typeof v711WingInfo === 'function' ? function (defOrId, lv) { return v711WingInfo(defOrId, lv); } : null),
     V711_WING_ATLAS: (typeof V711_WING_ATLAS !== 'undefined' ? V711_WING_ATLAS : null),
-    V711_WING_ORDER: (typeof V711_WING_ORDER !== 'undefined' ? V711_WING_ORDER : null)
+    V711_WING_ORDER: (typeof V711_WING_ORDER !== 'undefined' ? V711_WING_ORDER : null),
+    // v7.12 — QA 수정 2건 + #94 HUD + #95 심연/초심연 + #96 가방 정렬 검증용 훅
+    v712VERSION: (typeof V712_VERSION !== 'string' ? '7.12' : V712_VERSION),
+    V712_TIER_UNLOCK: (typeof V712_TIER_UNLOCK !== 'undefined' ? V712_TIER_UNLOCK : null),
+    tierUnlocked: (typeof tierUnlocked === 'function' ? tierUnlocked : null),
+    tierLockReason: (typeof tierLockReason === 'function' ? tierLockReason : null),
+    v712TierTable: (typeof v712TierTable === 'function' ? v712TierTable : null),
+    v712InvalidateWingCache: (typeof v712InvalidateWingCache === 'function' ? v712InvalidateWingCache : null),
+    v712BagCmp: (typeof v712BagCmp === 'function' ? v712BagCmp : null),
+    V712_COMBO_WINDOW: (typeof V712_COMBO_WINDOW !== 'undefined' ? V712_COMBO_WINDOW : null),
+    ARMOR_GRADE_HP: (typeof ARMOR_GRADE_HP !== 'undefined' ? ARMOR_GRADE_HP : null),
+    v712WingCacheKeys: function () { return Object.keys(_v711WingInfoCache); }
   };
 }
 
@@ -36771,9 +36858,9 @@ function v711WingFxText(wi) {
   const pct = Math.round(wi.fx * 1000) / 10;
   switch (wi.fxId) {
     case 'wing_flame':
-      return '런당 1회 부활(체력 40%) + ' + wi.r + 'px 화염 폭발 (공격력 ' + pct + '%) + 화상 3초' + (wi.invuln > 0 ? ' · 부활 후 1초 무적' : '');
+      return '런당 1회 부활(체력 40%) + ' + wi.r + 'px 화염 폭발 (공격력 ' + pct + '%) + 화상 3초' + (wi.invuln > 0 ? ' · 부활 후 1.4초 무적' : '');
     case 'wing_frost':
-      return '피격 시 ' + wi.r + 'px 내 적 빙결 ' + (Math.round(wi.fx * 100) / 100) + '초 (쿨 ' + wi.cd + '초 · 상한 2.5초)';
+      return '피격 시 ' + wi.r + 'px 내 적 빙결 ' + (Math.round(Math.min(2.5, wi.fx) * 100) / 100) + '초 (쿨 ' + wi.cd + '초 · 상한 2.5초)';
     case 'wing_thunder':
       return '감전된 적 처치 시 ' + wi.r + 'px 번개 폭발 (공격력 ' + pct + '%) + 주변 ' + wi.shockDur + '초 감전' + (wi.critAdd > 0 ? ' · 치명타 확률 +' + Math.round(wi.critAdd * 100) + '%p' : '');
     case 'wing_shadow':
@@ -36852,6 +36939,45 @@ if (typeof window !== 'undefined') {
       version: V711_VERSION, atlasReady: v711WingAtlasReady(), cacheCount: v711WingSpriteCacheCount(),
       wingCount: Object.keys(WING_DEFS).length, ringAliasSame: (RING_DEFS === WING_DEFS),
       wingVer: (typeof localStorage !== 'undefined' ? localStorage.getItem('pd_wing_ver') : null)
+    };
+  };
+}
+
+/* =====================================================================
+   v7.12 — 출시 전 마무리 패치
+     · v7.11 최종점검(QA) 수정 2건 + 경미 정리
+         M1 날개 승급 후 스탯·UI 즉시 갱신 (v711WingInfo 캐시 키에 tier + v712InvalidateWingCache)
+         M2 3타 피니셔 콤보 창 0.6 → 1.0초 (V712_COMBO_WINDOW · 초반 공속 0%에서도 발동)
+         · ITEM_POOL epic wing_flame 중복 제거 · wing_thunder 폭발 = 툴팁값(감전 +10% 는 폭발 뒤 적용)
+         · wing_frost 상한 표기·wing_flame 4단계 무적 1.4초 표기 정합 · 데드 분기(sparkring/golemring/hunter) 정리
+     · #94 상단 HUD 가로 배치 효율화 (좌: 무기 카드 · 우: 방어구·날개·세트 칩 — 00_head.html CSS/HTML + equipChipHtml)
+     · #95 초신화 다음 등급 — 어려움 해금 시 심연(7) · 지옥 해금 시 초심연(8) (20_world.js RARITY_CHAIN·SHARD_REQ·V711_TIER_MUL·게이트)
+     · #96 가방 자동 정렬 — 등급 높은 순 → 강화 +Lv 높은 순 → 보유 우선 (v712BagCmp · 60_ui.js)
+   · 이 파일은 마지막에 로드된다 (83_v711.js 다음 · 69_v74_analytics.js 앞)
+   ===================================================================== */
+const V712_VERSION = '7.12';
+
+// v7.12 [#95] 등급 사다리 요약 (검증·가이드용)
+function v712TierTable() {
+  const out = [];
+  for (let t = 0; t <= EQUIP_TIER_MAX; t++) {
+    const k = RARITY_CHAIN[t];
+    out.push({ tier: t, key: k, name: RARITY[k] ? RARITY[k].name : k, color: RARITY[k] ? RARITY[k].color : '', shardReq: SHARD_REQ[t], tierMul: V711_TIER_MUL[t], unlock: V712_TIER_UNLOCK[t] || null, unlocked: (typeof tierUnlocked === 'function') ? tierUnlocked(t) : true });
+  }
+  return out;
+}
+
+if (typeof window !== 'undefined') {
+  window.__v712 = function () {
+    return {
+      version: V712_VERSION,
+      tierMax: EQUIP_TIER_MAX,
+      chain: RARITY_CHAIN.slice(),
+      shardReq: SHARD_REQ.slice(),
+      tierMul: V711_TIER_MUL.slice(),
+      unlock: Object.assign({}, V712_TIER_UNLOCK),
+      comboWindow: V712_COMBO_WINDOW,
+      tierTable: v712TierTable()
     };
   };
 }
