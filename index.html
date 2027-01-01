@@ -1937,6 +1937,11 @@
     .v804-badge { width:20px; height:20px; line-height:20px; font-size:12px; }
   }
 
+  /* ===== v8.0.5 (#116) — 1층 튜토리얼 전용 층 배지 (상단 작은 픽셀 배지) ===== */
+  #v805TutBadge { position:absolute; left:50%; transform:translateX(-50%); z-index:870; pointer-events:none; display:inline-flex; align-items:center; gap:5px; height:20px; padding:0 8px 0 5px; font-family:"Galmuri11",monospace; font-weight:700; font-size:10px; line-height:1; letter-spacing:.3px; color:#2a1804; background:linear-gradient(180deg,#ffe58a,#ffc23c 62%,#e09a1e); border:2px solid #05030c; box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 2px 0 #05030c; white-space:nowrap; -webkit-font-smoothing:none; }
+  #v805TutBadge[hidden] { display:none !important; }
+  #v805TutBadge .v805-tb-dot { width:7px; height:7px; background:#2a1804; box-shadow:inset 0 0 0 1px #fff2b8; }
+
 </style>
 </head>
 <body>
@@ -39461,7 +39466,7 @@ if (typeof window !== 'undefined') {
 /* =====================================================================
    v8.0.1 — 백로그 #98 ~ #104 패치 (7건)
      #98  가방 정렬 우선순위: ① 착용 중 → ② 보유 중 → ③ 강한 순(등급↓ → +Lv↓ → 기본 파워↓) → ④ 미보유(등급↓ → 기본 파워↓)
-     #99  어려움·지옥 난이도 모든 보스(일반 9 + 레이드 6 + 중간) HP·ATK ×2.0 (쉬움 ×1.0 · 400F+ 계단과 곱연산)
+     #99  어려움·지옥 난이도 모든 보스(일반 9 + 레이드 6 + 중간) HP·ATK ×2.0 (쉬움 ×1.0 · 400F+ 계단과 곱연산) — v8.0.5 #117 에서 hard/hell 배율을 4.0(추가 ×2.0)으로 상향
      #100 타이틀 🏆 에필로그 버튼 제거 (HTML) — 500F 클리어 자동 에필로그 컷신은 그대로
      #101 타이틀 스탯·랭킹·상점·가방·프롤로그 버튼 도트(픽셀) SVG 아이콘 (HTML)
      #102 타이틀·스플래시 로고 위 교차 칼 ⚔️ → 도트 교차 칼 SVG (HTML)
@@ -39471,11 +39476,11 @@ if (typeof window !== 'undefined') {
    ===================================================================== */
 const V801_VERSION = '8.0.1';
 
-// ---------- #99 어려움·지옥 보스 ×2.0 ----------
+// ---------- #99 어려움·지옥 보스 ×2.0 → v8.0.5 #117 추가 ×2.0 (총 ×4.0) ----------
 // spawnBoss · spawnRaidBoss · v57SpawnMiniBoss · v79NgApplyBoss · bossRecover 가 모두 이 함수를 곱한다.
-//   easy → 1.0 (불변) · hard/hell → 2.0 (v8.0 대비 체력·공격력 정확히 ×2.0 · 400F+ 계단·hell 최종 보스 보정과 곱연산)
+//   easy → 1.0 (불변) · hard/hell → 4.0 (v8.0.1 #99 대비 추가 ×2.0 · v8.0 대비 체력·공격력 ×4.0 · 400F+ 계단·hell 최종 보스 보정과 곱연산)
 function v801BossDiffMul(diffKey) {
-  return (diffKey === 'hard' || diffKey === 'hell') ? 2.0 : 1;
+  return (diffKey === 'hard' || diffKey === 'hell') ? 4.0 : 1;
 }
 
 // ---------- #98 가방 정렬 ----------
@@ -39814,32 +39819,48 @@ if (typeof window !== 'undefined') {
 }
 
 /* =====================================================================
-   v8.0.4 — 백로그 #111 · #112 · #113 · #114
-     신규 유저 1회성 6단계 초간단 온보딩 (pd_onboard_done) + 일시정지 [❔ 조작법 (다시 보기)]
+   v8.0.5 — 백로그 #115 · #116 (v8.0.4 6단계 온보딩 모듈을 9단계 + 1층 튜토리얼 층으로 확장 · DOM id 는 v804* 유지)
+     · 9단계 온보딩 (pd_onboard_done · 신규 유저 1회성 · 기존 세이브 자동 미노출)
        STEP 1 이동 & 자동 공격 — 조이스틱 둘레 스포트라이트 + 점선 드래그 경로 + 도트 손가락
        STEP 2 스킬 발동 (#111) — 동심 픽셀 파문 링 + 톡톡 손가락 · 1회 발동 시 자동 통과
        STEP 3 다음 층 이동 — 열린 북쪽 문 위로 통통 튀는 황금 화살표 (문이 열리면 표시 · 통과하면 통과)
-       STEP 4 빠른 배속 (#113) — #btnSpeed 실측 getBoundingClientRect 스포트라이트 + 화살표
-       STEP 5 스킬 배우기 (#114) — 스탯 모달 #btnSkillShop 실측 rect 스포트라이트
-       STEP 6 아이템 착용법 (#114) — 가방 모달 첫 [장착] 버튼 (없으면 보유 카드/가방 목록 안전 폴백)
-     · 기존 세이브(pd_run_save·pd_last_floor·pd_bestFloor>1·pd_clear·pd_gold>0·pd_shards·pd_ng_gear 등)는 자동 미노출
-     · #f1Hint(v7.3 #78 「더블탭하면 스킬이 나가요!」 배너)는 온보딩 진행 중이거나 pd_onboard_done='1' 이면 숨김 → 중복 안내 0
-     · 일시정지 [❔ 조작법 (다시 보기)] → STEP 1~6 다시 보기 (런은 일시정지 유지 — HP·골드·층·장비 손실 0 · 끝나면 일시정지 화면 복귀)
-     · 새 세이브 키 1개(pd_onboard_done) · 외부 요청 0 · Galmuri11 내장 폰트만 사용
+       STEP 4 빠른 배속 (#113) — #btnSpeed 실측 스포트라이트 + 화살표
+       STEP 5 스탯 강화 (#115) — 스탯 모달 자동 오픈 + 첫 골드 강화 행 .shop-item[data-shop-key="hp"] 스포트라이트 · 실제 1회 강화 가능
+       STEP 6 스킬 배우기 — 스탯 모달 #btnSkillShop 스포트라이트 (패널 스크롤로 화면 안 맞춤)
+       STEP 7 아이템 착용법 — 가방 모달 자동 오픈 + 첫 활성 [장착] 버튼 (없으면 보유 카드 → 가방 본문 폴백)
+       STEP 8 장비 강화 & 승급 (#115) — 첫 보유 카드의 [강화] + [등급 진화] 두 버튼만 감싼 계단형(L자) 스포트라이트
+       STEP 9 세트 효과 (#115) — 가방 상단 .bag-set-bar 세트 효과 배너 스포트라이트 · 완료 ✓ → pd_onboard_done='1'
+     · 1층 튜토리얼 전용 층 (#116 · 신규 유저 1회 한정)
+       : startRun 직후 fresh 판정이면 1층 웨이브 = 약한 슬라임 4마리(빠른 클리어 · elite/traits 0 · HP 60% · 공격 1)
+       : 상단 작은 픽셀 배지 「튜토리얼」 (#v805TutBadge) — 1층에서만 표시 · 모달/오버레이 위에서는 숨김
+       : 1회성 체험 골드 +100G (pd_tut_gold_given='1' 로 중복·리세마라 100% 차단 · 토스트 안내)
+         → STEP 5 최대 체력 Lv.0→1 (30G) + STEP 8 녹슨 나무검 +0→+1 (40G) 를 실제로 한 번씩 눌러 보고도 30G 여유
+     · 기존 세이브(pd_run_save·pd_last_floor·pd_bestFloor>1·pd_clear·pd_gold>0·pd_shards·pd_ng_gear 등) 또는 pd_onboard_done='1' 은 즉시 제외 → 기존 1층 그대로
+     · 일시정지 [❔ 조작법 (다시 보기)] → STEP 1~9 다시 보기 (골드 추가 지급 0 · HP·층·장비 손실 0 · 끝나면 일시정지 화면 복귀)
+     · 새 세이브 키 1개(pd_tut_gold_given) · 외부 요청 0 · Galmuri11 내장 폰트만 사용
    ===================================================================== */
 (function () {
   'use strict';
-  const V804_VERSION = '8.0.4';
+  const V805_VERSION = '8.0.5';
+  const V804_VERSION = V805_VERSION;   // 구 이름 호환 (같은 모듈을 v8.0.5 로 확장)
   const V804_ONBOARD_KEY = 'pd_onboard_done';
-  const V804_TOTAL = 6;
+  const V805_TUT_GOLD_KEY = 'pd_tut_gold_given';
+  const V805_TUT_GOLD = 100;
+  const V805_TUT_WAVE = ['slime', 'slime', 'slime', 'slime'];   // 1층 튜토리얼 연습 웨이브 — 약한 슬라임 소수
+  const V805_PILL_BADGE_GAP = 100;   // 튜토리얼 배지 + 지원금 토스트(2줄)가 차지하는 상단 여백 (STEP 1~3 필을 그 아래로)
+  const V804_TOTAL = 9;
   const V804_TEXTS = {
     1: ['드래그로 이동 · 멈추면 자동 공격!', '조금 움직이면 다음 안내로 넘어가요'],
     2: ['스킬은 화면을 두 번 터치!', '한 번 쓰면 완료!'],
     3: ['열린 문으로 다음 층!', '이제 자유롭게 탐험하세요'],
     4: ['광고 1번 보면 평생 1.5배속!', '버튼을 눌러 언제든 1.0× ↔ 1.5× 전환'],
-    5: ['스킬 배우기!', '골드로 스탯 강화 · 스킬 해금'],
-    6: ['아이템 착용법!', '무기·방어구·날개 탭해서 장착']
+    5: ['골드로 영구 스탯 강화!', '공속·이속은 합산 60%까지'],
+    6: ['골드로 새 스킬 해금 · 강화 · 진화!', '스킬 버튼을 눌러 스킬트리 열기'],
+    7: ['무기·방어구·날개 탭해서 장착!', '보유 장비를 골라 [장착] 버튼 한 번!'],
+    8: ['골드로 강화 · 조각 모아 등급 진화!', '(초신화 → 심연 → 초심연)'],
+    9: ['같은 세트 2·3개 장착하면 강력한 추가 효과!', '지금 1/3 — 같은 세트 1개 더 모으면 2세트!']
   };
+  const V805_TUT_GOLD_TOAST = '🎁 튜토리얼 지원금 +100G! 스탯·장비를 한 번씩 강화해 보세요!';
   const V804_C = { ink: '#05030c', gold: '#ffd15c', goldHi: '#fff2b8', goldLo: '#b97f24', cream: '#f8f2e6', shade: '#cabfa6', sub: '#c3b6f0', purple: '#8a6cff' };
   const NS = 'http://www.w3.org/2000/svg';
   const NZ = 'rgba(5,4,14,0)';
@@ -39891,6 +39912,7 @@ if (typeof window !== 'undefined') {
     active: false, mode: 'auto', step: 0, step3Wait: false,
     step4Tapped: false, step5Clicked: false, step6Clicked: false,
     stepT0: 0, raf: 0, p0: null, equipSig: '', targetKind: '', arming: false,
+    step7Clicked: false, step8Clicked: false, tutFloor: false,
     startedOnce: false
   };
   let v804S = null;       // 현재 단계 레이어 상태
@@ -39921,6 +39943,69 @@ if (typeof window !== 'undefined') {
     return false;
   }
   function v804Suppressed() { return v804FlagDone() || ob.active || ob.arming; }
+
+  // =====================================================================
+  // 1b) v8.0.5 — 1회성 튜토리얼 체험 골드(+100G) · 1층 튜토리얼 전용 층 배지
+  // =====================================================================
+  function v805TutGoldGiven() { try { return LS.get(V805_TUT_GOLD_KEY, '') === '1'; } catch (e) { return false; } }
+  // 신규 유저 1회 한정 체험 골드 — pd_tut_gold_given='1' 로 중복·리세마라 지급 100% 차단 (기록 먼저 → 지급)
+  function v805GrantTutGold() {
+    if (v805TutGoldGiven()) return 0;
+    try { LS.set(V805_TUT_GOLD_KEY, '1'); } catch (e) { return 0; }
+    try {
+      if (typeof walletAdd === 'function') walletAdd(V805_TUT_GOLD);
+      else { meta.wallet = Math.max(0, Math.floor(numOr(meta.wallet, 0))) + V805_TUT_GOLD; if (typeof G !== 'undefined' && G) G.gold = meta.wallet; LS.set('pd_gold', meta.wallet); }
+    } catch (e2) { return 0; }
+    try { if (typeof updateAllHud === 'function') updateAllHud(); } catch (e3) { /* ignore */ }
+    return V805_TUT_GOLD;
+  }
+  function v805ToastTutGold() {
+    try { if (typeof toast === 'function') toast(V805_TUT_GOLD_TOAST, 2600); } catch (e) { /* ignore */ }
+  }
+  function v805EnsureBadge() {
+    let b = document.getElementById('v805TutBadge');
+    if (b) return b;
+    const app = document.getElementById('app') || document.body;
+    b = document.createElement('div');
+    b.id = 'v805TutBadge'; b.className = 'v805-tut-badge';
+    b.innerHTML = '<span class="v805-tb-dot"></span>튜토리얼';
+    b.hidden = true;
+    app.appendChild(b);
+    return b;
+  }
+  // 1층 튜토리얼 전용 층 표시 — 이번 런의 1층이고, 오버레이가 없고, 실제 플레이 중일 때만
+  function v805BadgeVisible() {
+    try {
+      if (!ob.tutFloor) return false;
+      if (!G || !G.player) return false;
+      if (G.floor !== 1) return false;
+      if (G.state !== 'playing') return false;
+      if (v804OtherOverlayOpen(null)) return false;
+      return true;
+    } catch (e) { return false; }
+  }
+  function v805UpdateTutBadge() {
+    try {
+      if (v805BadgeVisible()) {
+        const b = v805EnsureBadge();
+        const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
+        b.style.top = Math.round(hb + 6) + 'px';
+        if (b.hidden) b.hidden = false;
+      } else {
+        const b0 = document.getElementById('v805TutBadge');
+        if (b0 && !b0.hidden) b0.hidden = true;
+      }
+    } catch (e) { /* ignore */ }
+  }
+  function v805BadgeRect() {
+    const b = document.getElementById('v805TutBadge');
+    if (!b || b.hidden) return null;
+    const r = b.getBoundingClientRect();
+    if (!(r.width > 1 && r.height > 1)) return null;
+    return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), text: (b.textContent || '').trim() };
+  }
+  // 튜토리얼 배지·지원금 토스트가 상단을 쓰는 동안 STEP 1~3 필을 그 아래로 내림
+  function v805PillBadgeGap() { try { return v805BadgeVisible() ? V805_PILL_BADGE_GAP : 0; } catch (e) { return 0; } }
 
   // =====================================================================
   // 2) DOM / SVG 헬퍼
@@ -40076,12 +40161,12 @@ if (typeof window !== 'undefined') {
     if (!ob.active) return false;
     if (!G.player) return false;
     const st = ob.step;
-    if (st === 5) {
+    if (st === 5 || st === 6) {
       const ss = document.getElementById('shopScreen');
       if (!ss || ss.hidden) return false;
       return !v804OtherOverlayOpen(['shopScreen']);
     }
-    if (st === 6) {
+    if (st === 7 || st === 8 || st === 9) {
       const cs = document.getElementById('codexScreen');
       if (!cs || cs.hidden) return false;
       return !v804OtherOverlayOpen(['codexScreen']);
@@ -40203,6 +40288,98 @@ if (typeof window !== 'undefined') {
     sp.glow.setAttribute('opacity', (0.65 + 0.35 * Math.sin(t * Math.PI * 6)).toFixed(2));
   }
 
+  // ---------- v8.0.5 STEP 8 — 계단형(L자) 스포트라이트 (두 버튼 합집합 폴리곤 마스크 + 픽셀 점선 링) ----------
+  function v805StairPoly(a, b) {
+    // a = 위쪽 넓은 버튼(강화), b = 아래쪽 왼쪽 버튼(등급 진화)
+    if (!(a && b)) return null;
+    if (b.y >= a.y + a.h || b.y + b.h <= a.y + a.h) return null;
+    if (b.x >= a.x || b.x + b.w <= a.x || b.x + b.w >= a.x + a.w) return null;
+    if (a.y >= b.y) return null;
+    return [[a.x, a.y], [a.x + a.w, a.y], [a.x + a.w, a.y + a.h], [b.x + b.w, a.y + a.h], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h], [b.x, b.y], [a.x, b.y]];
+  }
+  function v805PolyEdge(parent, x1, y1, x2, y2, cell, color, opts, counter) {
+    opts = opts || {};
+    const g = v804SvgEl('g', {});
+    const horiz = (y1 === y2);
+    const from = horiz ? Math.min(x1, x2) : Math.min(y1, y2);
+    const to = horiz ? Math.max(x1, x2) : Math.max(y1, y2);
+    for (let v = from; v < to; v += cell) {
+      counter.i++;
+      if (opts.dash && (counter.i % opts.dash) === 0) continue;
+      g.appendChild(v804SvgEl('rect', { x: horiz ? v : x1, y: horiz ? y1 : v, width: cell, height: cell, fill: color }));
+    }
+    if (opts.opacity !== undefined) g.setAttribute('opacity', opts.opacity);
+    parent.appendChild(g);
+    return g;
+  }
+  function v805PolyRings(parent, pts, cell, color, opts) {
+    opts = opts || {};
+    const wrap = v804SvgEl('g', {});
+    const counter = { i: opts.start || 0 };
+    for (let k = 0; k < pts.length; k++) {
+      const p0 = pts[k], p1 = pts[(k + 1) % pts.length];
+      v805PolyEdge(wrap, p0[0], p0[1], p1[0], p1[1], cell, color, opts, counter);
+    }
+    parent.appendChild(wrap);
+    return wrap;
+  }
+  function v805UpdateSpotPoly(S, t, pts, bbox, tgt, arrowDir, W, H, rects) {
+    const svg = S.svg; v804SetVb(S, W, H);
+    const ptsStr = pts.map(function (p) { return p[0] + ',' + p[1]; }).join(' ');
+    const key = 'L|' + ptsStr + '|' + W + ',' + H + ',' + arrowDir;
+    let sp = S.spotGfx;
+    if (!sp || S.spotKey !== key) {
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      sp = {};
+      const defs = v804SvgEl('defs', {});
+      const mask = v804SvgEl('mask', { id: 'v804HoleMask' });
+      mask.appendChild(v804SvgEl('rect', { x: 0, y: 0, width: W, height: H, fill: '#ffffff' }));
+      mask.appendChild(v804SvgEl('polygon', { points: ptsStr, fill: '#000000' }));
+      defs.appendChild(mask);
+      const f = v804SvgEl('filter', { id: 'v804Glow', x: '-40%', y: '-40%', width: '180%', height: '180%' });
+      f.appendChild(v804SvgEl('feGaussianBlur', { stdDeviation: 4 }));
+      defs.appendChild(f);
+      svg.appendChild(defs);
+      sp.dim = v804SvgEl('rect', { x: 0, y: 0, width: W, height: H, fill: 'rgba(5,4,14,0.66)', mask: 'url(#v804HoleMask)' });
+      svg.appendChild(sp.dim);
+      sp.glow = v804SvgEl('polygon', { points: ptsStr, fill: 'none', stroke: 'rgba(255,209,92,0.55)', 'stroke-width': 6, 'stroke-linejoin': 'miter', filter: 'url(#v804Glow)' });
+      svg.appendChild(sp.glow);
+      const ink = v805PolyRings(svg, pts, 3, V804_C.ink, { opacity: 0.85 }); ink.setAttribute('transform', 'translate(1.5,1.5)');
+      sp.ring = v805PolyRings(svg, pts, 3, V804_C.gold, { dash: 2 });
+      sp.ringHi = v805PolyRings(svg, pts, 3, V804_C.goldHi, { dash: 4, opacity: 0.75, start: 1 }); sp.ringHi.setAttribute('transform', 'translate(1.5,1.5)');
+      sp.arrow = v804MakeArrow(svg);
+      sp.arrow.glow.style.display = 'none';
+      S.spotGfx = sp; S.spotKey = key;
+      S.spot = { x: Math.round(bbox.x), y: Math.round(bbox.y), w: Math.round(bbox.w), h: Math.round(bbox.h), pad: 4, dir: arrowDir, mode: 'L',
+        rects: rects.map(function (r) { return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) }; }),
+        target: { x: Math.round(tgt.x), y: Math.round(tgt.y), w: Math.round(tgt.w), h: Math.round(tgt.h) }, pts: pts };
+    }
+    const ph = t * 2.6;
+    const dy = Math.sin(ph * Math.PI * 2) * 4;
+    const ax = tgt.x + tgt.w / 2;
+    if (arrowDir === 'up') {
+      const ay = bbox.y + bbox.h + 33;
+      sp.arrow.wrap.setAttribute('transform', 'translate(' + ax + ',' + (ay + dy).toFixed(2) + ') translate(-16.5,-22.5)');
+    } else {
+      const ay = Math.max(46, tgt.y - 33);
+      sp.arrow.wrap.setAttribute('transform', 'translate(' + ax + ',' + (ay + dy).toFixed(2) + ') rotate(180) translate(-16.5,-22.5)');
+    }
+    sp.ring.setAttribute('opacity', (0.70 + 0.30 * Math.sin(t * Math.PI * 6)).toFixed(2));
+    sp.ringHi.setAttribute('opacity', (0.45 + 0.35 * Math.sin(t * Math.PI * 6 + 1.1)).toFixed(2));
+    sp.glow.setAttribute('opacity', (0.65 + 0.35 * Math.sin(t * Math.PI * 6)).toFixed(2));
+  }
+  // 화살표가 구멍 아래(↑)에 있는 경우 — 구멍 아래 화살표 → 필 → 버튼 (승인 시안 배치)
+  function v805PlacePillUp(S, tgt, W, H) {
+    v804MeasurePill(S);
+    const blockH = S.pillH + 6 + 36;
+    const hole = S.spot || { y: tgt.y - 5, h: tgt.h + 10 };
+    let top = hole.y + hole.h + 62;
+    if (top + blockH > H - 6) top = tgt.y - 12 - blockH;
+    if (top < 6) top = 6;
+    S.pillWrap.style.top = Math.round(top) + 'px';
+    S.nav.style.top = Math.round(top + S.pillH + 6) + 'px';
+  }
+
   function v804Build(step) {
     const root = document.getElementById('v804Root');
     if (!root) return;
@@ -40232,8 +40409,11 @@ if (typeof window !== 'undefined') {
     else if (step === 2) v804BuildStep2(S);
     else if (step === 3) v804BuildStep3(S);
     else if (step === 4) v804BuildStep4(S);
-    else if (step === 5) v804BuildStep5(S);
-    else if (step === 6) v804BuildStep6(S);
+    else if (step === 5) v805BuildStep5(S);
+    else if (step === 6) v805BuildStep6(S);
+    else if (step === 7) v805BuildStep7(S);
+    else if (step === 8) v805BuildStep8(S);
+    else if (step === 9) v805BuildStep9(S);
   }
 
   // ---------- STEP 1 · 이동 & 자동 공격 ----------
@@ -40315,7 +40495,7 @@ if (typeof window !== 'undefined') {
       S.ring.setAttribute('opacity', (0.62 + 0.3 * Math.sin(t * Math.PI * 4)).toFixed(2));
       S.ring2.setAttribute('opacity', (0.35 + 0.25 * Math.sin(t * Math.PI * 4 + 1.2)).toFixed(2));
       const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
-      v804PlacePill(S, hb + 8, W, H);
+      v804PlacePill(S, hb + 8 + v805PillBadgeGap(), W, H);
       v804PillPop(S, ta, 0, 0.14);
     };
   }
@@ -40336,8 +40516,12 @@ if (typeof window !== 'undefined') {
       const ct = (typeof measureControlTop === 'function') ? measureControlTop(H) : (H - 120);
       const rc = v804WorldToScreen(ROOM_MIDX, ROOM_PH / 2, appR);
       const cx = Math.round(W / 2);
+      v804PlacePill(S, hb + 8 + v805PillBadgeGap(), W, H);   // 필을 먼저 배치 → 버튼 아래로 더블탭 지점을 내려 터치 보정 오탭 방지
+      const navB = (S.nav.getBoundingClientRect().bottom - appR.top) || (hb + 160);
       let cy = Math.round(rc.y - 30);
-      cy = Math.max(hb + 80, Math.min(ct - 80, cy));
+      const cyMin = Math.max(hb + 80, Math.round(navB + 46));
+      cy = Math.max(cyMin, Math.min(ct - 60, cy));
+      if (cy > ct - 60) cy = Math.max(cyMin, ct - 60);
       while (ringLayer.firstChild) ringLayer.removeChild(ringLayer.firstChild);
       while (spark.firstChild) spark.removeChild(spark.firstChild);
       let anyTap = 0;
@@ -40363,7 +40547,6 @@ if (typeof window !== 'undefined') {
       const dip = (Math.abs(t - 0.12) < 0.06 || Math.abs(t - 0.36) < 0.06) ? 3 : 0;
       handG.setAttribute('transform', 'translate(' + (cx + 14 - 9) + ',' + (cy + 16 - 1 + dip) + ')');
       S.tapCenter = { x: cx, y: cy };
-      v804PlacePill(S, hb + 8, W, H);
       v804PillPop(S, ta, 0.02, 0.14);
     };
   }
@@ -40407,13 +40590,39 @@ if (typeof window !== 'undefined') {
       const tgt = v804RectOfId('btnSpeed', appR) || { x: W - 87, y: 8, w: 40, h: 34 };
       v804UpdateSpot(S, t, tgt, 'up', W, H);
       const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
-      v804PlacePill(S, hb + 8, W, H);
+      v804PlacePill(S, hb + 8 + v805PillBadgeGap(), W, H);
       v804PillPop(S, t, 0.02, 0.14);
     };
   }
 
-  // ---------- STEP 5 · 스킬 배우기 (#btnSkillShop) ----------
-  function v804BuildStep5(S) {
+  // ---------- STEP 5 · 스탯 강화 (.shop-item[data-shop-key="hp"]) — #115 ----------
+  function v805StatRowEl() {
+    const ss = document.getElementById('shopScreen');
+    if (!ss || ss.hidden) return null;
+    return ss.querySelector('#shopList .shop-item[data-shop-key="hp"]') || ss.querySelector('#shopList .shop-item');
+  }
+  function v805BuildStep5(S) {
+    S.frame = function (t, W, H, appR) {
+      const ss = document.getElementById('shopScreen');
+      const panel = ss ? ss.querySelector('.panel') : null;
+      const el = v805StatRowEl();
+      if (el && panel) v804EnsureVisible(el, panel);
+      const tgt = v804RectOfEl(el, appR);
+      S.targetKind = tgt ? 'stat-hp' : 'none'; ob.targetKind = S.targetKind;
+      if (tgt) {
+        v804UpdateSpot(S, t, tgt, 'up', W, H);
+        v805PlacePillUp(S, tgt, W, H);
+      } else {
+        v804ClearSvg(S, W, H);
+        const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
+        v804PlacePill(S, hb + 8 + v805PillBadgeGap(), W, H);
+      }
+      v804PillPop(S, t, 0.02, 0.14);
+    };
+  }
+
+  // ---------- STEP 6 · 스킬 배우기 (#btnSkillShop) ----------
+  function v805BuildStep6(S) {
     S.frame = function (t, W, H, appR) {
       const ss = document.getElementById('shopScreen');
       const panel = ss ? ss.querySelector('.panel') : null;
@@ -40427,13 +40636,13 @@ if (typeof window !== 'undefined') {
       } else {
         v804ClearSvg(S, W, H);
         const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
-        v804PlacePill(S, hb + 8, W, H);
+        v804PlacePill(S, hb + 8 + v805PillBadgeGap(), W, H);
       }
       v804PillPop(S, t, 0.02, 0.14);
     };
   }
 
-  // ---------- STEP 6 · 아이템 착용법 (가방) ----------
+  // ---------- STEP 7 · 아이템 착용법 (가방) ----------
   function v804BagFindTarget() {
     const cs = document.getElementById('codexScreen');
     if (!cs || cs.hidden) return null;
@@ -40462,7 +40671,7 @@ if (typeof window !== 'undefined') {
     if (body && vis(body)) return { el: body, kind: 'body' };
     return null;
   }
-  function v804BuildStep6(S) {
+  function v805BuildStep7(S) {
     S.frame = function (t, W, H, appR) {
       const found = v804BagFindTarget();
       const el = found ? found.el : null;
@@ -40474,7 +40683,102 @@ if (typeof window !== 'undefined') {
       } else {
         v804ClearSvg(S, W, H);
         const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
-        v804PlacePill(S, hb + 8, W, H);
+        v804PlacePill(S, hb + 8 + v805PillBadgeGap(), W, H);
+      }
+      v804PillPop(S, t, 0.02, 0.14);
+    };
+  }
+
+  // ---------- STEP 8 · 장비 강화 & 승급 — 첫 보유 카드의 [강화]+[등급 진화] L자 스포트라이트 ----------
+  function v805OwnedCardEls() {
+    const cs = document.getElementById('codexScreen');
+    if (!cs || cs.hidden) return null;
+    const body = document.getElementById('codexBody');
+    const sheet = document.getElementById('bagSheet');
+    const sheetOpen = !!(sheet && !sheet.hidden);
+    function vis(el) { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1; }
+    const cards = cs.querySelectorAll('#codexBody .bag-card.owned, #codexBody [data-bag-cell][data-bag-owned="1"]');
+    let card = null;
+    for (let i = 0; i < cards.length; i++) {
+      if (!vis(cards[i])) continue;
+      card = cards[i]; break;
+    }
+    if (!card) return { card: null, gold: null, shard: null, body: (body && vis(body)) ? body : null };
+    if (body && !sheetOpen) v804EnsureVisible(card, body);
+    let gold = card.querySelector('button[data-bag-act="gold"]');
+    let shard = card.querySelector('button[data-bag-act="shard"]');
+    if (gold && !vis(gold)) gold = null;
+    if (shard && !vis(shard)) shard = null;
+    return { card: card, gold: gold, shard: shard, body: body };
+  }
+  function v805BuildStep8(S) {
+    S.frame = function (t, W, H, appR) {
+      const f = v805OwnedCardEls();
+      let kind = 'none';
+      const goldR = f && f.gold ? v804RectOfEl(f.gold, appR) : null;
+      const shardR = f && f.shard ? v804RectOfEl(f.shard, appR) : null;
+      const cardR = f && f.card ? v804RectOfEl(f.card, appR) : null;
+      if (goldR && shardR) {
+        const pad = 4;
+        const a = { x: goldR.x - pad, y: goldR.y - pad, w: goldR.w + pad * 2, h: goldR.h + pad * 2 };
+        const b = { x: shardR.x - pad, y: shardR.y - pad, w: shardR.w + pad * 2, h: shardR.h + pad * 2 };
+        const bbox = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.max(a.x + a.w, b.x + b.w) - Math.min(a.x, b.x), h: Math.max(a.y + a.h, b.y + b.h) - Math.min(a.y, b.y) };
+        const tgt = { x: Math.min(goldR.x, shardR.x), y: Math.min(goldR.y, shardR.y), w: Math.max(goldR.x + goldR.w, shardR.x + shardR.w) - Math.min(goldR.x, shardR.x), h: Math.max(goldR.y + goldR.h, shardR.y + shardR.h) - Math.min(goldR.y, shardR.y) };
+        const pts = v805StairPoly(a, b);
+        if (pts) { v805UpdateSpotPoly(S, t, pts, bbox, tgt, 'up', W, H, [a, b]); kind = 'enhance-l'; }
+        else { v804UpdateSpot(S, t, tgt, 'up', W, H); kind = 'enhance-union'; }
+        v805PlacePillUp(S, tgt, W, H);
+      } else if (goldR || shardR) {
+        const r = goldR || shardR;
+        v804UpdateSpot(S, t, r, 'up', W, H);
+        v805PlacePillUp(S, r, W, H);
+        kind = 'enhance-one';
+      } else if (cardR) {
+        v804UpdateSpot(S, t, cardR, 'up', W, H);
+        v805PlacePillUp(S, cardR, W, H);
+        kind = 'card';
+      } else {
+        v804ClearSvg(S, W, H);
+        const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
+        v804PlacePill(S, hb + 8 + v805PillBadgeGap(), W, H);
+      }
+      S.targetKind = kind; ob.targetKind = kind;
+      v804PillPop(S, t, 0.02, 0.14);
+    };
+  }
+
+  // ---------- STEP 9 · 세트 효과 — 가방 상단 .bag-set-bar 배너 ----------
+  function v805SetSubText() {
+    try {
+      const st = (typeof v60SetStateOfBag === 'function') ? v60SetStateOfBag() : null;
+      if (st && st.count === 1) return '지금 1/3 — 같은 세트 1개 더 모으면 2세트!';
+      if (st && st.count >= 2) return '2세트 · 3세트 효과는 가방 상단 배너에!';
+    } catch (e) { /* ignore */ }
+    return '같은 세트 2개를 모으면 2세트 효과 발동!';
+  }
+  function v805SetBarEl() {
+    const cs = document.getElementById('codexScreen');
+    if (!cs || cs.hidden) return null;
+    const bars = cs.querySelectorAll('#bagSetBar .bag-set-bar');
+    for (let i = 0; i < bars.length; i++) { const r = bars[i].getBoundingClientRect(); if (r.width > 1 && r.height > 1) return bars[i]; }
+    const bar = document.getElementById('bagSetBar');
+    if (bar) { const r = bar.getBoundingClientRect(); if (r.width > 1 && r.height > 1) return bar; }
+    return null;
+  }
+  function v805BuildStep9(S) {
+    S.frame = function (t, W, H, appR) {
+      const subEl = document.getElementById('v804Sub');
+      if (subEl) { const s = v805SetSubText(); if (subEl.textContent !== s) subEl.textContent = s; }
+      const el = v805SetBarEl();
+      const tgt = v804RectOfEl(el, appR);
+      S.targetKind = tgt ? 'set-bar' : 'none'; ob.targetKind = S.targetKind;
+      if (tgt) {
+        v804UpdateSpot(S, t, tgt, 'up', W, H);
+        v805PlacePillUp(S, tgt, W, H);
+      } else {
+        v804ClearSvg(S, W, H);
+        const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
+        v804PlacePill(S, hb + 8 + v805PillBadgeGap(), W, H);
       }
       v804PillPop(S, t, 0.02, 0.14);
     };
@@ -40483,7 +40787,7 @@ if (typeof window !== 'undefined') {
   // =====================================================================
   // 5) 모달 열기/닫기 유틸
   // =====================================================================
-  function v804OpenShopForStep() {
+  function v805OpenShopForStep(step) {
     try {
       const sm = document.getElementById('skillModal');
       if (sm && !sm.hidden) closeSkillModal();
@@ -40493,12 +40797,17 @@ if (typeof window !== 'undefined') {
         openShop('hud');
       }
       try { renderShop(); } catch (e1) { /* ignore */ }
-      const el = document.getElementById('btnSkillShop');
       const panel = ss ? ss.querySelector('.panel') : null;
-      if (el && panel) v804EnsureVisible(el, panel);
+      if (step === 5) {
+        const row = ss ? (ss.querySelector('#shopList .shop-item[data-shop-key="hp"]') || ss.querySelector('#shopList .shop-item')) : null;
+        if (row && panel) { panel.scrollTop = 0; v804EnsureVisible(row, panel); }
+      } else {
+        const el = document.getElementById('btnSkillShop');
+        if (el && panel) v804EnsureVisible(el, panel);
+      }
     } catch (e) { /* ignore */ }
   }
-  function v804OpenBagForStep() {
+  function v805OpenBagForStep(step) {
     try {
       const sm = document.getElementById('skillModal');
       if (sm && !sm.hidden) closeSkillModal();
@@ -40520,7 +40829,8 @@ if (typeof window !== 'undefined') {
         }
       }
       if (wasPaused && G.state === 'playing') G.state = 'paused';
-      const body = document.getElementById('codexBody'); if (body) body.scrollTop = 0;
+      const body = document.getElementById('codexBody');
+      if (body && (step === 7 || step === 9)) body.scrollTop = 0;
     } catch (e) { /* ignore */ }
   }
   // 열려 있는 온보딩발 모달 정리 — 상태는 호출자가 정한다
@@ -40547,15 +40857,15 @@ if (typeof window !== 'undefined') {
   function v804EnterStep(step) {
     ob.step = step;
     ob.stepT0 = v804Now();
-    ob.step4Tapped = false; ob.step5Clicked = false; ob.step6Clicked = false;
+    ob.step4Tapped = false; ob.step5Clicked = false; ob.step6Clicked = false; ob.step7Clicked = false; ob.step8Clicked = false;
     ob.p0 = G.player ? { x: G.player.x, y: G.player.y } : null;
     ob.equipSig = v804EquipSig();
     ob.step3Wait = false;
     if (step === 3 && ob.mode !== 'replay') ob.step3Wait = !v804DoorIsOpen();
-    if (step === 5) {
-      v804OpenShopForStep();
-    } else if (step === 6) {
-      v804OpenBagForStep();
+    if (step === 5 || step === 6) {
+      v805OpenShopForStep(step);
+    } else if (step === 7 || step === 8 || step === 9) {
+      v805OpenBagForStep(step);
     } else {
       v804CloseModalsQuiet();
       try {
@@ -40597,7 +40907,8 @@ if (typeof window !== 'undefined') {
       }
       if (G.player && typeof updateAllHud === 'function') updateAllHud();
     } catch (e) { /* ignore */ }
-    ob.step = 0; ob.step3Wait = false; ob.step4Tapped = false; ob.step5Clicked = false; ob.step6Clicked = false;
+    ob.step = 0; ob.step3Wait = false; ob.step4Tapped = false; ob.step5Clicked = false; ob.step6Clicked = false; ob.step7Clicked = false; ob.step8Clicked = false;
+    try { v805UpdateTutBadge(); } catch (e4) { /* ignore */ }
     if (!silent) { /* no-op */ }
     return true;
   }
@@ -40652,16 +40963,29 @@ if (typeof window !== 'undefined') {
     } else if (ob.step === 4) {
       if (ob.step4Tapped && !v804SpeedModalOpen()) { v804Advance('speed'); return; }
     } else if (ob.step === 5) {
-      if (ob.step5Clicked) { v804Advance('skill-shop'); return; }
+      if (ob.step5Clicked) { v804Advance('stat-up'); return; }
       const ss = document.getElementById('shopScreen'), sm = document.getElementById('skillModal');
-      const settle = (ob.mode === 'replay') ? 0 : 450;   // 다시 보기는 닫는 즉시 다음 단계(런이 돌지 않게 0ms)
-      if (ss && ss.hidden && sm && sm.hidden && (ts - ob.stepT0) >= settle) { v804Advance('shop-closed'); return; }
+      const settle = (ob.mode === 'replay') ? 0 : 450;
+      if (ss && ss.hidden && sm && sm.hidden && (ts - ob.stepT0) >= settle) { v804EnterStep(7); return; }   // 스탯 모달 닫힘 → 가방 단계로
     } else if (ob.step === 6) {
-      if (ob.step6Clicked) { v804Finish(); return; }
+      if (ob.step6Clicked) { v804Advance('skill-shop'); return; }
+      const ss = document.getElementById('shopScreen'), sm = document.getElementById('skillModal');
+      const settle = (ob.mode === 'replay') ? 0 : 450;
+      if (ss && ss.hidden && sm && sm.hidden && (ts - ob.stepT0) >= settle) { v804Advance('skill-closed'); return; }
+    } else if (ob.step === 7) {
+      if (ob.step7Clicked) { v804Advance('equip'); return; }
+      if (ob.equipSig !== v804EquipSig() && (ts - ob.stepT0) > 300) { v804Advance('equip-changed'); return; }
       const cs = document.getElementById('codexScreen');
       if (cs && cs.hidden && (ts - ob.stepT0) > 450) { v804Finish(); return; }
-      if (ob.equipSig !== v804EquipSig() && (ts - ob.stepT0) > 300) { v804Finish(); return; }
+    } else if (ob.step === 8) {
+      if (ob.step8Clicked) { v804Advance('enhance'); return; }
+      const cs = document.getElementById('codexScreen');
+      if (cs && cs.hidden && (ts - ob.stepT0) > 450) { v804Finish(); return; }
+    } else if (ob.step === 9) {
+      const cs = document.getElementById('codexScreen');
+      if (cs && cs.hidden && (ts - ob.stepT0) > 450) { v804Finish(); return; }
     }
+    try { v805UpdateTutBadge(); } catch (e0) { /* ignore */ }
     // ---- 2) 표시 ----
     const S = v804S;
     if (!S || !S.root) return;
@@ -40689,31 +41013,48 @@ if (typeof window !== 'undefined') {
       if (t.closest('#v804Next')) { e.stopPropagation(); e.preventDefault(); v804Next(); return; }
       const st = ob.step;
       if (st === 4 && t.closest('#btnSpeed')) { ob.step4Tapped = true; return; }
-      if (st === 5 && t.closest('#btnSkillShop')) { ob.step5Clicked = true; return; }
-      if (st === 6) {
+      if (st === 5) {
+        const buy = t.closest('#shopList button.si-buy[data-buy]');
+        if (buy && !buy.disabled) { ob.step5Clicked = true; return; }
+      }
+      if (st === 6 && t.closest('#btnSkillShop')) { ob.step6Clicked = true; return; }
+      if (st === 7) {
         const eq = t.closest('button[data-bag-act="equip"]');
-        if (eq && !eq.disabled) { ob.step6Clicked = true; return; }
+        if (eq && !eq.disabled) { ob.step7Clicked = true; return; }
+      }
+      if (st === 8) {
+        const eb = t.closest('button[data-bag-act="gold"], button[data-bag-act="shard"]');
+        if (eb && !eb.disabled && eb.closest('#codexBody')) { ob.step8Clicked = true; return; }
       }
     } catch (err) { /* ignore */ }
   }, true);
 
-  // 새 런 시작: 기존 세이브/완료 플래그가 아니면 1층 진입 직후 STEP 1 자동 시작
+  // 새 런 시작: 기존 세이브/완료 플래그가 아니면 1층 진입 직후 [1층 튜토리얼 층 + 100G + STEP 1] 자동 시작
   const _v804OrigStartRun = startRun;
   startRun = function () {
     try { if (ob.active) v804Cancel(); } catch (e) { /* ignore */ }
+    try { ob.tutFloor = false; v805UpdateTutBadge(); } catch (e0) { /* ignore */ }
     let fresh = false;
     try { fresh = !v804FlagDone() && !v804HasExistingSave(); } catch (e2) { fresh = false; }
-    if (fresh) ob.arming = true;   // 신규 시작 직후 1층 진입 시 #f1Hint(구 배너)가 먼저 뜨지 않도록
+    if (fresh) ob.arming = true;   // 신규 시작 직후 1층 진입 시 #f1Hint(구 배너)가 먼저 뜨지 않도록 / 튜토리얼 웨이브 판정
     let r;
     try { r = _v804OrigStartRun.apply(this, arguments); } finally { ob.arming = false; }
     try {
       const tut = (typeof V71_TUTORIAL_ENABLED !== 'undefined') ? V71_TUTORIAL_ENABLED : false;
-      if (fresh && !tut && G.state === 'playing' && G.player && G.floor === 1) v804Start('auto');
+      if (fresh && !tut && G.state === 'playing' && G.player && G.floor === 1) {
+        ob.tutFloor = true;   // v8.0.5 #116 — 신규 유저 1회 한정 1층 튜토리얼 전용 층
+        v805UpdateTutBadge();
+        const got = v805GrantTutGold();   // 1회성 체험 골드 +100G (pd_tut_gold_given='1')
+        if (got > 0) setTimeout(v805ToastTutGold, 0);   // pickStarter 의 「시작!」 토스트 뒤에 지원금 토스트 표시
+        v804Start('auto');
+      } else {
+        v805UpdateTutBadge();
+      }
     } catch (e3) { /* ignore */ }
     return r;
   };
 
-  // 층 이동 감지: STEP 3(문 통과) → STEP 4
+  // 층 이동 감지: STEP 3(문 통과) → STEP 4 · 1층을 벗어나면 튜토리얼 층 종료
   const _v804OrigEnterFloor = enterFloor;
   enterFloor = function (floor, opts) {
     const prev = (G && typeof G.floor === 'number') ? G.floor : 0;
@@ -40722,6 +41063,29 @@ if (typeof window !== 'undefined') {
       if (ob.active && ob.step === 3 && typeof G.floor === 'number' && G.floor !== prev) {
         ob.step3Wait = false;
         v804Advance('door');
+      }
+      if (G && G.floor !== 1) ob.tutFloor = false;
+      v805UpdateTutBadge();
+    } catch (e) { /* ignore */ }
+    return r;
+  };
+
+  // v8.0.5 #116 — 1층 튜토리얼 전용 층: 연습 웨이브는 약한 슬라임 4마리 (elite·traits 0 · HP 60% · 공격 1)
+  const _v804OrigBuildWaveKinds = buildWaveKinds;
+  buildWaveKinds = function () {
+    try {
+      if ((ob.arming || (ob.tutFloor && G.floor === 1)) && G && G.player && G.floor === 1) return V805_TUT_WAVE.slice();
+    } catch (e) { /* ignore */ }
+    return _v804OrigBuildWaveKinds.apply(this, arguments);
+  };
+  const _v804OrigSpawnEnemyAt = spawnEnemyAt;
+  spawnEnemyAt = function (kind, x, y, opts) {
+    const r = _v804OrigSpawnEnemyAt.apply(this, arguments);
+    try {
+      if (r && ob.tutFloor && G && G.player && G.floor === 1) {
+        r.elite = false; r.traits = []; r.ward = 0;
+        r.maxHp = Math.max(1, Math.round(r.maxHp * 0.6)); r.hp = r.maxHp;
+        r.contactDmg = 1; r.atkDmg = 1;
       }
     } catch (e) { /* ignore */ }
     return r;
@@ -40746,8 +41110,46 @@ if (typeof window !== 'undefined') {
   const _v804OrigGoTitle = goTitle;
   goTitle = function () {
     try { if (ob.active) v804Cancel(); } catch (e) { /* ignore */ }
+    try { ob.tutFloor = false; v805UpdateTutBadge(); } catch (e1) { /* ignore */ }
     return _v804OrigGoTitle.apply(this, arguments);
   };
+
+  // 오버레이가 열리고 닫힐 때 튜토리얼 배지 갱신 (모달 위에서는 숨김)
+  if (typeof showOverlay === 'function') {
+    const _v805OrigShowOverlay = showOverlay;
+    showOverlay = function () {
+      const r = _v805OrigShowOverlay.apply(this, arguments);
+      try { v805UpdateTutBadge(); } catch (e) { /* ignore */ }
+      return r;
+    };
+  }
+  if (typeof hideOverlay === 'function') {
+    const _v805OrigHideOverlay = hideOverlay;
+    hideOverlay = function () {
+      const r = _v805OrigHideOverlay.apply(this, arguments);
+      try { v805UpdateTutBadge(); } catch (e) { /* ignore */ }
+      return r;
+    };
+  }
+  // 튜토리얼 배지가 있는 동안 HUD 아래 토스트를 배지 밑으로 (배지·토스트 겹침 0)
+  if (typeof v77PlaceToast === 'function') {
+    const _v805OrigPlaceToast = v77PlaceToast;
+    v77PlaceToast = function (el) {
+      const r = _v805OrigPlaceToast.apply(this, arguments);
+      try {
+        if (v805BadgeVisible()) {
+          const t = el || document.getElementById('toast');
+          if (t && t.classList.contains('below-hud')) {
+            const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
+            const top = Math.round(hb + 30);
+            t.style.top = top + 'px';
+            return top;
+          }
+        }
+      } catch (e) { /* ignore */ }
+      return r;
+    };
+  }
 
   // =====================================================================
   // 9) 부팅 · 검증 훅
@@ -40768,11 +41170,15 @@ if (typeof window !== 'undefined') {
     try {
       if (window.__pd) {
         window.__pd.v804 = window.__v804;
+        window.__pd.v805 = window.__v805;
         window.__pd.v804VERSION = V804_VERSION;
+        window.__pd.v805VERSION = V805_VERSION;
         window.__pd.v804Start = v804Start;
+        window.__pd.v805Start = v804Start;
         window.__pd.v804ReplayFromPause = v804ReplayFromPause;
         window.__pd.v804Next = v804Next;
         window.__pd.v804Skip = v804Skip;
+        window.__pd.v805GrantTutGold = v805GrantTutGold;
       }
     } catch (e) { /* ignore */ }
   }
@@ -40784,10 +41190,13 @@ if (typeof window !== 'undefined') {
   function v804DebugState() {
     const S = v804S;
     return {
-      version: V804_VERSION, active: ob.active, mode: ob.mode, step: ob.step, step3Wait: ob.step3Wait,
+      version: V805_VERSION, active: ob.active, mode: ob.mode, step: ob.step, step3Wait: ob.step3Wait,
       step4Tapped: ob.step4Tapped, step5Clicked: ob.step5Clicked, step6Clicked: ob.step6Clicked,
+      step7Clicked: ob.step7Clicked, step8Clicked: ob.step8Clicked,
+      tutFloor: ob.tutFloor, tutGoldGiven: v805TutGoldGiven(), tutBadge: v805BadgeRect(),
       eligible: v804Eligible(), visible: !!(S && S.root && S.root.style.display !== 'none'),
       flag: (function () { try { return LS.get(V804_ONBOARD_KEY, ''); } catch (e) { return ''; } })(),
+      goldFlag: (function () { try { return LS.get(V805_TUT_GOLD_KEY, ''); } catch (e) { return ''; } })(),
       done: v804FlagDone(), existing: v804HasExistingSave(), targetKind: ob.targetKind,
       rootExists: !!document.getElementById('v804Root'),
       pillText: (function () { const m = document.getElementById('v804Main'); const s = document.getElementById('v804Sub'); return m ? { main: m.textContent, sub: s ? s.textContent : '', badge: (document.getElementById('v804Badge') || {}).textContent || '' } : null; })(),
@@ -40795,9 +41204,11 @@ if (typeof window !== 'undefined') {
     };
   }
 
-  window.__v804 = {
-    version: V804_VERSION,
+  window.__v805 = window.__v804 = {
+    version: V805_VERSION,
     KEY: V804_ONBOARD_KEY,
+    TUT_GOLD_KEY: V805_TUT_GOLD_KEY,
+    TUT_GOLD: V805_TUT_GOLD,
     TOTAL: V804_TOTAL,
     TEXTS: V804_TEXTS,
     state: v804DebugState,
@@ -40808,6 +41219,7 @@ if (typeof window !== 'undefined') {
     advance: v804Advance, done: v804FlagDone, hasExistingSave: v804HasExistingSave, suppressed: v804Suppressed,
     tapCenter: function () { return (v804S && v804S.tapCenter) ? { x: v804S.tapCenter.x, y: v804S.tapCenter.y } : null; },
     arrowAnchor: function () { return (v804S && v804S.arrowAnchor) ? { x: v804S.arrowAnchor.x, y: v804S.arrowAnchor.y } : null; },
+    grantTutGold: v805GrantTutGold, tutGoldGiven: v805TutGoldGiven, badge: v805BadgeRect,
     texts: V804_TEXTS
   };
 })();
