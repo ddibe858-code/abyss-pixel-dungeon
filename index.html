@@ -1099,6 +1099,10 @@
   .death-restart .btn.gold { font-size:16px; min-height:52px; box-shadow: inset 0 2px 0 rgba(255,255,255,.6), inset 0 -3px 0 rgba(120,60,0,.4), 0 3px 0 #3a2204, 0 0 14px rgba(255,209,92,.55); }
   .death-restart .btn.gold.revive { background: linear-gradient(180deg, #ff9db0, #d94a66); color:#2b0710; border-color:#3a0a14; box-shadow: inset 0 2px 0 rgba(255,255,255,.55), inset 0 -3px 0 rgba(120,20,40,.4), 0 3px 0 #3a0a14, 0 0 14px rgba(255,120,150,.5); }
   .death-retry-hint { font-size:9.5px; line-height:1.4; color:#ffe9b0; text-align:center; }
+  /* v8.0.8 #125 — 사망·부활 화면 하트 표시 (무료 5/5 + 유료 +30) */
+  .death-hearts { text-align:center; font-size:12px; font-weight:800; color:#ffd7dc; padding:2px 6px; background:rgba(12,8,26,.66); border:2px solid var(--edge); box-shadow: inset 0 0 0 1px #3d3170; }
+  .death-hearts.zero { color:#ff9aa6; }
+  .death-hearts.paid { color:#ffe28a; }
   /* v6.9.1 [#57] 사망 화면 — 1층부터 다시 시작 + -20층부터 다시 시작 나란히 */
   .death-restart-row { display:flex; gap:6px; width:100%; }
   .death-restart-row .btn.block { flex:1 1 0; width:auto; min-width:0; min-height:46px; font-size:12px; padding:8px 4px; line-height:1.25; white-space:normal; letter-spacing:-0.3px; }
@@ -2193,6 +2197,7 @@
       </div>
       <div class="rank-note" id="rankNote">실시간 서버 연결 대기 중 · 내 기록만 표시돼요</div>
       <div id="deathRestartBox" class="death-restart" hidden>
+        <div id="deathHearts" class="death-hearts">❤️ 하트 5/5</div>
         <button id="btnDeathRevive" class="btn gold big block revive">❤️ 여기서 다시 시작 (1회 남음)</button>
         <div class="death-retry-hint" id="deathReviveHint">죽은 그 자리에서 <b>체력 100% · 무적 2.5초</b>로 즉시 부활! 주변 탄막 정리 · 이번 런 <b>1회</b><br>같은 방·같은 적 체력 그대로 이어서 전투 재개</div>
         <button id="btnDeathRetry" class="btn gold big block">💀 1층에서 다시 시작</button>
@@ -2564,7 +2569,7 @@
       <div class="store-card">
         <div class="stc-title">💗 하트 충전</div>
         <button id="stHeartAd" class="st-row-btn">📺 광고 보고 하트 +1 <span id="stHeartAdCnt">(오늘 0/5)</span></button>
-        <div class="stc-note" id="stHeartNote">캐시로 산 하트는 5개를 넘어도 보관돼요 (5/5 에서 +30 → 35/5) · 자동 충전은 5개 미만일 때만</div>
+        <div class="stc-note" id="stHeartNote">무료 하트는 5개까지 10분마다 1개 자동 충전 · 캐시로 산 하트는 「유료 하트」로 따로 쌓여요 (예: ♥ 5/5 +30) · 하트를 쓸 때는 무료부터 먼저 사용</div>
         <div class="heart-tiers" id="stHeartTiers">
           <button id="stHeart5" class="ht-btn" data-pid="hearts_5"><span class="ht-top">💎 하트 5개</span><span class="ht-price">1,100원</span><span class="ht-sub">220원/개</span></button>
           <button id="stHeart15" class="ht-btn" data-pid="hearts_15"><span class="ht-top">💎 하트 15개</span><span class="ht-price">2,900원</span><span class="ht-sub">193원/개 · <b>−12%</b></span></button>
@@ -37904,18 +37909,23 @@ if (typeof window !== 'undefined') {
 
 /* =====================================================================
    v8.0 시스템 2 — 생명력(하트) 5개 · 10분당 1개 충전
-     · 최대 5개 · 10분(600,000ms)당 1개 · 오프라인 경과 시각(Date.now() - pd_heart_ts) 기반 충전
-     · v8.0.3 #110 — 캐시(인앱결제) 묶음 구매로 지급된 하트는 5개를 초과해 보관 가능 (예: 5/5 + 하트 30 → 35/5)
-         · 10분 자동 충전·광고 하트 +1 은 하트가 5개 미만일 때만 (5개 이상이면 타이머 정지 · 초과 보관분을 5로 깎지 않는다)
-         · 골드로 하트 +1 판매는 삭제 (기존 세이브의 pd_heart_gold 키는 읽지도 지우지도 않음)
+     · v8.0.8 #125 — 무료 하트(pd_hearts) 와 유료 하트(pd_paid_hearts) 분리
+         · pd_hearts : 0~5 고정. 10분 자동 충전·광고 하트 +1 은 5에서 멈춘다 (5 초과 저장 금지)
+         · pd_paid_hearts : 상점 캐시 묶음(hearts_5/15/30/100) 구매분만 누적 (0~999 · 0이면 키를 쓰지 않는다)
+         · 레거시 마이그레이션 : 저장된 pd_hearts > 5 → 5는 무료로 두고 초과분(pd_hearts − 5)을 pd_paid_hearts 로 이관 (손실 0)
+         · 소진 우선순위 : 무료(pd_hearts > 0) 먼저 −1 (5개에서 쓰면 이 순간부터 10분 타이머)
+                           → 무료가 0일 때만 유료 −1 → 둘 다 0일 때만 하트 부족 모달
+         · 표시 : 유료 > 0 이면 「5/5 +30」 형식 (0이면 기존 「5/5」 그대로) — HUD 칩 · 타이틀 · 일시정지 · 하트 부족 모달 · 상점 · 사망 부활 UI
+         · 신규 세이브 키는 pd_paid_hearts 하나뿐 (그 외 키 이름·의미는 v8.0 과 동일)
      · 새 도전 시작에만 1개 소모 (이어하기·부활 0개) · 신규 첫 도전 무료 + 1~5층 사망 구제(플래그)
      · 0개이면 하트 부족 모달(기다리기 / 광고 보고 +1 / 상점)
      · 시계 되돌림 감지(60초 이상 과거 → 보상 0 · 기준 시각 리셋) · 미래 기준 시각은 지금으로 클램프 (#110 경미-3)
-     · 신규 키: pd_hearts · pd_heart_ts · pd_heart_seen · pd_heart_ads · pd_heart_relief · pd_first_free_used
+     · 신규 키: pd_paid_hearts · pd_hearts · pd_heart_ts · pd_heart_seen · pd_heart_ads · pd_heart_relief · pd_first_free_used
      · API: window.PDHearts
    ===================================================================== */
 const V80_HEART_MAX = 5;
-const V80_HEART_STORE_MAX = 999;   // v8.0.3 #110 — 캐시 구매 초과 보관 상한 (저장값 안전 범위)
+const V80_HEART_STORE_MAX = 999;   // v8.0.8 #125 — 유료 하트(pd_paid_hearts) 보관 상한
+const V80_PAID_HEARTS_KEY = 'pd_paid_hearts';
 const V80_HEART_REGEN_MS = 10 * 60 * 1000;
 const V80_CLOCK_BACK_TOL = 60 * 1000;
 const V80_HEART_SEEN_WRITE_MS = 5000;
@@ -37955,18 +37965,44 @@ function v80HeartsPersist(h, ts, now, forceSeen) {
   if (forceSeen || !seenPrev || now < seenPrev || Math.abs(now - seenPrev) >= V80_HEART_SEEN_WRITE_MS) LS.set('pd_heart_seen', String(now));
 }
 
-// 오프라인 충전 포함 동기화 — { hearts, ts, nextInMs }
+// v8.0.8 #125 — 유료 하트(pd_paid_hearts) 읽기/저장. 0 일 때는 키를 남기지 않는다 (기존 세이브 무변동)
+function v80PaidHeartsRead() {
+  const raw = LS.get(V80_PAID_HEARTS_KEY, '');
+  if (raw === '' || raw === null || raw === undefined) return 0;
+  return clamp(Math.floor(numOr(raw, 0)), 0, V80_HEART_STORE_MAX);
+}
+function v80PaidHeartsPersist(p) {
+  p = clamp(Math.floor(numOr(p, 0)), 0, V80_HEART_STORE_MAX);
+  if (p > 0) {
+    if (LS.get(V80_PAID_HEARTS_KEY, '') !== String(p)) LS.set(V80_PAID_HEARTS_KEY, String(p));
+  } else if (LS.get(V80_PAID_HEARTS_KEY, '') !== '') {
+    try { localStorage.removeItem(V80_PAID_HEARTS_KEY); } catch (e) { /* ignore */ }
+  }
+  return p;
+}
+// 표시용 라벨 — 유료 > 0 이면 「5/5 +30」, 0 이면 「5/5」
+function v80HeartsLabel(h, paid) {
+  return h + '/' + V80_HEART_MAX + ((paid || 0) > 0 ? ' +' + paid : '');
+}
+
+// 오프라인 충전 포함 동기화 — { hearts(무료 0~5), paid(유료), total, ts, nextInMs }
 function v80HeartsSync(now, forceSeen) {
   now = (typeof now === 'number') ? now : Date.now();
-  // v8.0.3 #110 — 저장된 하트는 5를 넘을 수 있다 (캐시 묶음 구매 초과 보관). 상한은 저장 안전 범위까지만
+  // v8.0.8 #125 — pd_hearts 는 무료 하트 0~5 고정. 저장값이 5를 넘으면(레거시 v8.0.3~v8.0.7 의 5 초과 저장분) 그 초과분을 유료로 이관
   let h = clamp(Math.floor(numOr(LS.get('pd_hearts', V80_HEART_MAX), V80_HEART_MAX)), 0, V80_HEART_STORE_MAX);
+  let paid = v80PaidHeartsRead();
+  if (h > V80_HEART_MAX) {
+    paid = clamp(paid + (h - V80_HEART_MAX), 0, V80_HEART_STORE_MAX);
+    h = V80_HEART_MAX;
+    v80PaidHeartsPersist(paid);
+  }
   let ts = numOr(LS.get('pd_heart_ts', now), now);
   const seen = numOr(LS.get('pd_heart_seen', 0), 0);
   // ① 시계 되돌림 감지: 마지막 확인보다 60초 넘게 과거면 → 보상 없이 기준 시각만 지금으로 리셋
   if (now + V80_CLOCK_BACK_TOL < seen) ts = now;
-  // ④ 시계 조작 방어 (#110 경미-3): 기준 시각이 미래면 지금으로 클램프 ("다음 하트 20:00" 방지)
+  // ④ 시계 조작 방어 (#110 경미-3): 기준 시각이 미래면 지금으로 클램프
   if (ts > now) ts = now;
-  // ② 5개 이상이면 자동 충전 타이머 없음 — 초과 보관분(h>5)은 그대로 두고 ts 를 매초 새로 쓰지도 않는다 (#110 경미-1)
+  // ② 무료 하트가 5개 미만일 때만 10분마다 1개 충전 — 5에서 멈춘다. 유료 하트는 자동 충전하지 않는다
   if (h < V80_HEART_MAX) {
     const elapsed = Math.max(0, now - ts);
     const gain = Math.min(V80_HEART_MAX - h, Math.floor(elapsed / V80_HEART_REGEN_MS));
@@ -37977,47 +38013,59 @@ function v80HeartsSync(now, forceSeen) {
     if (h >= V80_HEART_MAX) h = V80_HEART_MAX;   // 자동 충전은 5에서 멈춘다
   }
   v80HeartsPersist(h, ts, now, forceSeen);
-  return { hearts: h, ts: ts, nextInMs: h >= V80_HEART_MAX ? 0 : Math.max(0, ts + V80_HEART_REGEN_MS - now) };
+  return { hearts: h, paid: paid, total: h + paid, ts: ts, nextInMs: h >= V80_HEART_MAX ? 0 : Math.max(0, ts + V80_HEART_REGEN_MS - now) };
 }
 
 function v80HeartsConsume(n, reason) {
   n = Math.max(1, Math.floor(n || 1));
   const st = v80HeartsSync();
-  if (st.hearts < n) return false;               // 부족 → 호출부가 하트 부족 모달을 띄움
+  if (st.hearts + st.paid < n) return false;     // 무료·유료 둘 다 0 → 호출부가 하트 부족 모달을 띄움
   const now = Date.now();
-  const wasFull = st.hearts >= V80_HEART_MAX;
-  st.hearts -= n;
-  if (wasFull || st.hearts >= V80_HEART_MAX) st.ts = now;   // 5개 이상에서 쓰면 이 순간부터 10분 타이머 (초과 보관 중에는 타이머 정지 유지)
-  LS.set('pd_hearts', String(st.hearts));
+  let free = st.hearts, paid = st.paid;
+  if (free >= n) {
+    // ① 무료 하트 먼저 −1. 5개에서 쓰면 이 순간부터 10분 타이머 (덜 찬 상태면 남은 시간 유지)
+    const wasFull = free >= V80_HEART_MAX;
+    free -= n;
+    if (wasFull) st.ts = now;
+  } else {
+    // ② 무료가 0일 때만 유료 하트 −1 (무료 자동 충전 타이머는 그대로 진행)
+    paid -= (n - free);
+    free = 0;
+  }
+  LS.set('pd_hearts', String(free));
   LS.set('pd_heart_ts', String(st.ts));
   LS.set('pd_heart_seen', String(now));
-  v80AnSend({ event: 'heart_consume', reason: reason || '', left: st.hearts });
+  v80PaidHeartsPersist(paid);
+  v80AnSend({ event: 'heart_consume', reason: reason || '', left: free, paid: paid });
   v80RefreshHeartUI(true);
   return true;
 }
 
-// allowOverflow = true: 캐시(인앱결제) 묶음 지급 — 5개를 넘겨서 보관 (상한 V80_HEART_STORE_MAX)
-// allowOverflow 없음: 광고 하트 +1 등 — 5개 미만일 때만, 5에서 멈춤
+// allowOverflow = true: 상점 캐시 묶음(hearts_5/15/30/100) 지급 — 유료 하트(pd_paid_hearts)에 누적. 무료 하트(pd_hearts)는 그대로 5/5
+// allowOverflow 없음: 광고 하트 +1 등 — 무료 하트가 5개 미만일 때만, 5에서 멈춤
 function v80HeartsAdd(n, source, allowOverflow) {
   n = Math.max(1, Math.floor(n || 1));
   const st = v80HeartsSync();
-  const before = st.hearts;
-  let after;
-  if (allowOverflow) {
-    after = Math.min(V80_HEART_STORE_MAX, before + n);
-  } else {
-    if (before >= V80_HEART_MAX) return { ok: false, added: 0, left: before, reason: 'full' };   // 이미 가득
-    after = Math.min(V80_HEART_MAX, before + n);
-  }
-  if (after === before) return { ok: false, added: 0, left: before, reason: 'limit' };
+  const before = st.hearts, beforePaid = st.paid;
   const now = Date.now();
-  if (before >= V80_HEART_MAX) st.ts = now;
+  if (allowOverflow) {
+    const afterPaid = Math.min(V80_HEART_STORE_MAX, beforePaid + n);
+    if (afterPaid === beforePaid) return { ok: false, added: 0, left: before, paid: beforePaid, total: before + beforePaid, reason: 'limit' };
+    v80PaidHeartsPersist(afterPaid);
+    LS.set('pd_heart_seen', String(now));
+    v80AnSend({ event: 'heart_add', source: source || '', left: before, paid: afterPaid });
+    v80RefreshHeartUI(true);
+    return { ok: true, added: afterPaid - beforePaid, left: before, paid: afterPaid, total: before + afterPaid };
+  }
+  if (before >= V80_HEART_MAX) return { ok: false, added: 0, left: before, paid: beforePaid, total: before + beforePaid, reason: 'full' };   // 이미 가득
+  const after = Math.min(V80_HEART_MAX, before + n);
+  if (after === before) return { ok: false, added: 0, left: before, paid: beforePaid, total: before + beforePaid, reason: 'limit' };
   LS.set('pd_hearts', String(after));
   LS.set('pd_heart_seen', String(now));
   // 타이머 ts 는 그대로 (부분 충전 중이면 남은 시간 손실 0)
   v80AnSend({ event: 'heart_add', source: source || '', left: after });
   v80RefreshHeartUI(true);
-  return { ok: true, added: after - before, left: after };
+  return { ok: true, added: after - before, left: after, paid: beforePaid, total: after + beforePaid };
 }
 
 function v80HeartsFmt(ms) {
@@ -38029,9 +38077,13 @@ function v80HeartsFmt(ms) {
 const PDHearts = {
   MAX: V80_HEART_MAX,
   STORE_MAX: V80_HEART_STORE_MAX,
+  PAID_KEY: V80_PAID_HEARTS_KEY,
   REGEN_MS: V80_HEART_REGEN_MS,
   sync: function (now) { return v80HeartsSync(now); },
-  count: function () { return v80HeartsSync().hearts; },
+  count: function () { return v80HeartsSync().hearts; },          // 무료 하트 (0~5)
+  paid: function () { return v80HeartsSync().paid; },             // 유료 하트 (pd_paid_hearts)
+  total: function () { const s = v80HeartsSync(); return s.hearts + s.paid; },
+  label: function () { const s = v80HeartsSync(); return v80HeartsLabel(s.hearts, s.paid); },
   msToNext: function () { return v80HeartsSync().nextInMs; },
   fmt: v80HeartsFmt,
   consume: function (n, reason) { return v80HeartsConsume(n || 1, reason); },
@@ -38051,7 +38103,7 @@ const PDHearts = {
     if (!r.ok) return r;
     d.n += 1; LS.set('pd_heart_ads', JSON.stringify(d));
     v80RefreshHeartUI(true);
-    return { ok: true, added: 1, left: r.left, today: d.n };
+    return { ok: true, added: 1, left: r.left, paid: r.paid, today: d.n };
   },
   // v8.0.3 #110 — '골드로 하트 +1' 판매 삭제 (기존 세이브의 pd_heart_gold 키는 읽지도 지우지도 않는다)
   grantRelief: function () { LS.set('pd_heart_relief', '1'); },
@@ -38060,11 +38112,12 @@ const PDHearts = {
   consumeRelief: function () { if (!this.hasRelief()) return false; this.clearRelief(); return true; },
   canFirstFree: function () { return !!V80.FIRST_RUN_FREE && LS.get('pd_first_free_used', '') !== '1'; },
   consumeFirstFree: function () { if (!this.canFirstFree()) return false; LS.set('pd_first_free_used', '1'); return true; },
-  debugSet: function (h, ts) {
+  debugSet: function (h, ts, paid) {
     const now = Date.now();
-    LS.set('pd_hearts', String(clamp(Math.floor(numOr(h, V80_HEART_MAX)), 0, V80_HEART_STORE_MAX)));
+    LS.set('pd_hearts', String(clamp(Math.floor(numOr(h, V80_HEART_MAX)), 0, V80_HEART_MAX)));
     LS.set('pd_heart_ts', String(typeof ts === 'number' ? ts : now));
     LS.set('pd_heart_seen', String(now));
+    v80PaidHeartsPersist(clamp(Math.floor(numOr(paid, 0)), 0, V80_HEART_STORE_MAX));
     v80RefreshHeartUI(true);
     return v80HeartsSync(now);
   },
@@ -38108,9 +38161,9 @@ function v80GateNewRun(reason, onPass) {
     onPass();
     return true;
   }
-  // ③ 하트 1개 소모
+  // ③ 하트 1개 소모 (무료 먼저 → 무료 0이면 유료)
   if (v80HeartsConsume(1, reason)) { onPass(); return true; }
-  // ④ 부족 → 하트 부족 모달 (광고·골드로 하트를 얻고 돌아오면 게이트를 다시 통과해야 시작)
+  // ④ 부족 → 하트 부족 모달 (광고·상점으로 하트를 얻고 돌아오면 게이트를 다시 통과해야 시작)
   v80OpenHeartEmpty(function () { v80GateNewRun(reason, onPass); });
   return false;
 }
@@ -38121,39 +38174,41 @@ let _v80LastHearts = null;
 
 function v80RefreshHeartUI(skipStore) {
   const st = v80HeartsSync();
-  const h = st.hearts, full = h >= V80_HEART_MAX, over = h > V80_HEART_MAX;
-  const cnt = '♥ ' + h + '/' + V80_HEART_MAX;
-  const zero = h <= 0;
+  const h = st.hearts, paid = st.paid, hasPaid = paid > 0;
+  const full = h >= V80_HEART_MAX, zero = h <= 0;
+  const cnt = '♥ ' + h + '/' + V80_HEART_MAX + (hasPaid ? ' +' + paid : '');
   const cls = zero ? 'zero' : (full ? '' : 'mid');
   const nextTxt = full ? '' : v80HeartsFmt(st.nextInMs);
-  // v8.0.3 #110 — 5개 초과 보관(캐시 구매) 표시: h/5 그대로 + 「초과 보관 중」
+  // v8.0.8 #125 — 무료 5/5 + 유료 +30 표시. 유료 0 이면 기존 그대로 (5/5)
+  const valTxt = zero ? ('💔 ' + h + '/' + V80_HEART_MAX + (hasPaid ? ' +' + paid : '')) : cnt;
   // 타이틀
   const th = document.getElementById('titleHearts');
   if (th) {
     const tv = document.getElementById('titleHeartsTxt'), tn = document.getElementById('titleHeartsNext');
-    const valTxt = zero ? ('💔 ' + h + '/' + V80_HEART_MAX) : cnt;
     if (tv && tv.textContent !== valTxt) tv.textContent = valTxt;
-    const nt = full ? (over ? ('초과 보관 중 · ' + h + '개') : '가득 찼어요') : ('다음 하트 ' + nextTxt);
+    const nt = full ? (hasPaid ? ('유료 하트 ' + paid + '개 보관 중') : '가득 찼어요') : ('다음 하트 ' + nextTxt + (hasPaid ? (' · 유료 +' + paid) : ''));
     if (tn && tn.textContent !== nt) tn.textContent = nt;
-    if (th.className !== ('title-hearts ' + cls)) th.className = 'title-hearts ' + cls;
+    const tcls = ['title-hearts', cls, hasPaid ? 'paid' : ''].filter(Boolean).join(' ');
+    if (th.className !== tcls) th.className = tcls;
   }
   // HUD 하트 칩 (HP 줄 끝)
   const hc = document.getElementById('heartChip');
   if (hc) {
-    const ct = full ? cnt : (zero ? ('💔 ' + h + '/' + V80_HEART_MAX + '·' + nextTxt) : (cnt + '·' + nextTxt));
+    const ct = full ? valTxt : (valTxt + '·' + nextTxt);
     if (hc.hidden) hc.hidden = false;
     if (hc.textContent !== ct) hc.textContent = ct;
-    const c = 'chip-heart ' + cls;
-    if (hc.className !== (('chip-heart ' + cls).trim())) hc.className = ('chip-heart ' + cls).trim();
+    const c = ['chip-heart', cls, hasPaid ? 'paid' : ''].filter(Boolean).join(' ');
+    if (hc.className !== c) hc.className = c;
   }
   // 일시정지
   const ph = document.getElementById('pauseHearts');
   if (ph) {
-    const icons = over ? '♥'.repeat(V80_HEART_MAX) : ('♥'.repeat(h) + '♡'.repeat(V80_HEART_MAX - h));
+    const icons = '♥'.repeat(h) + '♡'.repeat(V80_HEART_MAX - h);
     const pi = document.getElementById('pauseHeartsIcons'), pt = document.getElementById('pauseHeartsTxt'), pn = document.getElementById('pauseHeartsNext');
     if (pi && pi.textContent !== icons) pi.textContent = icons;
-    if (pt && pt.textContent !== (h + '/' + V80_HEART_MAX)) pt.textContent = (h + '/' + V80_HEART_MAX);
-    const pnt = full ? (over ? '(초과 보관)' : '(가득)') : ('· 다음 하트 ' + nextTxt);
+    const ptxt = v80HeartsLabel(h, paid);
+    if (pt && pt.textContent !== ptxt) pt.textContent = ptxt;
+    const pnt = full ? (hasPaid ? ('(가득 · 유료 +' + paid + ')') : '(가득)') : ('· 다음 하트 ' + nextTxt);
     if (pn && pn.textContent !== pnt) pn.textContent = pnt;
     const pad = document.getElementById('btnPauseHeartAd');
     if (pad) {
@@ -38167,9 +38222,9 @@ function v80RefreshHeartUI(skipStore) {
   const he = document.getElementById('heartEmptyScreen');
   if (he) {
     const hi = document.getElementById('heHearts'), hn = document.getElementById('heNext'), ha = document.getElementById('btnHeAd');
-    const ico = over ? '♥'.repeat(V80_HEART_MAX) : ('♥'.repeat(h) + '♡'.repeat(V80_HEART_MAX - h));
+    const ico = '♥'.repeat(h) + '♡'.repeat(V80_HEART_MAX - h);
     if (hi && hi.textContent !== ico) hi.textContent = ico;
-    const ht = full ? (over ? ('하트 ' + h + '개 초과 보관 중') : '하트가 가득 찼어요') : ('다음 하트까지 ' + nextTxt);
+    const ht = full ? (hasPaid ? (v80HeartsLabel(h, paid) + ' 보관 중') : '하트가 가득 찼어요') : ('다음 하트까지 ' + nextTxt + (hasPaid ? (' · 유료 +' + paid) : ''));
     if (hn && hn.textContent !== ht) hn.textContent = ht;
     if (ha) {
       const d = v80HeartDailyGet('pd_heart_ads');
@@ -38180,6 +38235,14 @@ function v80RefreshHeartUI(skipStore) {
       if (ha.textContent !== lbl) ha.textContent = lbl;
       if (ha.disabled !== dis) ha.disabled = dis;
     }
+  }
+  // 사망 · 부활 화면 하트 표시 (v8.0.8 #125 — 유료 하트가 있으면 「5/5 +30」)
+  const dh = document.getElementById('deathHearts');
+  if (dh) {
+    const dtxt = (zero ? '💔 ' : '❤️ ') + '하트 ' + v80HeartsLabel(h, paid) + (full ? '' : (' · 다음 하트 ' + nextTxt));
+    if (dh.textContent !== dtxt) dh.textContent = dtxt;
+    const dcls = ['death-hearts', zero ? 'zero' : '', hasPaid ? 'paid' : ''].filter(Boolean).join(' ');
+    if (dh.className !== dcls) dh.className = dcls;
   }
   if (!skipStore && typeof v80RenderStoreHearts === 'function') v80RenderStoreHearts();
   _v80HeartUiLast.txt = cnt; _v80HeartUiLast.next = nextTxt;
@@ -38481,8 +38544,8 @@ if (typeof window !== 'undefined') { window.AbyssAds = AbyssAds; window.PDAds = 
          ㉠ 「골드로 하트 +1」 버튼·안내문 삭제
          ㉡ 캐시(인앱결제) 하트 4단 묶음: hearts_5(1,100원 · 220원/개) · hearts_15(2,900원 · 193원/개 · −12%)
               · hearts_30(4,900원 · 163원/개 · −26% · 인기) · hearts_100(11,900원 · 119원/개 · −46% · 최고 효율)
-         ㉢ 캐시로 산 하트는 5개를 초과해 보관 가능 (5/5 에서 +30 → 35/5) · 광고 하트는 기존대로 5개 미만일 때만
-     · 상품: ① 광고 제거 4,900원 (1회 영구) ②～⑤ 하트 4단 묶음
+         ㉢ v8.0.8 #125 — 캐시로 산 하트는 유료 하트(pd_paid_hearts)로 따로 쌓인다 (무료 pd_hearts 는 0~5 고정 · 예: ♥ 5/5 +30) · 광고 하트는 기존대로 무료 5개 미만일 때만
+     · 상품: ① 광고 제거 4,900원 (1회 영구) ②～⑤ 하트 4단 묶음 (지급은 v80HeartsAdd(n,'iap',true) → pd_paid_hearts 누적 · 무료 5/5 유지)
      · 웹/테스트: 「웹 테스트 모드」 표시 + 테스트 구매 확인(#mockPayOverlay) — 실제 결제 청구 0원
      · 네이티브(Google Play Billing) 어댑터 훅 window.AbyssIAP (별칭 window.PDBilling) — v80NativePurchase 로 분리
      · 신규 키: pd_ads_removed · pd_iap_done (최근 거래 ID 최대 50 · 중복 지급 방지)
@@ -38533,15 +38596,15 @@ function v80IapGrant(productId, tx) {
     return { ok: true, product: productId, adsRemoved: true };
   }
   if (productId === 'hearts_5' || productId === 'hearts_15' || productId === 'hearts_30' || productId === 'hearts_100') {
-    // v8.0.3 #110 — 묶음 하트 지급: 5개를 넘어도 보관 (5/5 + 30 → 35/5)
+    // v8.0.8 #125 — 캐시 묶음 하트는 유료 하트(pd_paid_hearts)로 적립. 무료 하트(pd_hearts)는 5/5 그대로 (가득이어도 지급 0 없음)
     const prod = V80_STORE_PRODUCTS[productId];
     const n = prod.hearts;
     const r = v80HeartsAdd(n, 'iap', true);
     v80AnSend({ event: 'iap_purchased', product: productId, hearts: n });
-    if (r.ok) { try { toast('✅ 하트 +' + r.added + ' 충전! (♥ ' + r.left + '/' + V80_HEART_MAX + ')', 1800); } catch (e) { /* ignore */ } }
+    if (r.ok) { try { toast('✅ 유료 하트 +' + r.added + ' 충전! (♥ ' + v80HeartsLabel(r.left, r.paid) + ')', 1800); } catch (e) { /* ignore */ } }
     else { try { toast('하트를 더 이상 보관할 수 없어요 (최대 ' + V80_HEART_STORE_MAX + '개)', 1500); } catch (e) { /* ignore */ } }
     v80IapNotify();
-    return { ok: r.ok, product: productId, added: r.added, left: r.left, reason: r.reason };
+    return { ok: r.ok, product: productId, added: r.added, left: r.left, paid: r.paid, reason: r.reason };
   }
   return { ok: false, reason: 'unknown' };
 }
@@ -38689,8 +38752,10 @@ function v80RenderStoreHearts() {
   const scr = document.getElementById('storeScreen');
   if (!scr || scr.hidden) return;
   const st = PDHearts.sync();
-  const h = st.hearts, full = h >= V80_HEART_MAX, over = h > V80_HEART_MAX;
-  v80SetTxt('stHearts', full ? ('♥ ' + h + '/' + V80_HEART_MAX + (over ? ' · 초과 보관 중' : ' · 가득 찼어요')) : ('♥ ' + h + '/' + V80_HEART_MAX + ' · 다음 하트 ' + v80HeartsFmt(st.nextInMs)));
+  const h = st.hearts, paid = st.paid, full = h >= V80_HEART_MAX, hasPaid = paid > 0;
+  // v8.0.8 #125 — 유료 하트가 있으면 「♥ 5/5 +30」 (없으면 기존 「♥ 5/5 · 가득 찼어요」 그대로)
+  const hbase = '♥ ' + h + '/' + V80_HEART_MAX + (hasPaid ? ' +' + paid : '');
+  v80SetTxt('stHearts', full ? (hbase + (hasPaid ? (' · 유료 하트 ' + paid + '개 보관 중') : ' · 가득 찼어요')) : (hbase + ' · 다음 하트 ' + v80HeartsFmt(st.nextInMs)));
   // 광고 하트 (5개 미만일 때만 · 5개 이상이면 비활성)
   const adN = PDHearts.adHeartToday();
   const adEl = document.getElementById('stHeartAd');
@@ -38703,7 +38768,7 @@ function v80RenderStoreHearts() {
     if (cntEl && cntEl.textContent !== cnt) cntEl.textContent = cnt;
     if (adEl.disabled !== dis) adEl.disabled = dis;
   }
-  // v8.0.3 #110 — 골드 하트 판매 삭제. 캐시 하트 4단 버튼은 5개 초과 보관이 가능하므로 항상 활성
+  // v8.0.8 #125 — 캐시 하트 4단 버튼은 유료 하트로 적립되므로 무료가 5/5 가득이어도 항상 활성
   for (let i = 0; i < V80_HEART_PRODUCT_IDS.length; i++) {
     const pid = V80_HEART_PRODUCT_IDS[i], prod = V80_STORE_PRODUCTS[pid];
     const b = prod && prod.btnId ? document.getElementById(prod.btnId) : null;
@@ -38753,7 +38818,7 @@ function v80CloseStore() {
   hideOverlay('storeScreen');
   try { if (Sound && Sound.sfx && Sound.sfx.ui) Sound.sfx.ui(); } catch (e) { /* ignore */ }
   if (_v80StoreOrigin === 'heartEmpty') {
-    if (PDHearts.count() > 0) {
+    if (PDHearts.total() > 0) {   // v8.0.8 #125 — 유료 하트(5/5 +30)만 있어도 게이트 통과 가능
       if (v80HePending) { v80RunPendingHeartAction(); return; }
       if (_v80StoreUnder) { showOverlay(_v80StoreUnder); return; }
       if (G.state === 'title' && typeof updateTitleUI === 'function') { updateTitleUI(); showOverlay('titleScreen'); }
@@ -38794,7 +38859,7 @@ function v80BindStoreUI() {
     v80StorePurchase('pd_remove_ads').then(function (res) { if (res === 'purchased') v80RenderStore(); });
   });
   bind('stHeartAd', function () { v80WatchHeartAd('store'); });
-  // v8.0.3 #110 — 캐시 하트 4단 묶음 (hearts_5 · hearts_15 · hearts_30 · hearts_100) · 5개 초과 보관 가능
+  // v8.0.3 #110 — 캐시 하트 4단 묶음 (hearts_5 · hearts_15 · hearts_30 · hearts_100) · v8.0.8 #125 유료 하트로 적립
   for (let i = 0; i < V80_HEART_PRODUCT_IDS.length; i++) {
     (function (pid) {
       const prod = V80_STORE_PRODUCTS[pid];
@@ -39219,6 +39284,7 @@ function v80RankAfterRender() {
   }
   const inp = document.getElementById('nickInput');
   if (inp && document.activeElement !== inp) inp.value = meta.nickname || '모험가';
+  try { if (typeof v80RefreshHeartUI === 'function') v80RefreshHeartUI(true); } catch (e) { /* ignore */ }   // v8.0.8 #125 — 사망 화면 하트(5/5 +30) 표시
   v80RankLoad(false);
 }
 
@@ -39629,7 +39695,7 @@ if (typeof window !== 'undefined') {
     heartTick: v80HeartTick,
     gold2x: { eligible: v80FloorGold2xEligible, today: v80Gold2xToday, watch: v80WatchFloorGold2x },
     validateNickname: v80LbValidateNickname,
-    NEW_KEYS: ['pd_splash_done', 'pd_splash_ver', 'pd_hearts', 'pd_heart_ts', 'pd_heart_seen', 'pd_heart_srv', 'pd_heart_ads', 'pd_heart_gold', 'pd_heart_relief', 'pd_first_free_used', 'pd_ads_removed', 'pd_iap_done', 'pd_ad_freq', 'pd_lb_uid', 'pd_lb_migrated', 'pd_lb_pending', 'pd_bestWeaponId'],
+    NEW_KEYS: ['pd_splash_done', 'pd_splash_ver', 'pd_hearts', 'pd_heart_ts', 'pd_heart_seen', 'pd_heart_srv', 'pd_heart_ads', 'pd_heart_gold', 'pd_heart_relief', 'pd_first_free_used', 'pd_ads_removed', 'pd_iap_done', 'pd_ad_freq', 'pd_lb_uid', 'pd_lb_migrated', 'pd_lb_pending', 'pd_bestWeaponId', 'pd_paid_hearts'],
     clearV80Keys: function () {
       const keys = this.NEW_KEYS;
       for (let i = 0; i < keys.length; i++) { try { localStorage.removeItem(keys[i]); } catch (e) { /* ignore */ } }
@@ -39954,7 +40020,7 @@ if (typeof window !== 'undefined') {
      #110 상점 하트 판매 개편 (87_v80_hearts.js · 89_v80_store.js · 00_head.html)
           · 「골드로 하트 +1」 버튼·안내문 삭제 (기존 세이브의 pd_heart_gold 키는 그대로 보존)
           · 캐시 하트 4단 묶음: hearts_5(1,100원) · hearts_15(2,900원 · −12%) · hearts_30(4,900원 · −26% · 인기) · hearts_100(11,900원 · −46% · 최고 효율)
-          · 캐시로 지급된 하트는 5개 초과 보관 가능 (5/5 + 30 → 35/5 · 새로고침 유지 · 1회 시작 시 34/5)
+          · 캐시로 지급된 하트는 5개를 넘어 보관 (v8.0.8 #125 에서 무료 5/5 + 유료 pd_paid_hearts 분리로 대체됨)
           · 10분 자동 충전·광고 보고 하트 +1 은 하트 5개 미만일 때만 (5개 이상이면 타이머 정지 · 초과분을 5로 깎지 않음)
           · 네이티브 Google Play Billing 훅(v80NativePurchase)을 웹 테스트 결제 모달(v80MockPayPurchase)과 분리
      경미 5건 (최종검수-버그-렉-보고서-v802.md §7)
@@ -39962,7 +40028,7 @@ if (typeof window !== 'undefined') {
           2. 하트 가득(이상) 시 pd_heart_ts 매초 중복 localStorage 저장 제거
           3. 작은 터치 타깃 4종 ≥36px (#btnHeartPlus · 일시정지 하트 버튼 · #btnStoreX · #rankRefresh)
           4. 시계 조작 방어: 기준 시각(pd_heart_ts)이 미래면 지금으로 클램프 (ts > now → ts = now)
-          5. 가득 시 결제 지급 0 버그 → #110 5개 초과 보관으로 근본 해결 (hearts_* 구매는 항상 지급)
+          5. 가득 시 결제 지급 0 버그 → #110 5개 넘는 보관으로 근본 해결 (hearts_* 구매는 항상 지급)
    · 새 세이브 키 0개 (pd_hearts 가 5 초과 값을 저장하는 것만 달라짐) · 외부 요청 0
    ===================================================================== */
 const V803_VERSION = '8.0.3';
@@ -41452,6 +41518,46 @@ if (!v807AttachHooks()) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', v807AttachHooks);
   window.addEventListener('load', v807AttachHooks);
 }
+
+/* =====================================================================
+   v8.0.8 — #125 하트 분리 표시 (무료 5/5 + 유료 하트 상단 +N)
+     · 무료 하트 pd_hearts 는 0~5 고정 (10분 자동 충전 · 광고 하트 +1 모두 5에서 멈춘다)
+     · 유료 하트 pd_paid_hearts 분리 저장 — 상점 캐시 묶음 hearts_5/15/30/100 구매분만 누적 (신규 세이브 키는 이 1개뿐 · 0이면 키를 쓰지 않음)
+     · 소진 우선순위: 무료(pd_hearts > 0) 먼저 −1 → 무료가 0일 때만 유료 −1 → 둘 다 0일 때만 하트 부족 모달
+     · 레거시 마이그레이션: 저장된 pd_hearts > 5 → 5는 무료, 초과분(pd_hearts − 5)은 pd_paid_hearts 로 이관 (손실 0)
+     · 표시: 유료 > 0 이면 「5/5 +30」 — HUD 하트 칩(#heartChip) · 타이틀(#titleHearts) · 일시정지(#pauseHearts) · 하트 부족 모달 · 상점(#stHearts) · 사망 부활 UI(#deathHearts)
+     · 상점 결제 버튼은 무료가 5/5 가득이어도 항상 활성 (pd_paid_hearts += 수량 · pd_hearts 5 유지 · 지급 0 없음)
+     · v8.0.7 기능(#118 #119 #120 #121) · 기존 도트 스프라이트 무수정 · 외부 요청 0
+   ===================================================================== */
+const V808_VERSION = '8.0.8';
+
+function v808Info() {
+  let st = null;
+  try { st = (typeof PDHearts !== 'undefined' && PDHearts.sync) ? PDHearts.sync() : null; } catch (e) { st = null; }
+  return {
+    version: V808_VERSION,
+    heartMax: (typeof V80_HEART_MAX === 'number') ? V80_HEART_MAX : null,
+    paidMax: (typeof V80_HEART_STORE_MAX === 'number') ? V80_HEART_STORE_MAX : null,
+    paidKey: (typeof V80_PAID_HEARTS_KEY === 'string') ? V80_PAID_HEARTS_KEY : null,
+    hearts: st ? st.hearts : null,
+    paid: st ? st.paid : null,
+    total: st ? st.total : null
+  };
+}
+
+function v808AttachHooks() {
+  try {
+    if (!window.__pd) return false;
+    window.__pd.V808_VERSION = V808_VERSION;
+    window.__pd.v808 = v808Info;
+    return true;
+  } catch (e) { return false; }
+}
+if (!v808AttachHooks()) {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', v808AttachHooks);
+  window.addEventListener('load', v808AttachHooks);
+}
+if (typeof window !== 'undefined') window.__v808 = { version: V808_VERSION, info: v808Info };
 
 /* =====================================================================
    v7.4 [#83] 지인 테스트 익명 로그 — Google Apps Script(구글 시트) 연결
