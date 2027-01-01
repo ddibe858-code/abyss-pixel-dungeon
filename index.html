@@ -6884,7 +6884,7 @@ const V711_WING_STAGE_MIN = [0, 20, 40, 60];
 const V711_WING_STAGE_NAME = ['기본', '성장', '각성', '초월'];
 const V711_ARMOR_TIER_HP = 2.2, V711_ARMOR_DEF_LV = 0.0015, V711_ARMOR_DEF_TIER = 0.02, V711_ARMOR_OPT_TIER = 0.12, V711_CLOAK_TIER_HP = 0.8, V711_HIDDEN_ARMOR_HP = 15;
 function v711WingStage(lv) { lv = Math.floor(numOr(lv, 0)); return lv >= 60 ? 3 : lv >= 40 ? 2 : lv >= 20 ? 1 : 0; }
-function v711WingCoreAtk(tier, lv) { return V711_WING_CORE_ATK * V711_TIER_MUL[clamp(Math.floor(numOr(tier, 0)), 0, EQUIP_TIER_MAX)] * (1 + V711_WING_LV_GAIN * clamp(numOr(lv, 0), 0, EQUIP_LV_MAX)); }
+function v711WingCoreAtk(tier, lv) { return V711_WING_CORE_ATK * V711_TIER_MUL[clamp(Math.floor(numOr(tier, 0)), 0, EQUIP_TIER_MAX)] * (1 + V711_WING_LV_GAIN * clamp(numOr(lv, 0), 0, maxEnhanceLvOf(tier))); }   // v8.0.6 #118 — 초심연(8) 이상 강화 +200
 const V711_WING_TABLE = {
   wing_flame:     { r: [120, 120, 140, 160], inv: [0, 0, 0, 1.4] },                          // 부활 폭발 반경 · 부활 후 무적(초) — 기본 부활 무적 1.4초와 동일(상한)
   wing_frost:     { r: [70, 70, 85, 100], cd: [8, 8, 8, 6] },                                  // 피격 빙결 반경 · 쿨(스테이지4 6초) · 지속 상한 2.5초
@@ -6902,8 +6902,8 @@ const _v711WingInfoCache = {};
 function v711WingInfo(defOrId, lvIn) {
   const def = (typeof defOrId === 'string') ? WING_DEFS[defOrId] : defOrId;
   if (!def || !def.wing) return null;
-  const lv = clamp(Math.floor(numOr(lvIn === undefined ? getEquipLv(def.id) : lvIn, 0)), 0, EQUIP_LV_MAX);
   const tier = getEquipTier(def.id);
+  const lv = clamp(Math.floor(numOr(lvIn === undefined ? getEquipLv(def.id) : lvIn, 0)), 0, maxEnhanceLvOf(tier));   // v8.0.6 #118
   // v7.12 [v7.11 QA M1] 캐시 키에 tier 포함 — 승급 즉시 전투 스탯·가방 UI 가 새 등급 수치로 갱신된다
   const key = def.id + '|' + tier + '|' + lv;
   let o = _v711WingInfoCache[key];
@@ -6987,8 +6987,8 @@ function armorHpOf(def, lv, tierOverride) {
   if (!def) return 0;
   const cloak = v74IsCloakHp(def.id);
   if (def.noHp && !cloak) return 0;
-  lv = clamp(numOr(lv === undefined ? getEquipLv(def.id) : lv, 0), 0, EQUIP_LV_MAX);
   const tier = (tierOverride === undefined || tierOverride === null) ? getEquipTier(def.id) : clamp(Math.floor(numOr(tierOverride, 0)), 0, EQUIP_TIER_MAX);
+  lv = clamp(numOr(lv === undefined ? getEquipLv(def.id) : lv, 0), 0, maxEnhanceLvOf(tier));   // v8.0.6 #118 초심연 +200
   // v7.11 — 체력 = (등급 기본 + 2.2×tier) × (1 + 1%/Lv) · 히든 기본 15 · 망토 = (등급별 +1~2 + 0.8×tier) × (1 + 1%/Lv)
   let base;
   if (cloak) {
@@ -7163,10 +7163,15 @@ function makeItem(kind, defId, floor) {
 // stored in localStorage 'pd_equip_tier' = { defId: tier index } — 일반(0)·희귀(1)·영웅(2)·전설(3)·신화(4)
 const EQUIP_LV_KEY = 'pd_equip_lv';
 const EQUIP_TIER_KEY = 'pd_equip_tier';
-const EQUIP_LV_MAX = 100;             // v6.2 [R7·R13] 장비 골드 강화 한도 +20 → +100
+const EQUIP_LV_MAX = 100;             // v6.2 [R7·R13] 장비 골드 강화 한도 +20 → +100 (일반~심연 0~7등급)
+const EQUIP_LV_MAX_SUPER = 200;       // v8.0.6 #118 — 초심연(8) 이상 등급 강화 상한 +200
+// v8.0.6 #118 — 등급별 강화 상한: 초심연(8) 이상은 +200 · 그 외(0~7)는 +100
+function maxEnhanceLvOf(tier) { return (Math.floor(numOr(tier, 0)) >= 8) ? EQUIP_LV_MAX_SUPER : EQUIP_LV_MAX; }
+function equipLvMaxOf(id) { return maxEnhanceLvOf(getEquipTier(id)); }
 const EQUIP_PROMO_CYCLE = 20;         // v6.2 — 누적 레벨(tl)에서 승급 1단계의 몫(구 +20 사이클) · 기존 승급 장비의 누적 레벨·파워 그대로 보존
 const EQUIP_BONUS_TL_CAP = 80;        // v6.2 [R18] 반지·방어구 보조 옵션(체력·반사·골드 등)의 누적 레벨 상한 — 구 v6.1 최대(+20·승급) 상당
 const EQUIP_LV_COST_GROWTH = 1.032;   // v6.2 [R13] +21 이후 레벨당 비용 증가율 (가파른 상승)
+const EQUIP_LV_COST_GROWTH_SUPER = 1.018;   // v8.0.6 #118 — 초심연 +101~+200 구간 비용 증가율 (기존 곡선에서 완만하게 연장)
 // ===== v7.0 [#67] 강화 vs 승급 2축 단순화 (숨은 누적 레벨 tl = lv + 20×promo 공식 폐기) =====
 //   · 골드 강화(+1~+100): 무기 +5%/Lv · 방어구 체력 +1%/Lv · 방어 +0.5%p/Lv(40% 캡) · 반지 쿨감 −1.5%/Lv · %옵션 +1%/Lv
 //   · 조각 승급(1→7등급): 무기 ×1.30/등급 + 특수효과 · 방어구 체력 +3 · 방어 +4%p/등급 · 반지 효과 +25%/등급
@@ -7200,6 +7205,11 @@ const EQUIP_LV_COSTS = (function () {
   while (out.length < EQUIP_LV_MAX) {
     const prev = out[out.length - 1];
     out.push(Math.max(prev + 50, Math.round(prev * EQUIP_LV_COST_GROWTH / 10) * 10));
+  }
+  // v8.0.6 #118 — +101~+200: 초심연 전용 구간, 기존 곡선 끝(+100 = 27,220🪙)에서 성장률 1.8%로 완만하게 이어 붙인다
+  while (out.length < EQUIP_LV_MAX_SUPER) {
+    const prev = out[out.length - 1];
+    out.push(Math.max(prev + 50, Math.round(prev * EQUIP_LV_COST_GROWTH_SUPER / 10) * 10));
   }
   return out;
 })();
@@ -7254,7 +7264,7 @@ function weaponPower(defOrId, tier, lv) {
   const def = typeof defOrId === 'string' ? WEAPON_DEFS[defOrId] : defOrId;
   if (!def) return 0;
   const t = clamp((tier === undefined || tier === null) ? getEquipTier(def.id) : tier, 0, EQUIP_TIER_MAX);
-  const l = clamp((lv === undefined || lv === null) ? getEquipLv(def.id) : lv, 0, EQUIP_LV_MAX);
+  const l = clamp((lv === undefined || lv === null) ? getEquipLv(def.id) : lv, 0, maxEnhanceLvOf(t));
   // v7.11 — 실전 지수 = def.dmg × PB × 1.25^tier × (1 + 5%/Lv) × weaponPowerFactor(공속·범위·특수효과 EFF 포함)
   const dmg = def.dmg * (WEAPON_PROMO_BALANCE[def.id] || 1) * V711_TIER_MUL[t] * (1 + V70_WEAPON_LV_GAIN * l);
   return Math.round(dmg * weaponPowerFactor(def) * 10) / 10;
@@ -7283,7 +7293,7 @@ const equipLv = (function () {
     if (o && typeof o === 'object') {
       for (const k in o) {
         const n = Math.floor(numOr(o[k], 0));
-        if (n > 0) out[k] = Math.min(EQUIP_LV_MAX, n);
+        if (n > 0) out[k] = Math.min(EQUIP_LV_MAX_SUPER, n);   // v8.0.6 #118 — 초심연 +200 저장값 보존 (등급별 상한은 getEquipLv 가 적용)
       }
     }
     return out;
@@ -7307,8 +7317,8 @@ const equipTier = (function () {
 })();
 function saveEquipLv() { LS.set(EQUIP_LV_KEY, JSON.stringify(equipLv)); }
 function saveEquipTier() { LS.set(EQUIP_TIER_KEY, JSON.stringify(equipTier)); LS.set(TIER_VER_KEY, TIER_VERSION); }
-function getEquipLv(id) { return clamp(Math.floor(numOr(equipLv[id], 0)), 0, EQUIP_LV_MAX); }
-function equipLvCost(lv) { return lv >= EQUIP_LV_MAX ? 0 : EQUIP_LV_COSTS[lv]; }
+function getEquipLv(id) { return clamp(Math.floor(numOr(equipLv[id], 0)), 0, equipLvMaxOf(id)); }   // v8.0.6 #118 — 등급별 상한 (초심연 +200)
+function equipLvCost(lv, maxLv) { const m = (maxLv === undefined || maxLv === null) ? EQUIP_LV_MAX : maxLv; return lv >= m ? 0 : (EQUIP_LV_COSTS[lv] || 0); }
 function equipBaseTier(id) { const d = equipDefOfId(id); return (d && RARITY[d.rarity]) ? RARITY[d.rarity].order : 0; }
 function getEquipTier(id) {
   const base = equipBaseTier(id);
@@ -7343,7 +7353,7 @@ function tierBonus(defOrId) {
 function weaponDmgAt(item, lv) {
   const def = item && item.def ? item.def : null;
   const id = def ? def.id : null;
-  lv = clamp(numOr(lv, 0), 0, EQUIP_LV_MAX);
+  lv = clamp(numOr(lv, 0), 0, id ? equipLvMaxOf(id) : EQUIP_LV_MAX);   // v8.0.6 #118 — 초심연(8) +200
   // v7.11 — item.dmg(드롭 층수 반영) × PB × 1.25^등급(tier) × (1 + 5%/Lv)
   const base = (item && item.dmg ? item.dmg : 1) * (id ? (WEAPON_PROMO_BALANCE[id] || 1) : 1) * (id ? V711_TIER_MUL[getEquipTier(id)] : 1);
   const raw = Math.max(1, Math.round(base * (1 + V70_WEAPON_LV_GAIN * lv)));
@@ -7356,8 +7366,8 @@ function weaponDmgOf(item) { return weaponDmgAt(item, getEquipLv(item.def.id)); 
 // armor: 등급별 체력(ARMOR_GRADE_HP) + 강화 +0~+20% · 승급 (피해 감소 +5%p)/단계
 // v5.6 — 속성·스킬형(스킬 쿨/피해·원소 배율·화상/둔화 지속·치명타·은신) + 고유 효과 플래그 전달
 function armorStatsOf(def, lv, tierOverride) {
-  lv = clamp(numOr(lv === undefined ? getEquipLv(def.id) : lv, 0), 0, EQUIP_LV_MAX);
   const tier = (tierOverride === undefined || tierOverride === null) ? getEquipTier(def.id) : clamp(Math.floor(numOr(tierOverride, 0)), 0, EQUIP_TIER_MAX);
+  lv = clamp(numOr(lv === undefined ? getEquipLv(def.id) : lv, 0), 0, maxEnhanceLvOf(tier));   // v8.0.6 #118 초심연 +200
   // v7.11 — 방어 = min(0.40, 기본 + 0.15%p/Lv + 2%p/tier) · 보조 옵션 = 기본 × (1 + 12%×tier)
   const pMul = 1 + V711_ARMOR_OPT_TIER * tier;
   const noHp = !!def.noHp;
@@ -7393,7 +7403,7 @@ function armorStatsOf(def, lv, tierOverride) {
 // ring: v7.0 [#67] 2축 — 강화: %옵션 +1%/Lv · 쿨감 −1.5%/Lv · 체력 +1/Lv · 반사 +0.1/Lv · 치명 +1%/Lv
 //   승급: 반지 효과 +25%/등급 (tm = 1 + 0.25×promo) · 보조 옵션 상한 80 폐기 → 100 까지 일관
 function ringModsScaled(def, lv) {
-  lv = clamp(numOr(lv === undefined ? getEquipLv(def.id) : lv, 0), 0, EQUIP_LV_MAX);
+  lv = clamp(numOr(lv === undefined ? getEquipLv(def.id) : lv, 0), 0, equipLvMaxOf(def.id));   // v8.0.6 #118 초심연 +200
   const promo = getEquipPromo(def.id);
   const tm = 1 + V70_RING_PROMO_MUL * promo;
   const m = (def && def.mods) || {};
@@ -9414,8 +9424,8 @@ function v56ApplyStats(p, d) {
   if (d.rawMaxHp === undefined) d.rawMaxHp = d.maxHp;
   d.rawMaxHp += tb.maxHpAdd;
   d.maxHp = Math.max(1, Math.round(d.rawMaxHp));
-  const furyOn = (p.maxHp > 0 && p.hp <= d.maxHp * 0.40) ? (1 + tb.furyAtk) : 1;
-  d.atkMul *= (1 + tb.atkPct) * furyOn;
+  // v8.0.6 감사 🔴-1 — 광전사의 피(furyAtk) 이중 적용 수정: 여기서는 공격력%만 반영하고, 저체력 조건부는 playerDmgMul 한 곳에서만 곱한다
+  d.atkMul *= (1 + tb.atkPct);
   d.otherDRMul = (d.otherDRMul === undefined ? 1 : d.otherDRMul) * tb.dmgTakenMul;   // v6.4 [#23] 스킬트리 패시브는 비아이템 DR 몫
   // v7.1 [#69] 스킬트리 공속·이속은 computeStats → v71AspdPct/v71MovePct 합산 풀(최대 60%)로만 반영한다 (여기서 따로 곱하지 않음)
   //   · w_combo·e_gale 공속 / d_adapt·e_gale 이속 → 66_v71.js 합산 풀
@@ -9440,8 +9450,8 @@ function v56ApplyStats(p, d) {
   }
   // v6.0 [N20·N29] 장비 세트 2세트/3세트 스탯 보너스 (실스탯 반영)
   if (typeof v60ApplySetStats === 'function') v60ApplySetStats(p, d);
-  // v7.10 (#93-3) 스킬 피해 배율 상한 ×3.0 (1 + skillDmg ≤ 3.0) — 유리 로브·대마도사 등 스택으로 넘치지 않게
-  p.skillDmgMul = Math.min((typeof V711_SKILLDMG_CAP === 'number') ? V711_SKILLDMG_CAP : 3.0, Math.max(1, 1 + (d.skillDmg || 0)));
+  // v7.10 (#93-3) 스킬 피해 배율 상한 (v8.0.6 #119 A안 — 3.0 → 2.2) — 유리 로브·대마도사 등 스택으로 넘치지 않게
+  p.skillDmgMul = Math.min((typeof V711_SKILLDMG_CAP === 'number') ? V711_SKILLDMG_CAP : 2.2, Math.max(1, 1 + (d.skillDmg || 0)));
   p.skillRangeMul = tb.skillRangeMul || 1;
   p.elemDmg = d.elemDmg || null;
   p.burnBonus = d.burnBonus || 0;
@@ -9735,7 +9745,7 @@ function v56OnHurt(p) {
   // 용암 사슬갑: 피격 시 발밑 2초 화염 장판 (쿨 5초)
   if (p.armor && p.armor.def && p.armor.def.lavaReflect && now >= (p.v56Cd.magmamail || 0)) {
     p.v56Cd.magmamail = now + (p.armor.def.lavaReflectCd || 5);
-    v5AddZone({ kind: 'lava', id: 'magmamail', x: p.x, y: p.y + 2, r: 40, dur: p.armor.def.lavaReflect || 2, delay: 0, tickEvery: 0.5, tickT: 0.5, dmgPerTick: base * 0.35, preview: false, seed: 7, color: '#ff6a2b', dark: '#7a2410', core: '#fff2a8', lv: 5, tier: 2, evo: false });
+    v5AddZone({ kind: 'lava', id: 'magmamail', elem: 'fire', x: p.x, y: p.y + 2, r: 40, dur: p.armor.def.lavaReflect || 2, delay: 0, tickEvery: 0.5, tickT: 0.5, dmgPerTick: base * 0.35, preview: false, seed: 7, color: '#ff6a2b', dark: '#7a2410', core: '#fff2a8', lv: 5, tier: 2, evo: false });
     addEffect({ type: 'ring', x: p.x, y: p.y + 1.5, r: 40, t: 0, dur: 0.3, color: '#ff7a2e' });
   }
   // 빙하 판금: 피격 시 80px 내 적 1초 빙결 (쿨 6초)
@@ -9973,11 +9983,12 @@ const V57_HIDDEN_DOT_GRID = {
     hx: { skillDmgAdd: 0.45, skillCdMul: 1.30, ups: ['공격력 22 · 유도 폭발탄 + 50% 연쇄 감전', '스킬 피해 +45%'], downs: ['스킬 쿨타임 +30%'] }
   };
   // ---- 히든 방어구 2종 ----
-  // v7.1 [#69] 이속 대가 제거 — 피의 갑주: 최대 체력 +10(추가) · 받는 피해 −15% / 대가: 스킬 쿨타임 +25%
+  // v7.1 [#69] 이속 대가 제거 — 피의 갑주: 최대 체력 +10(추가) · 받는 피해 감소 25~40% / 대가: 스킬 쿨타임 +25%
+  // v8.0.6 감사 🟢-2 — 카드 문구를 실제 로직과 일치: def 0.15 + 0.02×tier(5 = 신화) = 기본 25% · 강화 +Lv 당 +0.15%p (lv100 40% 상한)
   ARMOR_DEFS.h_crimsonplate = {
     kind: 'armor', id: 'h_crimsonplate', name: '피의 갑주', icon: '🛡️', rarity: 'hidden', hidden: true, role: 'tank', def: 0.15, col: '#c8233a',
-    fx: '최대 체력 +10 · 받는 피해 −15% (등급 체력 신화 기준)',
-    hx: { maxHp: 10, skillCdMul: 1.25, ups: ['최대 체력 +10 (추가)', '받는 피해 −15%'], downs: ['스킬 쿨타임 +25%'] }
+    fx: '최대 체력 +10 · 받는 피해 감소 25~40% (기본 25% · 강화 +Lv 비례 · 최대 40%)',
+    hx: { maxHp: 10, skillCdMul: 1.25, ups: ['최대 체력 +10 (추가)', '받는 피해 감소 25~40% (강화 +Lv 비례·최대 40%)'], downs: ['스킬 쿨타임 +25%'] }
   };
   ARMOR_DEFS.h_glassrobe = {
     kind: 'armor', id: 'h_glassrobe', name: '유리 로브', icon: '🔮', rarity: 'hidden', hidden: true, role: 'elemental', noHp: true, def: 0, skillDmg: 0.30, skillCd: 0.88, col: '#7fe6ff',   // v7.11 — +50%/−20%/+30% → +30%/−12%/+25% (스킬 피해 상한 ×3.0 정합)
@@ -10033,7 +10044,7 @@ function v57ApplyHiddenStats(p) {
   if (atkMul !== 1) p.atkMul *= atkMul;
   if (dmgTakenMul !== 1) p.dmgTakenMul *= dmgTakenMul;
   if (skillCdMul !== 1) p.skillCdMul *= skillCdMul;
-  if (skillDmgAdd) p.skillDmgMul = Math.min((typeof V711_SKILLDMG_CAP === 'number') ? V711_SKILLDMG_CAP : 3.0, Math.max(1, (p.skillDmgMul || 1) + skillDmgAdd));   // v7.10 (#93-3) 스킬 피해 상한 ×3.0
+  if (skillDmgAdd) p.skillDmgMul = Math.min((typeof V711_SKILLDMG_CAP === 'number') ? V711_SKILLDMG_CAP : 2.2, Math.max(1, (p.skillDmgMul || 1) + skillDmgAdd));   // v7.10 (#93-3) · v8.0.6 #119 A안 상한 ×2.2
   if (bossMul !== 1) p.bossSlayer *= bossMul;
   p.v57Hidden = { maxHpAdd: maxHpAdd, atkMul: atkMul, dmgTakenMul: dmgTakenMul, skillCdMul: skillCdMul, skillDmgAdd: skillDmgAdd, bossMul: bossMul };
   return p.v57Hidden;
@@ -10951,7 +10962,7 @@ const V60_SETS = {
     bonus2: { name: '성광의 가호', desc: '받는 피해 −8% · 최대 체력 +2' },
     bonus3: { name: '심판의 빛', desc: '보스·정예에게 주는 피해 +20% · 보스·정예 처치 시 체력 +1 회복' },
     branches: ['shadow', 'elemental'], skills: ['holyring', 'meteor', 'quake'],
-    hiddenHint: '★ 히든 「피의 갑주」(체력 +10 · 받는 피해 −15%)와 궁합 — 최강의 생존'
+    hiddenHint: '★ 히든 「피의 갑주」(체력 +10 · 받는 피해 감소 25~40%)와 궁합 — 최강의 생존'
   },
   earth: {
     id: 'earth', name: '대지 수호', short: '대지', color: '#c99b5e', color2: '#4a3418', accent: '#f0d8a8',
@@ -11053,6 +11064,7 @@ function v60ApplySetStats(p, d) {
       if (st.active3) x.frozenDmgAdd = 0.12;   // 3세트 — 빙결된 적에게 주는 피해 +12%
     } else if (sid === 'thunder') {
       // v7.11 뇌광 2세트 — 감전된 적에게 주는 피해 +15% · 감전 지속 +1초
+      // v8.0.6 감사 🟢-1 — +15%p 가산 → 곱연산 (기본 감전 취약 ×1.10 × 1.15 = ×1.265)
       x.shockDmgAdd += 0.15;
       x.shockDurAdd += 1.0;
     } else if (sid === 'shadow') {
@@ -11876,17 +11888,21 @@ function v62MetaCostSum(key, lv) { let t = 0; lv = Math.max(0, Math.floor(numOr(
 
 
 // v3.0 — 발라트로식 배율 패시브 반영: 기본 공격력 × (HP 35% 이하 시 위기 폭주 ×1.8^스택)
-function playerDmgMul(p) {
+// v8.0.6 #119 A안 — 무기/평타 데미지 −10% · 스킬 데미지 기본 −15% (스킬은 isSkill=true 로 호출)
+const V806_WEAPON_DMG_MUL = 0.90;
+const V806_SKILL_DMG_MUL = 0.85;
+function playerDmgMul(p, isSkill) {
   if (!p) return 1;
   let m = p.atkMul || 1;
   const pv = p.passives || {};
   if (pv.berserk && p.maxHp > 0 && p.hp <= p.maxHp * 0.35) m *= Math.pow(1.25, pv.berserk);   // v5.9 [N21] ×1.8 → ×1.5 → v7.3 [#73] ×0.5 = ×1.25
-  // v5.6 — 맹공 T6 광전사의 피: 체력 40% 이하일 때 공격력 +10%/Lv
+  // v5.6 — 맹공 T6 광전사의 피: 체력 40% 이하일 때 공격력 +10%/Lv (v8.0.6 감사 🔴-1 — 이 한 곳에서만 곱한다 · 매 타격 최신 hp 반영)
   if (p.treeBonus && p.treeBonus.furyAtk && p.maxHp > 0 && p.hp <= p.maxHp * 0.40) m *= (1 + p.treeBonus.furyAtk);
   // v7.1 [#68] 「마력 충전」 — 스킬 사용 후 3초간 주는 피해 +10%/스택 (구 「신속」 키 swift 재사용)
   if (pv.swift && p.v71SkillBuffT > 0) m *= (1 + 0.05 * pv.swift);   // v7.3 [#73] +10% → +5%/스택
   // v7.10 (#93-1) 광풍 가속 — 스킬 사용 후 3초 주는 피해 +8%/Lv (공속 +8%/Lv 가 60% 캡에 먹혀 0 효과가 되던 것을 교체)
   if (p.treeGaleT > 0 && typeof v711GaleDmgMul === 'function') m *= v711GaleDmgMul(p);
+  m *= isSkill ? V806_SKILL_DMG_MUL : V806_WEAPON_DMG_MUL;   // v8.0.6 #119 A안 (한 곳에서만 적용 — 무기/평타 ×0.90 · 스킬 ×0.85)
   return m;
 }
 function ringModsOf(ring) { return ring && ring.def && ring.def.mods ? ring.def.mods : {}; }
@@ -11983,8 +11999,8 @@ function computeStats(ringDef, passives, buffs, armorDef, ringLv, armorLv, pctx)
   const ringRareSpec = ringDef && ringDef.id ? ringSpecialOf(ringDef.id).rare : false;
   if (ringRareSpec) goldMul *= 1.15;
   if (wg && wg.goldMul && wg.goldMul !== 1) goldMul *= wg.goldMul;   // v7.11 대지익 4단계 — 골드 +15%
-  // v3.0 bugfix ③: 치명타 확률 합계 상한 78% (현자의 반지 신화+20 +102% 폭주 방지)
-  const crit = Math.min(0.78, 0.05 + 0.02 * nCrit + (m.crit || 0) + ((wg && wg.critAdd) || 0) + (am ? (am.crit || 0) : 0));   // v5.6 그림자 망토 · v7.3 [#73] 4%→2% · v7.11 뇌전익·광전사 치명
+  // v3.0 bugfix ③: 치명타 확률 합계 상한 95% (v8.0.6 감사 🟡 — 0.78 캡을 0.95 로 통일 · 현자의 반지 시절 78% 캡 잔재)
+  const crit = Math.min(0.95, 0.05 + 0.02 * nCrit + (m.crit || 0) + ((wg && wg.critAdd) || 0) + (am ? (am.crit || 0) : 0));   // v5.6 그림자 망토 · v7.3 [#73] 4%→2% · v7.11 뇌전익·광전사 치명
   const critMul = 1.8 + 0.03 * nCrit + ((wg && wg.critDmgAdd) || 0);   // v7.3 [#73] 치명 피해 +3%/스택 · v7.11 흑익 3·4단계 치명타 피해
   const skillCdMul = Math.pow(0.965, nSkill) * (m.skillCd || 1) * (am && am.skillCd ? am.skillCd : 1) * ((wg && wg.skillCdMul) || 1);   // v7.11 대마도사의 날개 — 스킬 쿨 대가 +20→15%
   const iframe = 0.30 + 0.01 * nDodge;   // v7.3 [#73] 회피 무적 +0.02 → +0.01초/스택
@@ -12100,7 +12116,7 @@ function recalcStats(p, init) {
   p.weaponSpecial = ws;
   p.rangeAdd = (ws && ws.rare) ? 4 : 0;
   if (ws && ws.rare) {
-    p.crit = Math.min(0.78, p.crit + 0.03);
+    p.crit = Math.min(0.95, p.crit + 0.03);   // v8.0.6 감사 🟡 — 0.78 캡 → 0.95 통일 (치명 +3%p 가 오히려 깎이던 버그)
     p.critMul += 0.15;   // v7.1 [#69] 무기 희귀 특수옵션의 공속 보너스를 치명타 피해 +15%로 교체
   }
   // v5.1 — 방어구 8종 역할 분리 + 무기군 빌드 시너지: 탱커·체력형 = 근접 무기 / 민첩·딜·유틸형 = 원거리 무기
@@ -12330,7 +12346,7 @@ function sanitizeSave(d) {
   else if (d.ng === true) out.ng = 'hard';
   // v3.4.1 — 외관 기준선(시작 무기 강화/승급 스냅샷). 예전 저장에는 없으므로 null 로 둔다
   if (d.lookBase && typeof d.lookBase === 'object' && WEAPON_DEFS[d.lookBase.weaponId]) {
-    out.lookBase = { weaponId: d.lookBase.weaponId, promo: clamp(Math.floor(numOr(d.lookBase.promo, 0)), 0, EQUIP_TIER_MAX), lv: clamp(Math.floor(numOr(d.lookBase.lv, 0)), 0, EQUIP_LV_MAX) };
+    out.lookBase = { weaponId: d.lookBase.weaponId, promo: clamp(Math.floor(numOr(d.lookBase.promo, 0)), 0, EQUIP_TIER_MAX), lv: clamp(Math.floor(numOr(d.lookBase.lv, 0)), 0, EQUIP_LV_MAX_SUPER) };
   } else out.lookBase = null;
   return out;
 }
@@ -13456,10 +13472,12 @@ function doAttack() {
       //   관통 = 영웅 승급 옵션 pierce_plus(+1) · 유도 = 전설 승급(wave_boss)에서만 얻는다
       const pierce = (def.pierceCount || 0) + ((p.weaponEpic && p.weaponEpic.key === 'pierce_plus') ? 1 : 0);
       const arrowHoming = (p.weaponLegend && p.weaponLegend.key === 'wave_boss') ? 3.2 : 0;
+      // v8.0.6 감사 🟢-3 — 서리 장궁 영웅 옵션 「둔화 3초」 구현 (기본 2.0 + frost_plus 1.0 = 3.0초)
+      const bowSlow = (def.slowOnHit || 0) + ((def.id === 'frostbow' && v74Epic === 'frost_plus') ? 1.0 : 0);
       G.shots.push({
         kind: 'arrow', x: sx0, y: sy0, vx: Math.cos(dir) * 380, vy: Math.sin(dir) * 380, r: 4, dmg: dmg, crit: crit,
         life: 0.95, pierce: pierce, hits: [], color: def.id === 'frostbow' ? '#8fe6ff' : '#ffe0a0', targetId: (arrowHoming && target) ? target.id : 0, homing: arrowHoming, ownerAtk: true,
-        slow: def.slowOnHit || 0, slowMul: def.slowMul || 0.55
+        slow: bowSlow, slowMul: def.slowMul || 0.55
       });
       // v5.6 — 서리 장궁: 5번째 발사는 3연발 (영웅 승급 시 4번째마다)
       if (def.frostVolley5) {
@@ -13468,7 +13486,7 @@ function doAttack() {
         if (p.v56ShotN % every === 0) {
           for (let fi = 0; fi < 2; fi++) {
             const off2 = (fi === 0 ? -0.16 : 0.16);
-            G.shots.push({ kind: 'arrow', x: sx0, y: sy0, vx: Math.cos(dir + off2) * 380, vy: Math.sin(dir + off2) * 380, r: 4, dmg: Math.max(1, Math.round(dmg * 0.7)), crit: false, life: 0.95, pierce: 0, hits: [], color: '#b8f0ff', targetId: 0, ownerAtk: true, slow: def.slowOnHit || 0, slowMul: def.slowMul || 0.55 });
+            G.shots.push({ kind: 'arrow', x: sx0, y: sy0, vx: Math.cos(dir + off2) * 380, vy: Math.sin(dir + off2) * 380, r: 4, dmg: Math.max(1, Math.round(dmg * 0.7)), crit: false, life: 0.95, pierce: 0, hits: [], color: '#b8f0ff', targetId: 0, ownerAtk: true, slow: bowSlow, slowMul: def.slowMul || 0.55 });
           }
           addText(p.x, p.y - 22, '❄ 서리 3연발!', '#8fe6ff', false, false);
         }
@@ -15021,7 +15039,8 @@ function hitEnemy(e, dmg, crit, nx, ny, kb, quiet, silent, bypassWard) {
   if (e.dead) return;
   // v5.6 — 감전 상태(뇌광 레이피어·벼락 홀·뇌전 판금): 받는 피해 +10% (v6.0 뇌광 질풍 3세트 +10% 추가)
   // v7.4 [C2] 뇌광 레이피어 영웅옵션 shock_plus — 감전 피해 +10%p (1.10 → 1.20)
-  if (e.shockT > 0) dmg = Math.max(1, Math.round(dmg * (1.10 + ((G.player && G.player.v60ShockDmgAdd) || 0) + ((G.player && G.player.weaponEpic && G.player.weaponEpic.key === 'shock_plus') ? 0.10 : 0))));
+  // v8.0.6 감사 🟢-1 — 뇌광 2세트 「감전된 적에게 주는 피해 +15%」를 가산(1.10→1.25) → 곱연산(1.10×1.15 = 1.265)으로 수정
+  if (e.shockT > 0) dmg = Math.max(1, Math.round(dmg * (1.10 + ((G.player && G.player.weaponEpic && G.player.weaponEpic.key === 'shock_plus') ? 0.10 : 0)) * (1 + ((G.player && G.player.v60ShockDmgAdd) || 0))));
   // v7.11 흑익 — 그림자 처형: HP 30%(각성 35% / 초월 40%) 이하 적에게 주는 피해 +45.8%~73.2% (상한 +80%) · 즉사 삭제
   if (G.player && G.player.v711Wing && G.player.v711Wing.fxId === 'wing_shadow') {
     const wsh = G.player.v711Wing;
@@ -15938,7 +15957,7 @@ function updateShots(dt) {
           }
           if (s.kind === 'flask') {
             // v5.6 맹독 병: 착탄 지점 3초 독 구름(초당 30%) + 둔화
-            v5AddZone({ kind: 'poison', id: 'venomflask', x: s.x, y: s.y, r: s.cloudR || 42, dur: s.cloudDur || 3, delay: 0, tickEvery: 0.5, tickT: 0.5, dmgPerTick: (s.cloudDps || 0) * 0.5, preview: false, seed: 11, color: '#5cd65a', dark: '#1a4a24', core: '#c8ff9a', bubA: '#a8f080', bubB: '#c8ff9a', emberA: '#5cd65a', emberB: '#c8ff9a', slug: '#237a3a', slowT: 0.5, slowMul: 0.75, lv: 1, tier: 1, evo: false });
+            v5AddZone({ kind: 'poison', id: 'venomflask', elem: 'poison', x: s.x, y: s.y, r: s.cloudR || 42, dur: s.cloudDur || 3, delay: 0, tickEvery: 0.5, tickT: 0.5, dmgPerTick: (s.cloudDps || 0) * 0.5, preview: false, seed: 11, color: '#5cd65a', dark: '#1a4a24', core: '#c8ff9a', bubA: '#a8f080', bubB: '#c8ff9a', emberA: '#5cd65a', emberB: '#c8ff9a', slug: '#237a3a', slowT: 0.5, slowMul: 0.75, lv: 1, tier: 1, evo: false });
             addEffect({ type: 'ring', x: s.x, y: s.y, r: s.cloudR || 42, t: 0, dur: 0.3, color: '#5cd65a' });
             s.cloudMade = true;
             remove = true;
@@ -15982,7 +16001,7 @@ function updateShots(dt) {
     // v5.6 맹독 병: 적/벽에 맞지 않고 수명이 끝나도 착탄 지점에 독 구름 생성
     if (remove && s.kind === 'flask' && !s.cloudMade) {
       s.cloudMade = true;
-      v5AddZone({ kind: 'poison', id: 'venomflask', x: s.x, y: s.y, r: s.cloudR || 42, dur: s.cloudDur || 3, delay: 0, tickEvery: 0.5, tickT: 0.5, dmgPerTick: (s.cloudDps || 0) * 0.5, preview: false, seed: 11, color: '#5cd65a', dark: '#1a4a24', core: '#c8ff9a', bubA: '#a8f080', bubB: '#c8ff9a', emberA: '#5cd65a', emberB: '#c8ff9a', slug: '#237a3a', slowT: 0.5, slowMul: 0.75, lv: 1, tier: 1, evo: false });
+      v5AddZone({ kind: 'poison', id: 'venomflask', elem: 'poison', x: s.x, y: s.y, r: s.cloudR || 42, dur: s.cloudDur || 3, delay: 0, tickEvery: 0.5, tickT: 0.5, dmgPerTick: (s.cloudDps || 0) * 0.5, preview: false, seed: 11, color: '#5cd65a', dark: '#1a4a24', core: '#c8ff9a', bubA: '#a8f080', bubB: '#c8ff9a', emberA: '#5cd65a', emberB: '#c8ff9a', slug: '#237a3a', slowT: 0.5, slowMul: 0.75, lv: 1, tier: 1, evo: false });
       addEffect({ type: 'ring', x: s.x, y: s.y, r: s.cloudR || 42, t: 0, dur: 0.3, color: '#5cd65a' });
     }
     if (remove) G.shots.splice(i, 1);
@@ -16395,7 +16414,7 @@ function gainEquipLevel(defId) {
   const def = equipDefOfId(defId);
   if (!def) return null;
   const lv = getEquipLv(defId);
-  if (lv >= EQUIP_LV_MAX) return { maxed: true, lv: lv, promo: null, tier: getEquipTier(defId) };
+  if (lv >= equipLvMaxOf(defId)) return { maxed: true, lv: lv, promo: null, tier: getEquipTier(defId) };   // v8.0.6 #118 — 등급별 상한 (초심연 +200)
   equipLv[defId] = lv + 1;
   saveEquipLv();
   return { maxed: false, lv: equipLv[defId], promo: null, tier: getEquipTier(defId) };
@@ -16416,7 +16435,7 @@ function canMergeEquip(item) {
   const cur = curEquipOf(P, item.kind);
   if (!(cur && cur.def && cur.def.id === item.def.id)) return false;
   const id = item.def.id;
-  return getEquipLv(id) < EQUIP_LV_MAX;   // v5.9 [N25] 합성은 레벨 +1 만 (등급 진화는 조각 전용 · +20 에서는 합성 불가)
+  return getEquipLv(id) < equipLvMaxOf(id);   // v5.9 [N25] 합성은 레벨 +1 만 · v8.0.6 #118 등급별 상한 (초심연 +200)
 }
 // 같은 장비 중복 획득 → 골드 0원 합성 +1 (실패 시 null)
 function mergeDuplicateEquip(item) {
@@ -16425,13 +16444,13 @@ function mergeDuplicateEquip(item) {
   const cur = curEquipOf(P, item.kind);
   if (!cur || !cur.def || cur.def.id !== item.def.id) return null;
   const id = item.def.id;
-  if (getEquipLv(id) >= EQUIP_LV_MAX) {
-    toast('✨ 이미 +' + EQUIP_LV_MAX + ' 최대 강화! 등급 진화는 🧩조각으로', 1300); Sound.sfx.locked(); return null;
+  if (getEquipLv(id) >= equipLvMaxOf(id)) {
+    toast('✨ 이미 +' + equipLvMaxOf(id) + ' 최대 강화! 등급 진화는 🧩조각으로', 1300); Sound.sfx.locked(); return null;
   }
   const res = gainEquipLevel(id);
   recalcStats(P, false);
   updateAllHud();
-  if (res && res.maxed) { toast('✨ 이미 +' + EQUIP_LV_MAX + ' 최대 강화!', 1200); Sound.sfx.locked(); return null; }
+  if (res && res.maxed) { toast('✨ 이미 +' + equipLvMaxOf(id) + ' 최대 강화!', 1200); Sound.sfx.locked(); return null; }
   Sound.sfx.merge();
   if (typeof showMergePopup === 'function') showMergePopup(item.def, getEquipLv(id));
   toast('✨ 같은 장비 합성! ' + item.def.name + ' +' + getEquipLv(id) + ' (골드 0)', 1400);
@@ -16491,12 +16510,13 @@ function upgradeEquip(defId) {
   const def = equipDefOfId(defId);
   if (!def) return false;
   const lv = getEquipLv(defId);
-  // v6.2 — 골드 강화는 +0~+100 전용: +100 에서는 승급하지 않고 멈춘다 (등급 진화는 🧩조각)
-  if (lv >= EQUIP_LV_MAX) {
-    toast('⚒️ ' + def.name + ' +' + EQUIP_LV_MAX + ' 최대 강화! 등급 진화는 🧩조각으로', 1300); Sound.sfx.locked(); return false;
+  const lvMax = equipLvMaxOf(defId);   // v8.0.6 #118 — 일반~심연 +100 · 초심연(8) +200
+  // v6.2 — 골드 강화는 상한까지만: 상한에서는 승급하지 않고 멈춘다 (등급 진화는 🧩조각)
+  if (lv >= lvMax) {
+    toast('⚒️ ' + def.name + ' +' + lvMax + ' 최대 강화! 등급 진화는 🧩조각으로', 1300); Sound.sfx.locked(); return false;
   }
   const item = { def: def };
-  const cost = equipLvCost(lv);
+  const cost = equipLvCost(lv, lvMax);
   if (meta.wallet < cost) { toast('🪙 골드가 부족해요 (' + cost + '🪙 필요)', 1100); Sound.sfx.locked(); return false; }
   if (cost > 0 && !walletSpend(cost)) return false;
   if (typeof equipGoldPaid !== 'undefined' && typeof equipGoldPaidOf === 'function') { equipGoldPaid[defId] = equipGoldPaidOf(defId) + cost; saveEquipGoldPaid(); }   // v5.6 골드 지불 기록(환급 정확 계산)
@@ -17531,7 +17551,8 @@ function castEquippedSkill() {
   P.inv = Math.max(P.inv, SKILL_INVULN);
   // v5.6 — 스킬 피해 배율(스킬트리 패시브·속성 로브·원소 시너지 버프) · 속성별 방어구 배율 · 무기×트리 시너지
   // v7.4 [C1] 공허 글레이브 「피해 +35%」·영웅옵션 「공허 피해 +15%p」 — v5 스킬 기초 피해에도 반영
-  const base = weaponDmgOf(P.weapon) * playerDmgMul(P) * ((typeof v56WeaponDmgMul === 'function') ? v56WeaponDmgMul(P.weapon.def, P) : 1) * (P.skillDmgMul || 1) * ((typeof v56ElemSkillMul === 'function') ? v56ElemSkillMul(P, id) : 1) * (syn.mul || 1);
+  // v8.0.6 #119 A안 — 스킬 데미지 기본 −15% (playerDmgMul 두 번째 인자 isSkill=true)
+  const base = weaponDmgOf(P.weapon) * playerDmgMul(P, true) * ((typeof v56WeaponDmgMul === 'function') ? v56WeaponDmgMul(P.weapon.def, P) : 1) * (P.skillDmgMul || 1) * ((typeof v56ElemSkillMul === 'function') ? v56ElemSkillMul(P, id) : 1) * (syn.mul || 1);
   _v5PreviewMode = false;
   // v5.7 — 이번 스킬 시전의 속성(성상 판정용)
   G.v57CastElem = (typeof v57SkillElemOf === 'function') ? v57SkillElemOf(id) : null;
@@ -25625,7 +25646,7 @@ function shardGuideBoxHtml() {
     '<div class="sg-head">' + uiDotIcon('shard', 'inline') + '조각이 뭐예요?</div>' +
     '<div class="sg-line">같은 장비를 <b>또 줍거나 분해</b>하면 그 장비 <b>조각 +1</b>이 쌓여요!</div>' +
     '<div class="sg-line">' + uiDotIcon('shard', 'inline') + '<b>조각 = 등급 진화 전용</b> — ' + shardGuideStepsHtml() + ' · 가방에서 [등급 진화] 버튼으로!</div>' +
-    '<div class="sg-line">' + uiDotIcon('anvil', 'inline') + '<b>골드 = 레벨업(+0~+' + EQUIP_LV_MAX + ') 전용</b> — 강화 버튼은 ' + uiDotIcon('coin', 'inline') + '골드로 +1씩 올라요 (+' + EQUIP_LV_MAX + ' 최대)</div>' +
+    '<div class="sg-line">' + uiDotIcon('anvil', 'inline') + '<b>골드 = 레벨업(+0~+' + EQUIP_LV_MAX + ' · 초심연 +' + EQUIP_LV_MAX_SUPER + ') 전용</b> — 강화 버튼은 ' + uiDotIcon('coin', 'inline') + '골드로 +1씩 올라요 (+' + EQUIP_LV_MAX + ' 최대 · 초심연 +' + EQUIP_LV_MAX_SUPER + ')</div>' +
     '</div>';
 }
 function shardGuideBannerHtml() {
@@ -26276,7 +26297,7 @@ function upgradeInvestedGold() {
   }
   for (const id in equipLv) {
     if (!equipDefOfId(id)) continue;
-    const lv = clamp(Math.floor(numOr(equipLv[id], 0)), 0, EQUIP_LV_MAX);
+    const lv = clamp(Math.floor(numOr(equipLv[id], 0)), 0, equipLvMaxOf(id));   // v8.0.6 #118 — 초심연 +200
     if (typeof equipGoldPaidOf === 'function') total += equipGoldPaidOf(id);   // v5.6 조각 강화분 제외한 골드 지불분
     else for (k = 0; k < lv; k++) total += EQUIP_LV_COSTS[k] || 0;
   }
@@ -26292,7 +26313,7 @@ function upgradeInvestedBreakdown() {
   let eqLv = 0;
   for (const id in equipLv) {
     if (!equipDefOfId(id)) continue;
-    const lv = clamp(Math.floor(numOr(equipLv[id], 0)), 0, EQUIP_LV_MAX);
+    const lv = clamp(Math.floor(numOr(equipLv[id], 0)), 0, equipLvMaxOf(id));   // v8.0.6 #118 — 초심연 +200
     eqLv += lv;
     if (typeof equipGoldPaidOf === 'function') equipGold += equipGoldPaidOf(id);
     else for (k = 0; k < lv; k++) equipGold += EQUIP_LV_COSTS[k] || 0;
@@ -26304,7 +26325,7 @@ function upgradeInvestedBreakdown() {
 function resetProgressCounts() {
   let metaLv = 0, eqLv = 0, tiers = 0, shardKinds = 0, shardSum = 0;
   for (let i = 0; i < UPGRADE_DEFS.length; i++) metaLv += clamp(Math.floor(numOr(meta[UPGRADE_DEFS[i].key], 0)), 0, UPGRADE_DEFS[i].max);
-  for (const id in equipLv) { if (equipDefOfId(id)) eqLv += clamp(Math.floor(numOr(equipLv[id], 0)), 0, EQUIP_LV_MAX); }
+  for (const id in equipLv) { if (equipDefOfId(id)) eqLv += clamp(Math.floor(numOr(equipLv[id], 0)), 0, equipLvMaxOf(id)); }
   for (const id in equipTier) {
     if (!equipDefOfId(id)) continue;
     const p = getEquipPromo(id);
@@ -26623,7 +26644,7 @@ function itemCardHtml(item, cur, opts) {
   const promo = getEquipPromo(def.id);
   const tier = getEquipTier(def.id);
   const dup = !!(cur && cur.def && cur.def.id === def.id);
-  const mergeMaxed = elv >= EQUIP_LV_MAX;   // v6.2 — 합성은 +100 에서 멈춤 (등급 진화는 🧩조각 전용)
+  const mergeMaxed = elv >= equipLvMaxOf(def.id);   // v6.2 — 합성은 상한(보통 +100 · 초심연 +200)에서 멈춤 (등급 진화는 🧩조각 전용)  // v8.0.6 #118
   const nextPromo = false;
   let html = '<div class="item-card' + mk + (opts.done ? ' done' : '') + (opts.compact ? ' compact' : '') + '" style="' + rarityStyle(rcKey) + '">';
   // v3.3 — [희귀 +3] · 조각 4/9 배지로 승급/강화 상태를 명확하게 (문구 정리)
@@ -26639,9 +26660,9 @@ function itemCardHtml(item, cur, opts) {
     html += '<div class="ic-merge-hint">✨ 같은 장비! 합성하여 +1 레벨업' +
       '<span class="mh-sub">' + itemDotIcon(def.id, 'inline') + ' ' + def.name + ' +' + elv + ' → +' + (nextPromo ? 0 : elv + 1) + ' · 골드 0원' + (nextPromo ? ' · 등급 승급!' : '') + '</span></div>';
     html += '<div class="ic-rows">' + equipUpgradeRows(item, elv) + '</div>';
-    if (nextPromo) html += '<div class="ic-next-promo">🎉 +' + EQUIP_LV_MAX + ' 달성 시 [' + RARITY[RARITY_CHAIN[tier]].name + '] → [' + RARITY[RARITY_CHAIN[tier + 1]].name + '] 등급 승급!</div>';
+    if (nextPromo) html += '<div class="ic-next-promo">🎉 +' + equipLvMaxOf(def.id) + ' 달성 시 [' + RARITY[RARITY_CHAIN[tier]].name + '] → [' + RARITY[RARITY_CHAIN[tier + 1]].name + '] 등급 승급!</div>';
   } else {
-    if (dup && mergeMaxed) html += '<div class="ic-next-promo">✨ 이미 최고 등급·최대 강화 (+' + EQUIP_LV_MAX + ' · ' + rc.name + ') — 분해만 가능해요</div>';
+    if (dup && mergeMaxed) html += '<div class="ic-next-promo">✨ 이미 최고 등급·최대 강화 (+' + equipLvMaxOf(def.id) + ' · ' + rc.name + ') — 분해만 가능해요</div>';
     html += '<div class="ic-rows">' + itemCompareRows(cur, item) + '</div>';
   }
   html += item.kind === 'weapon' ? weaponSkillHtml(item) : (item.kind === 'armor' ? armorPassiveHtml(item) : ringPassiveHtml(item));
@@ -26704,7 +26725,7 @@ function showPromoteBanner(promo, def, fromShard, info) {
     '<div class="pb-chain"><span class="pb-from" style="color:' + promo.from.color + '">[' + promo.from.name + ']</span>' +
     '<span class="pb-arrow"> → </span><span class="pb-to" style="color:' + promo.to.color + '">[' + promo.to.name + ']</span></div>' +
     (effect ? '<div class="pb-unlock">✦ 해금: ' + escapeHtml(effect) + '</div>' : '') +
-    '<div class="pb-item">' + (fromShard ? (promo.tier >= EQUIP_TIER_MAX ? '최고 등급 [' + RARITY[RARITY_CHAIN[EQUIP_TIER_MAX]].name + '] 달성! · 강화 레벨 그대로 최대 +' + EQUIP_LV_MAX + '까지!' : '다음 [' + RARITY[RARITY_CHAIN[promo.tier + 1]].name + ']까지 조각 ' + SHARD_REQ[promo.tier + 1] + '개 누적 · 강화 레벨 그대로 최대 +' + EQUIP_LV_MAX + '까지!') : '강화 레벨 그대로 최대 +' + EQUIP_LV_MAX + '까지!') + '</div>' +
+    '<div class="pb-item">' + (fromShard ? (promo.tier >= EQUIP_TIER_MAX ? '최고 등급 [' + RARITY[RARITY_CHAIN[EQUIP_TIER_MAX]].name + '] 달성! · 강화 레벨 그대로 최대 +' + EQUIP_LV_MAX_SUPER + '까지!' : '다음 [' + RARITY[RARITY_CHAIN[promo.tier + 1]].name + ']까지 조각 ' + SHARD_REQ[promo.tier + 1] + '개 누적 · 강화 레벨 그대로 최대 +' + ((promo.tier + 1) >= 8 ? EQUIP_LV_MAX_SUPER : EQUIP_LV_MAX) + '까지!') : '강화 레벨 그대로 최대 +' + EQUIP_LV_MAX + '까지!') + '</div>' +
     '<div class="pb-sparks">' + sparks + '</div>';
   el.className = 'promote-banner' + mk;
   el.hidden = false;
@@ -27377,7 +27398,7 @@ function euNum(v) { return Math.round(v * 100) / 100; }
 // v3.4 — 다음 강화(+1 또는 승급) 전/후 대표 수치 (강화 카드 상단 “공격력 18 → 21”)
 function equipUpgradeNext(item, lv) {
   const def = item.def, tier = getEquipTier(def.id), promo = getEquipPromo(def.id);
-  const maxed = lv >= EQUIP_LV_MAX;   // v6.2 — 골드 강화 한도 +100 (등급 진화는 🧩조각 전용 · 레벨을 초기화하지 않음)
+  const maxed = lv >= equipLvMaxOf(def.id);   // v6.2 — 골드 강화 한도 (v8.0.6 #118 — 초심연 +200) (등급 진화는 🧩조각 전용 · 레벨을 초기화하지 않음)
   const needPromote = false;
   if (maxed) return { maxed: true, needPromote: false, label: '', from: '', to: '', unit: '' };
   if (def.kind === 'weapon') {
@@ -27411,18 +27432,19 @@ function upgradeSlotHtml(slot, item) {
   const def = item.def, rc = equipRarityOf(def.id);
   const mk = equipTierCls(rc.key);
   const lv = getEquipLv(def.id), tier = getEquipTier(def.id), promo = getEquipPromo(def.id);
-  const maxed = lv >= EQUIP_LV_MAX;   // v6.2 — 골드 강화는 +100 까지
+  const lvMax = equipLvMaxOf(def.id);   // v8.0.6 #118 — 일반~심연 +100 · 초심연(8) +200
+  const maxed = lv >= lvMax;   // v6.2 — 골드 강화는 상한까지
   const needPromote = false;
-  const cost = equipLvCost(lv);
+  const cost = equipLvCost(lv, lvMax);
   const can = !maxed && meta.wallet >= cost;
-  const pct = Math.round(clamp(lv / EQUIP_LV_MAX * 100, 0, 100));
-  const remain = EQUIP_LV_MAX - lv;
+  const pct = Math.round(clamp(lv / lvMax * 100, 0, 100));
+  const remain = lvMax - lv;
   let progTxt, progMk = '';
   if (tier >= EQUIP_TIER_MAX) {
-    progTxt = lv + ' / ' + EQUIP_LV_MAX + ' · 최고 등급 [' + rc.name + ']' + (maxed ? ' MAX!' : '');
+    progTxt = lv + ' / ' + lvMax + ' · 최고 등급 [' + rc.name + ']' + (maxed ? ' MAX!' : '');
     progMk = ' mythic';
   } else {
-    progTxt = lv + ' / ' + EQUIP_LV_MAX + ' · 등급 진화는 🧩조각으로' + (maxed ? ' · +' + EQUIP_LV_MAX + ' MAX!' : '');
+    progTxt = lv + ' / ' + lvMax + ' · 등급 진화는 🧩조각으로' + (maxed ? ' · +' + lvMax + ' MAX!' : '');
   }
   const sp = shardProgress(def.id);
   const spPct = Math.round(clamp(sp.cur / Math.max(1, sp.need) * 100, 0, 100));
@@ -27440,7 +27462,7 @@ function upgradeSlotHtml(slot, item) {
         '<span class="eu-badge' + mk + '">' + equipBadgeText(def.id) + '</span>' +
         '<span class="eu-rar sr-only">' + rc.name + (promo > 0 ? ' ★' + promo : '') + '</span></div>';
   if (nx.maxed) {
-    html += '<div class="eu-next-row"><span class="nv-label">상태</span><span class="nv-to">최대 강화 달성 · ' + rc.name + ' +' + EQUIP_LV_MAX + '</span></div>';
+    html += '<div class="eu-next-row"><span class="nv-label">상태</span><span class="nv-to">최대 강화 달성 · ' + rc.name + ' +' + lvMax + '</span></div>';
   } else {
     html += '<div class="eu-next-row"><span class="nv-label">' + (needPromote ? '다음 승급' : '다음 강화') + '</span>' +
       '<span class="nv-from">' + nx.label + ' ' + nx.from + nx.unit + '</span><span class="nv-arrow">→</span>' +
@@ -27449,7 +27471,7 @@ function upgradeSlotHtml(slot, item) {
   html += '<div class="eu-rows">' + equipUpgradeRows(item, lv) + '</div>';
   html += '</div></div>';
   if (maxed && tier < EQUIP_TIER_MAX) {
-    html += '<div class="eu-promo-next">' + uiDotIcon('newstar', 'inline') + '+' + EQUIP_LV_MAX + ' 최대 강화 달성 — 등급 진화는 🧩조각으로!</div>';
+    html += '<div class="eu-promo-next">' + uiDotIcon('newstar', 'inline') + '+' + lvMax + ' 최대 강화 달성 — 등급 진화는 🧩조각으로!</div>';
   }
   html += '<div class="eu-bars">';
   html += '<div class="eu-promo"><span class="eu-bar-tag">강화</span><div class="eu-bar' + progMk + '"><i style="width:' + pct + '%"></i></div><span class="eu-promo-txt">' + progTxt + '</span></div>';
@@ -27463,10 +27485,10 @@ function upgradeSlotHtml(slot, item) {
   }
   html += '<div class="eu-pass">' + escapeHtml((def.kind === 'armor' && typeof armorDescOf === 'function' ? armorDescOf(def) : def.desc) || (def.skill ? ((typeof v72WeaponSkillName === 'function') ? v72WeaponSkillName(def) : def.skill.name) : '')) + '</div>';   // v7.2 [M4]
   html += '<div class="eu-card-foot"><div class="eu-cost">' +
-    (maxed ? '<b>MAX</b><span>+' + EQUIP_LV_MAX + ' 최대 강화 — 등급 진화는 🧩조각으로</span>' :
-      '<b>' + uiDotIcon('coin', 'inline') + cost + '</b><span>장착 골드로 강화 (+' + (lv + 1) + '/' + EQUIP_LV_MAX + ') · 영구 보존</span>') +
+    (maxed ? '<b>MAX</b><span>+' + lvMax + ' 최대 강화 — 등급 진화는 🧩조각으로</span>' :
+      '<b>' + uiDotIcon('coin', 'inline') + cost + '</b><span>장착 골드로 강화 (+' + (lv + 1) + '/' + lvMax + ') · 영구 보존</span>') +
     '</div><button class="btn gold eu-up-btn" data-eq-up="' + def.id + '"' + (can ? '' : ' disabled') + '>' +
-    (maxed ? 'MAX +' + EQUIP_LV_MAX + ' [' + rc.name + ']' : uiDotIcon('anvil', 'inline') + ' +' + (lv + 1) + ' 강화 · ' + uiDotIcon('coin', 'inline') + cost) + '</button></div>';
+    (maxed ? 'MAX +' + lvMax + ' [' + rc.name + ']' : uiDotIcon('anvil', 'inline') + ' +' + (lv + 1) + ' 강화 · ' + uiDotIcon('coin', 'inline') + cost) + '</button></div>';
   html += '</div></div>';
   return html;
 }
@@ -27474,9 +27496,9 @@ function equipUpgradeHtml() {
   const src = equipUpgradeItems();
   let html = '<div class="eu-head"><span class="eu-title">' + uiDotIcon('anvil', 'inline') + '장비 강화</span><span class="eu-gold">' + uiDotIcon('coin', 'inline') + meta.wallet + '</span></div>';
   html += shardGuideBoxHtml();
-  html += '<div class="eu-balance-note">등급 진화(🧩조각)는 레벨을 초기화하지 않고 계속 +' + EQUIP_LV_MAX + '까지 성장 — 최종 등급 [심연·초심연] +' + EQUIP_LV_MAX + ' 달성 시 최상급 밸런스!</div>';
+  html += '<div class="eu-balance-note">등급 진화(🧩조각)는 레벨을 초기화하지 않고 계속 +' + EQUIP_LV_MAX + ' (초심연 +' + EQUIP_LV_MAX_SUPER + ')까지 성장 — 최종 등급 [초심연] +' + EQUIP_LV_MAX_SUPER + ' 달성 시 최상급 밸런스!</div>';
   html += '<div class="eu-slots">' + upgradeSlotHtml('weapon', src.items.weapon) + upgradeSlotHtml('armor', src.items.armor) + upgradeSlotHtml('ring', src.items.ring) + '</div>';
-  html += '<div class="eu-note">' + (src.owner === 'none' ? '던전에서 장비를 장착하면 골드로 강화할 수 있어요 (최대 +' + EQUIP_LV_MAX + ' · 골드 강화는 레벨업 전용)' : '강화 레벨은 영구 보존 · 같은 장비를 다시 주우면 공짜 합성 +1 · 등급 진화는 🧩조각 전용 (신화·초신화·심연·초심연까지)!') + '</div>';
+  html += '<div class="eu-note">' + (src.owner === 'none' ? '던전에서 장비를 장착하면 골드로 강화할 수 있어요 (최대 +' + EQUIP_LV_MAX + ' · 초심연 +' + EQUIP_LV_MAX_SUPER + ' · 골드 강화는 레벨업 전용)' : '강화 레벨은 영구 보존 · 같은 장비를 다시 주우면 공짜 합성 +1 · 등급 진화는 🧩조각 전용 (신화·초신화·심연·초심연까지)!') + '</div>';
   return html;
 }
 function paintEquipIconCanvases(root) {
@@ -27696,6 +27718,28 @@ function applyTitleEquipToPlayer(P) {
   titleEquip = { weapon: null, armor: null, ring: null };
 }
 function clearTitleEquip() { titleEquip = { weapon: null, armor: null, ring: null }; }
+// v8.0.6 감사 🟡-2 — 가방에서 바꿔 끼울 때 장비 드롭 층수(lvl) 보존용 런타임 기억 (저장 키 아님)
+const bagGearLvlMemo = {};
+function bagGearLvlFor(kind, defId, P) {
+  let lv = 1;
+  if (typeof v7101GearLvlFor === 'function') {
+    try { const n = Math.floor(numOr(v7101GearLvlFor(kind, defId, { player: P || null }), 1)); if (n >= 1) lv = Math.max(lv, n); } catch (e) { /* ignore */ }
+  }
+  const mk = kind + ':' + defId;
+  if (bagGearLvlMemo[mk]) lv = Math.max(lv, bagGearLvlMemo[mk]);
+  return lv;
+}
+// v8.0.6 감사 🟡-2 — 장착 중인 무기의 실제 weaponDmgOf (HUD·타격과 같은 값)
+function bagEquippedWeaponDmg(def) {
+  const id = def.id;
+  if (typeof G !== 'undefined' && G && G.player && G.player.weapon && G.player.weapon.def && G.player.weapon.def.id === id) return weaponDmgOf(G.player.weapon);
+  const saved = sanitizeSave(loadRunData());
+  if (saved && saved.weapon && saved.weapon.id === id) return weaponDmgOf(makeItem('weapon', id, saved.weapon.lvl));
+  const cp = (typeof loadLastFloorCheckpoint === 'function') ? loadLastFloorCheckpoint() : null;
+  if (cp && cp.weapon && cp.weapon.id === id) return weaponDmgOf(makeItem('weapon', id, cp.weapon.lvl));
+  const tlv = (typeof v7101GearLvlFor === 'function') ? v7101GearLvlFor('weapon', id, { player: null }) : 1;   // 타이틀 가방 장착
+  return weaponDmgOf(makeItem('weapon', id, tlv));
+}
 // 저장 스냅샷(pd_run_save · pd_last_floor)의 해당 슬롯만 교체 — 없는 키는 만들지 않는다
 function bagPatchSnapshots(kind, defId) {
   let touched = false;
@@ -27703,14 +27747,14 @@ function bagPatchSnapshots(kind, defId) {
   if (raw) {
     const cur = sanitizeSave(raw);
     if (cur) {
-      cur[kind] = { id: defId, lvl: cur.floor };
+      cur[kind] = { id: defId, lvl: Math.max(cur.floor, bagGearLvlFor(kind, defId, null)) };   // v8.0.6 감사 🟡-2 — lvl 보존
       const s = sanitizeSave(cur);
       if (s && saveRunData(s)) touched = true;
     }
   }
   const cp = (typeof loadLastFloorCheckpoint === 'function') ? loadLastFloorCheckpoint() : null;
   if (cp) {
-    cp[kind] = { id: defId, lvl: cp.floor };
+    cp[kind] = { id: defId, lvl: Math.max(cp.floor, bagGearLvlFor(kind, defId, null)) };   // v8.0.6 감사 🟡-2 — lvl 보존
     const s2 = sanitizeSave(cp);
     if (s2 && saveLastFloorCheckpoint(s2)) touched = true;
   }
@@ -27732,7 +27776,10 @@ function bagEquipItem(defId) {
   let v60SyncMsg = '';
   if (st.source === 'run' && G.player) {
     const P = G.player;
-    const item = makeItem(kind, defId, fl);
+    // v8.0.6 감사 🟡-2 — 교체 전 장착 장비의 lvl 을 기억해 두고, 새 장비는 기존 계승/장착 lvl 을 유지 (NG+ 계승 lvl 500 → 1 리셋 금지)
+    const prevEq = P[kind];
+    if (prevEq && prevEq.def) { const pk = kind + ':' + prevEq.def.id; bagGearLvlMemo[pk] = Math.max(bagGearLvlMemo[pk] || 1, Math.floor(numOr(prevEq.lvl, 1))); }
+    const item = makeItem(kind, defId, Math.max(fl, bagGearLvlFor(kind, defId, P)));
     const prevSkill = (typeof getEquippedSkillId === 'function') ? getEquippedSkillId() : null;
     if (kind === 'weapon') { P.weapon = item; if (typeof updateSkillButton === 'function') updateSkillButton(); }
     else if (kind === 'armor') P.armor = item;
@@ -27767,15 +27814,24 @@ function bagEquipItem(defId) {
   return true;
 }
 // 실스탯 한 줄 (가방 상세 시트)
-function bagStatLineHtml(def, owned, fl) {
+function bagStatLineHtml(def, owned, fl, eqOn) {
   const lv = getEquipLv(def.id);
+  const isEq = (eqOn === undefined) ? (bagEquipState()[def.kind] === def.id) : !!eqOn;
+  // v8.0.6 감사 🟡-2 — 장착 중 무기는 실제 weaponDmgOf(HUD·타격) · 미장착은 「장착 시 공격력 N」으로 분리
+  const wDmgHtml = function () {
+    if (owned && isEq) return '공격력 <b>' + bagEquippedWeaponDmg(def) + '</b>';
+    if (owned) {
+      const planLvl = Math.max(1, fl || 1, bagGearLvlFor('weapon', def.id, null));
+      return '장착 시 공격력 <b>' + weaponDmgAt(makeItem('weapon', def.id, planLvl), lv) + '</b>';
+    }
+    return '장착 시 공격력 <b>' + Math.max(1, Math.round(def.dmg * atkScale(fl))) + '</b>';
+  };
   // v5.7 — 히든 아이템: 실스탯 + 이득(금색)·대가(빨강) 한눈에
   if (def.hidden) {
     const hx = def.hx || {};
     let base = '';
     if (def.kind === 'weapon') {
-      const dmg = owned ? weaponDmgAt(makeItem('weapon', def.id, fl), lv) : Math.max(1, Math.round(def.dmg * atkScale(fl)));
-      base = '공격력 <b>' + dmg + '</b> · ' + (def.ranged ? ('사거리 ' + def.boltRange + ' · 원거리') : ('사거리 ' + def.range + ' · ' + def.arc + '°')) + ' · 쿨 ' + def.cd + '초';
+      base = wDmgHtml() + ' · ' + (def.ranged ? ('사거리 ' + def.boltRange + ' · 원거리') : ('사거리 ' + def.range + ' · ' + def.arc + '°')) + ' · 쿨 ' + def.cd + '초';
     } else if (def.kind === 'armor') {
       const a = armorStatsOf(def, lv);
       base = '최대 체력 <b>' + (a.hp > 0 ? '+' + a.hp : '0') + '</b>' + (!def.noHp ? (' · 받는 피해 감소 <b>' + Math.round(a.def * 100) + '%</b>') : (a.hp > 0 ? '' : ' · 체력 증가 없음'));   // v7.4 [#80] 망토 계열 소량 체력 표기
@@ -27790,10 +27846,9 @@ function bagStatLineHtml(def, owned, fl) {
     return lines.join('<br>');
   }
   if (def.kind === 'weapon') {
-    const dmg = owned ? weaponDmgAt(makeItem('weapon', def.id, fl), lv) : Math.max(1, Math.round(def.dmg * atkScale(fl)));
     const rng = def.ranged ? def.boltRange : def.range;
     const cls = weaponClassOf(def);
-    return '공격력 <b>' + dmg + '</b> · 사거리 ' + rng + ' · 쿨 ' + def.cd + '초 · ' + (def.ranged ? '원거리' : '근접') + (def.arc ? (' · ' + def.arc + '°') : '') + '<br><span style="color:#c9bff0">' + escapeHtml((WEAPON_CLASS_MUL[cls] || {}).label || '') + '</span>';
+    return wDmgHtml() + ' · 사거리 ' + rng + ' · 쿨 ' + def.cd + '초 · ' + (def.ranged ? '원거리' : '근접') + (def.arc ? (' · ' + def.arc + '°') : '') + '<br><span style="color:#c9bff0">' + escapeHtml((WEAPON_CLASS_MUL[cls] || {}).label || '') + '</span>';
   }
   if (def.kind === 'armor') {
     const a = armorStatsOf(def, lv);
@@ -27902,7 +27957,8 @@ function bagSheetHtml(def, st) {
   const sp = shardProgress(id);
   const ex = shardExcessOf(id);
   const fl = Math.max(1, st.floor || 1);
-  const maxed = (lv >= EQUIP_LV_MAX);   // v6.2 — 골드 강화 한도 +100
+  const lvMax = equipLvMaxOf(id);   // v8.0.6 #118 — 일반~심연 +100 · 초심연(8) +200
+  const maxed = (lv >= lvMax);   // v6.2 — 골드 강화 한도 (등급별)
   const rcCol = owned ? rcCur.color : '#4a3c8a';
   let h = '<div class="bag-sheet-head">';
   h += '<div class="bag-sheet-ico' + (owned ? '' : ' locked') + '" style="--rc:' + rcCol + '">' + itemDotIcon(id) + '</div>';
@@ -27943,7 +27999,7 @@ function bagSheetHtml(def, st) {
     }
   }
   // 실스탯 + 고유 효과
-  h += '<div class="bag-sheet-stat">' + bagStatLineHtml(def, owned, fl) + '</div>';
+  h += '<div class="bag-sheet-stat">' + bagStatLineHtml(def, owned, fl, eqOn) + '</div>';
   // v7.0 [#67] 강화·승급 2축 안내 — 복잡한 공식 대신 「강화 +5% · 승급 ×1.30+효과」 한눈에
   if (!def.hidden && typeof v70EquipGrowGuideHtml === 'function') h += '<div class="bag-sheet-grow">' + escapeHtml(v70EquipGrowGuideHtml(def)) + '</div>';
   if (def.hidden) {
@@ -27978,10 +28034,10 @@ function bagSheetHtml(def, st) {
     if (eqOn) h += '<button class="btn small" data-bag-act="equip" data-bag-id="' + id + '" disabled>장착 중 ✓</button>';
     else h += '<button class="btn small blue" data-bag-act="equip" data-bag-id="' + id + '">장착</button>';
     // v5.9 [N25] 골드 강화(+0~+20 전용) — +20 에서도 자동 진화 없음
-    if (lv >= EQUIP_LV_MAX) {
-      h += '<button class="btn small wide2" disabled>' + uiDotIcon('anvil', 'inline') + ' 강화 +' + EQUIP_LV_MAX + ' MAX 달성' + (def.hidden ? '' : ' — 등급 진화는 🧩조각으로') + '</button>';
+    if (lv >= lvMax) {
+      h += '<button class="btn small wide2" disabled>' + uiDotIcon('anvil', 'inline') + ' 강화 +' + lvMax + ' MAX 달성' + (def.hidden ? '' : ' — 등급 진화는 🧩조각으로') + '</button>';
     } else {
-      const gc = equipLvCost(lv);
+      const gc = equipLvCost(lv, lvMax);
       const canG = meta.wallet >= gc;
       h += '<button class="btn small gold" data-bag-act="gold" data-bag-id="' + id + '"' + (canG ? '' : ' disabled') + '>' + uiDotIcon('anvil', 'inline') + ' 강화 +' + (lv + 1) + ' · ' + uiDotIcon('coin', 'inline') + '골드 ' + gc + '</button>';
       if (!canG) h += '<div class="bag-btn-reason wide2" style="grid-column:1 / -1">' + uiDotIcon('coin', 'inline') + ' 골드 부족 — 보유 ' + meta.wallet + ' / 필요 ' + gc + '</div>';
@@ -28070,8 +28126,9 @@ function skillTreeHasNewBadge() {
 function bagItemHasNewBadge(def) {
   if (!def || !bagIsOwned(def.id)) return false;
   const id = def.id, lv = getEquipLv(id), tier = getEquipTier(id);
-  if (def.hidden) return lv < EQUIP_LV_MAX && meta.wallet >= equipLvCost(lv);
-  if (lv < EQUIP_LV_MAX && meta.wallet >= equipLvCost(lv)) return true;      // 골드 강화 가능
+  const lvMax = equipLvMaxOf(id);   // v8.0.6 #118 — 초심연 +200
+  if (def.hidden) return lv < lvMax && meta.wallet >= equipLvCost(lv, lvMax);
+  if (lv < lvMax && meta.wallet >= equipLvCost(lv, lvMax)) return true;      // 골드 강화 가능
   if (tier < EQUIP_TIER_MAX && canEvolveEquip(id)) return true;            // v5.9 [N25] 조각 등급 진화 가능
   return false;
 }
@@ -28102,7 +28159,8 @@ function bagListCardHtml(def, st) {
   const sp = shardProgress(id);
   const ex = (typeof shardExcessOf === 'function') ? shardExcessOf(id) : 0;
   const fl = Math.max(1, st.floor || 1);
-  const maxed = (lv >= EQUIP_LV_MAX);   // v6.2 — 골드 강화 한도 +100
+  const lvMax = equipLvMaxOf(id);   // v8.0.6 #118 — 일반~심연 +100 · 초심연(8) +200
+  const maxed = (lv >= lvMax);   // v6.2 — 골드 강화 한도 (등급별)
   const rcCol = owned ? rcCur.color : '#6a6288';
   const isNew = bagItemHasNewBadge(def);
   const cls = 'bag-card' + (owned ? ' owned' : ' locked') + (eqOn ? ' equipped' : '') + (def.hidden ? ' hidden-item' : '');
@@ -28123,7 +28181,7 @@ function bagListCardHtml(def, st) {
   // v6.0 [N20·N29] 세트 태그 + 발동 중 세트 배지 (2/3)
   if (typeof v60SetTagHtml === 'function') h += v60SetTagHtml(def, v60SetStateOfBag());
   h += '</div>';
-  h += '<div class="bag-stat">' + bagStatLineHtml(def, owned, fl) + '</div>';
+  h += '<div class="bag-stat">' + bagStatLineHtml(def, owned, fl, eqOn) + '</div>';
   h += '</div></div>';
   if (def.hidden) {
     h += '<div class="bag-shard"><span class="bag-shard-txt">' + uiDotIcon('shard', 'inline') + ' 상인 전용 히든 — 조각 승급 없음 · 골드 강화 +0~+' + EQUIP_LV_MAX + '</span></div>';
@@ -28141,10 +28199,10 @@ function bagListCardHtml(def, st) {
     if (eqOn) h += '<button class="btn small bag-btn on bag-act-equip" data-bag-act="equip" data-bag-id="' + id + '" disabled>장착 중</button>';
     else h += '<button class="btn small blue bag-act-equip" data-bag-act="equip" data-bag-id="' + id + '">장착</button>';
     // v5.9 [N25] 골드 = 아이템 레벨업(+0~+20) 전용 · 조각 = 등급 진화 전용 (버튼·문구 완전 분리)
-    if (lv >= EQUIP_LV_MAX) {
-      h += '<button class="btn small" data-bag-act="gold" data-bag-id="' + id + '" disabled>' + uiDotIcon('anvil', 'inline') + '강화 +' + EQUIP_LV_MAX + ' MAX</button>';
+    if (lv >= lvMax) {
+      h += '<button class="btn small" data-bag-act="gold" data-bag-id="' + id + '" disabled>' + uiDotIcon('anvil', 'inline') + '강화 +' + lvMax + ' MAX</button>';
     } else {
-      const gc = equipLvCost(lv);
+      const gc = equipLvCost(lv, lvMax);
       const canG = meta.wallet >= gc;
       h += '<button class="btn small gold" data-bag-act="gold" data-bag-id="' + id + '"' + (canG ? '' : ' disabled') + '>' + uiDotIcon('anvil', 'inline') + '강화 +' + (lv + 1) + ' · ' + uiDotIcon('coin', 'inline') + gc + '</button>';
     }
@@ -30052,7 +30110,7 @@ function v71StatNoteHtml() {
 // =====================================================================
 const V711_GALE_DMG_PER_LV = 0.08;   // 광풍 가속 — 스킬 사용 후 3초 주는 피해 +8%/Lv (최대 +40%)
 const V711_SKILL_CD_FLOOR = 0.40;    // #93-2 스킬 쿨타임 하한 — 최종 = max(원 쿨×0.40, 원 쿨×skillCdMul×시너지) (5초 → 최소 2.0초)
-const V711_SKILLDMG_CAP = 3.0;       // #93-3 스킬 피해 배율 상한 (1 + skillDmg ≤ 3.0)
+const V711_SKILLDMG_CAP = 2.2;       // #93-3 스킬 피해 배율 상한 (1 + skillDmg ≤ 2.2) — v8.0.6 #119 A안 3.0 → 2.2
 const V711_RUN_ASPD_POT = 15;        // 런 패시브 최대 공속 잠재치 %p (aspd 5스택 + gale 5스택 × 1.5%p)
 const V711_RUN_MOVE_POT = 7.5;       // 런 패시브 최대 이속 잠재치 %p (move 5스택 × 1.5%p)
 function v711RunAspdPot() {
@@ -41223,6 +41281,22 @@ if (typeof window !== 'undefined') {
     texts: V804_TEXTS
   };
 })();
+
+/* =====================================================================
+   v8.0.6 — v8.0.5 감사 버그 7건 수리 · #118 초심연 강화 +200 · #119 A안 밸런스
+     · 감사 🔴-1 광전사의 피(w_fury) 이중 적용 + 잔존 버프 제거 (26_v56_tree.js — playerDmgMul 한 곳에서만)
+     · 감사 🟡-1 무기 희귀 「치명타 +3%p」 0.78 캡 → 0.95 통일 (40_update.js computeStats · recalcStats)
+     · 감사 🟡-2 가방 무기 교체 시 lvl 보존(v7101GearLvlFor) + 장착 중 무기는 실제 weaponDmgOf · 미장착은 「장착 시 공격력」 (60_ui.js)
+     · 감사 🟢-1 뇌광 2세트 「감전 적 +15%」 가산 → 곱연산 (×1.10 × 1.15 = ×1.265) (40_update.js hitEnemy)
+     · 감사 🟢-2 피의 갑주 카드 문구 「받는 피해 −15%」 → 실제 로직과 일치 (기본 25% · 강화 +Lv 비례 · 최대 40%) (27_v57_stage3.js · 28_v60_sets.js)
+     · 감사 🟢-3 서리 장궁 영웅 옵션 「둔화 3초」 구현 (slowOnHit 2.0 + frost_plus 1.0) (40_update.js doAttack)
+     · 감사 🟢-4 용암 사슬갑·맹독 병 장판 속성 고유 고정 (magmamail 'fire' · venomflask 'poison') (26_v56_tree.js · 40_update.js)
+     · #118 초심연(등급 8) 이상 장비 강화 상한 +100 → +200 (일반~심연 +100 유지 · 101~200 비용 곡선 완만 연장 1.8%) (20_world.js · 40_update.js · 60_ui.js)
+     · #119 A안 — 무기/평타 −10%(×0.90) · 스킬 데미지 기본 −15%(×0.85) · skillDmgMul 상한 3.0 → 2.2 (40_update.js playerDmgMul · 45_skill_v5_logic.js · 66_v71.js)
+     · 새 세이브 키 0 · 외부 요청 0
+   ===================================================================== */
+const V806_VERSION = '8.0.6';
+try { if (window.__pd) window.__pd.V806_VERSION = V806_VERSION; } catch (e) { /* ignore */ }
 
 /* =====================================================================
    v7.4 [#83] 지인 테스트 익명 로그 — Google Apps Script(구글 시트) 연결
