@@ -1910,6 +1910,33 @@
   .btn-floor2x { width:100%; min-height:38px; padding:5px 8px; font-family:inherit; font-size:11px; font-weight:800; color:#1f2a12; background:linear-gradient(180deg,#c8f6a0,#6fd06a); border:3px solid #0d2408; box-shadow: inset 0 2px 0 rgba(255,255,255,.5), 0 3px 0 #0d2408; cursor:pointer; line-height:1.3; }
   .btn-floor2x:active { transform:translateY(1px); }
 
+  /* ===== v8.0.4 (#111~#114) 6단계 초간단 온보딩 — Galmuri11 픽셀 필 + 동적 스포트라이트 ===== */
+  #v804Root { position:absolute; inset:0; z-index:900; pointer-events:none; font-family:"Galmuri11",monospace; -webkit-font-smoothing:none; }
+  #v804Root * { box-sizing:border-box; }
+  #v804Svg { position:absolute; left:0; top:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+  #v804Dim { position:absolute; left:0; top:0; right:0; bottom:0; pointer-events:none; }
+  #v804PillWrap { position:absolute; left:0; right:0; display:flex; justify-content:center; pointer-events:none; }
+  .v804-pill { position:relative; transform-origin:50% 0%; }
+  .v804-pill .p1 { background:#05030c; padding:3px; clip-path:polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 2px,calc(100% - 2px) 2px,calc(100% - 2px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 2px) calc(100% - 4px),calc(100% - 2px) calc(100% - 2px),calc(100% - 4px) calc(100% - 2px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 2px),2px calc(100% - 2px),2px calc(100% - 4px),0 calc(100% - 4px),0 4px,2px 4px,2px 2px,4px 2px); }
+  .v804-pill .p2 { background:#ffd15c; padding:2px; clip-path:polygon(3px 0,calc(100% - 3px) 0,calc(100% - 3px) 1px,calc(100% - 1px) 1px,calc(100% - 1px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 1px) calc(100% - 3px),calc(100% - 1px) calc(100% - 1px),calc(100% - 3px) calc(100% - 1px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 1px),1px calc(100% - 1px),1px calc(100% - 3px),0 calc(100% - 3px),0 3px,1px 3px,1px 1px,3px 1px); }
+  .v804-pill .p3 { background:linear-gradient(180deg,#251d4d 0%,#1a1538 46%,#120e2b 100%); display:flex; align-items:center; gap:9px; padding:8px 15px 8px 9px; }
+  .v804-badge { flex:0 0 auto; width:22px; height:22px; background:linear-gradient(180deg,#ffe58a,#ffc23c 62%,#e09a1e); color:#2a1804; font-weight:700; font-size:13px; line-height:22px; text-align:center; box-shadow:0 0 0 2px #05030c, inset 0 2px 0 rgba(255,255,255,.45), inset 0 -2px 0 rgba(120,70,0,.45); }
+  .v804-txt { display:flex; flex-direction:column; gap:3px; }
+  .v804-main { font-weight:700; font-size:14px; line-height:17px; color:#fff6dc; white-space:nowrap; text-shadow:0 2px 0 #05030c; letter-spacing:-0.2px; }
+  .v804-sub { font-weight:400; font-size:11px; line-height:13px; color:#c7bbf2; white-space:nowrap; text-shadow:0 1px 0 #05030c; }
+  .v804-pill-shadow { position:absolute; left:4px; right:4px; top:6px; bottom:-5px; background:rgba(0,0,0,.45); z-index:-1; clip-path:polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 2px,calc(100% - 2px) 2px,calc(100% - 2px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 2px) calc(100% - 4px),calc(100% - 2px) calc(100% - 2px),calc(100% - 4px) calc(100% - 2px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 2px),2px calc(100% - 2px),2px calc(100% - 4px),0 calc(100% - 4px),0 4px,2px 4px,2px 2px,4px 2px); }
+  #v804Nav { position:absolute; left:0; right:0; display:flex; justify-content:center; align-items:center; gap:8px; pointer-events:none; }
+  .v804-nb { pointer-events:auto; font-family:inherit; font-weight:700; font-size:11.5px; letter-spacing:.1px; line-height:1; color:#fff6dc; background:linear-gradient(180deg,#2f255f,#1a1438); border:2px solid #05030c; box-shadow:inset 0 0 0 1px rgba(255,209,92,.55), 0 2px 0 #05030c; min-height:36px; padding:0 12px; border-radius:0; cursor:pointer; text-shadow:0 1px 0 #05030c; touch-action:manipulation; display:inline-flex; align-items:center; justify-content:center; gap:4px; }
+  .v804-nb:active { transform:translateY(1px); }
+  .v804-nb.next { color:#2a1804; background:linear-gradient(180deg,#ffe06e,#e09a2c); border-color:#3a2204; box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 2px 0 #3a2204; text-shadow:none; }
+  .v804-nb.skip { color:#c7bbf2; }
+  @media (max-width: 374px) {
+    .v804-main { font-size:12px; line-height:15px; }
+    .v804-sub { font-size:10px; line-height:12px; }
+    .v804-pill .p3 { padding:7px 12px 7px 8px; gap:7px; }
+    .v804-badge { width:20px; height:20px; line-height:20px; font-size:12px; }
+  }
+
 </style>
 </head>
 <body>
@@ -2366,6 +2393,7 @@
       <button id="btnResume" class="btn gold block">▶ 계속하기</button>
       <button id="btnSkillPause" class="btn block">✨ 스킬트리 (골드 강화)</button>
       <button id="btnCodexPause" class="btn block">가방 (장비 강화 · 분해)</button>
+      <button id="btnV804Howto" class="btn block">❔ 조작법 (다시 보기)</button>
       <button id="btnBgmPause" class="btn block">🎵 배경음 BGM 켜짐</button>
       <button id="btnResetPause" class="btn block reset-btn" aria-label="강화 초기화">♻️ 강화 초기화 (골드 환급 / 완전 초기화)</button>
       <button id="btnQuit" class="btn block">🏳️ 런 포기하고 랭킹 보기</button>
@@ -39784,6 +39812,1005 @@ if (typeof window !== 'undefined') {
     }
   } catch (e) { /* ignore */ }
 }
+
+/* =====================================================================
+   v8.0.4 — 백로그 #111 · #112 · #113 · #114
+     신규 유저 1회성 6단계 초간단 온보딩 (pd_onboard_done) + 일시정지 [❔ 조작법 (다시 보기)]
+       STEP 1 이동 & 자동 공격 — 조이스틱 둘레 스포트라이트 + 점선 드래그 경로 + 도트 손가락
+       STEP 2 스킬 발동 (#111) — 동심 픽셀 파문 링 + 톡톡 손가락 · 1회 발동 시 자동 통과
+       STEP 3 다음 층 이동 — 열린 북쪽 문 위로 통통 튀는 황금 화살표 (문이 열리면 표시 · 통과하면 통과)
+       STEP 4 빠른 배속 (#113) — #btnSpeed 실측 getBoundingClientRect 스포트라이트 + 화살표
+       STEP 5 스킬 배우기 (#114) — 스탯 모달 #btnSkillShop 실측 rect 스포트라이트
+       STEP 6 아이템 착용법 (#114) — 가방 모달 첫 [장착] 버튼 (없으면 보유 카드/가방 목록 안전 폴백)
+     · 기존 세이브(pd_run_save·pd_last_floor·pd_bestFloor>1·pd_clear·pd_gold>0·pd_shards·pd_ng_gear 등)는 자동 미노출
+     · #f1Hint(v7.3 #78 「더블탭하면 스킬이 나가요!」 배너)는 온보딩 진행 중이거나 pd_onboard_done='1' 이면 숨김 → 중복 안내 0
+     · 일시정지 [❔ 조작법 (다시 보기)] → STEP 1~6 다시 보기 (런은 일시정지 유지 — HP·골드·층·장비 손실 0 · 끝나면 일시정지 화면 복귀)
+     · 새 세이브 키 1개(pd_onboard_done) · 외부 요청 0 · Galmuri11 내장 폰트만 사용
+   ===================================================================== */
+(function () {
+  'use strict';
+  const V804_VERSION = '8.0.4';
+  const V804_ONBOARD_KEY = 'pd_onboard_done';
+  const V804_TOTAL = 6;
+  const V804_TEXTS = {
+    1: ['드래그로 이동 · 멈추면 자동 공격!', '조금 움직이면 다음 안내로 넘어가요'],
+    2: ['스킬은 화면을 두 번 터치!', '한 번 쓰면 완료!'],
+    3: ['열린 문으로 다음 층!', '이제 자유롭게 탐험하세요'],
+    4: ['광고 1번 보면 평생 1.5배속!', '버튼을 눌러 언제든 1.0× ↔ 1.5× 전환'],
+    5: ['스킬 배우기!', '골드로 스탯 강화 · 스킬 해금'],
+    6: ['아이템 착용법!', '무기·방어구·날개 탭해서 장착']
+  };
+  const V804_C = { ink: '#05030c', gold: '#ffd15c', goldHi: '#fff2b8', goldLo: '#b97f24', cream: '#f8f2e6', shade: '#cabfa6', sub: '#c3b6f0', purple: '#8a6cff' };
+  const NS = 'http://www.w3.org/2000/svg';
+  const NZ = 'rgba(5,4,14,0)';
+
+  // 도트 손가락 (13×18 · cell 2px) — 승인 시안 overlay.js 그대로
+  const V804_HAND = [
+    '....XX.......',
+    '...XhhX......',
+    '...XhhX......',
+    '...XhhX......',
+    '...XhhX......',
+    '...XhhX......',
+    '...XhhXX.....',
+    '.XXhhhhXX....',
+    'XthhhhhhhX...',
+    'XthXhhhhhhX..',
+    'XthhhhhhhhX..',
+    '.XXhhhhhhhX..',
+    '..XhhhshhhX..',
+    '..XhhssshhX..',
+    '..XssssssX...',
+    '..XggggggX...',
+    '..XgGGGGgX...',
+    '..XXXXXXXX...'
+  ];
+  const V804_HAND_COL = { X: V804_C.ink, h: V804_C.cream, s: V804_C.shade, t: V804_C.cream, g: '#ffb52e', G: '#ffe58a' };
+  // 도트 황금 화살표 (11×15 · cell 3px) — 위쪽(기본) · rotate(180) = 아래쪽
+  const V804_ARROW = [
+    '.....X.....',
+    '....XGX....',
+    '...XGGGX...',
+    '..XGGGGGX..',
+    '.XGGGGGGGX.',
+    'XGGGWWGGGGX',
+    'XGGGWGGGGGX',
+    '.XXGGGGGXX.',
+    '...XGGGX...',
+    '...XGLGX...',
+    '...XGLGX...',
+    '...XGLGX...',
+    '...XGLGX...',
+    '...XGGGX...',
+    '...XXXXX...'
+  ];
+  const V804_ARROW_COL = { X: V804_C.ink, G: V804_C.gold, W: V804_C.goldHi, L: '#d99a2e' };
+
+  // ---------- 상태 ----------
+  const ob = {
+    active: false, mode: 'auto', step: 0, step3Wait: false,
+    step4Tapped: false, step5Clicked: false, step6Clicked: false,
+    stepT0: 0, raf: 0, p0: null, equipSig: '', targetKind: '', arming: false,
+    startedOnce: false
+  };
+  let v804S = null;       // 현재 단계 레이어 상태
+  let v804BootBound = false;
+
+  function v804Now() { return (typeof performance !== 'undefined' && performance && performance.now) ? performance.now() : Date.now(); }
+
+  // =====================================================================
+  // 1) 저장 플래그 · 기존 세이브 판정
+  // =====================================================================
+  function v804FlagDone() { try { return LS.get(V804_ONBOARD_KEY, '') === '1'; } catch (e) { return false; } }
+  function v804SetDone() { try { LS.set(V804_ONBOARD_KEY, '1'); } catch (e) { /* ignore */ } }
+
+  // 기존 플레이어(진행 중이거나 이미 진행한 세이브) 감지 — 이 경우 온보딩을 절대 자동으로 띄우지 않는다
+  function v804HasExistingSave() {
+    try {
+      if (localStorage.getItem('pd_run_save')) return true;
+      if (localStorage.getItem('pd_last_floor')) return true;
+      if (numOr(LS.get('pd_bestFloor', '0'), 0) > 1) return true;
+      if (numOr(LS.get('pd_bestKills', '0'), 0) > 0) return true;
+      const clr = LS.get('pd_clear', ''); if (clr && clr !== '{}' && clr !== 'null') return true;
+      if (numOr(LS.get('pd_gold', '0'), 0) > 0) return true;
+      if (localStorage.getItem('pd_ng_gear')) return true;
+      const sh = LS.get('pd_shards', ''); if (sh) { const o = JSON.parse(sh); if (o && typeof o === 'object') { for (const k in o) { if (numOr(o[k], 0) >= 1) return true; } } }
+      if (numOr(LS.get('pd_meta_hp', '0'), 0) > 0 || numOr(LS.get('pd_meta_atk', '0'), 0) > 0 || numOr(LS.get('pd_meta_gold', '0'), 0) > 0) return true;
+      if (localStorage.getItem('pd_equip_gold_paid')) { const ep = JSON.parse(localStorage.getItem('pd_equip_gold_paid') || '{}'); if (ep && typeof ep === 'object') { for (const k in ep) { if (numOr(ep[k], 0) > 0) return true; } } }
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+  function v804Suppressed() { return v804FlagDone() || ob.active || ob.arming; }
+
+  // =====================================================================
+  // 2) DOM / SVG 헬퍼
+  // =====================================================================
+  function v804SvgEl(tag, attrs) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+  function v804GridRects(rows, colmap, cell, ox, oy, parent) {
+    const g = v804SvgEl('g', {});
+    for (let y = 0; y < rows.length; y++) {
+      const row = rows[y];
+      for (let x = 0; x < row.length; x++) {
+        const col = colmap[row[x]];
+        if (!col) continue;
+        g.appendChild(v804SvgEl('rect', { x: ox + x * cell, y: oy + y * cell, width: cell, height: cell, fill: col }));
+      }
+    }
+    parent.appendChild(g);
+    return g;
+  }
+  function v804CirclePts(n) {
+    const pts = [], seen = {};
+    function add(a, b) { const k = a + ',' + b; if (!seen[k]) { seen[k] = 1; pts.push([a, b]); } }
+    let x = n, y = 0, err = 1 - n;
+    while (x >= y) {
+      add(x, y); add(y, x); add(-y, x); add(-x, y); add(-x, -y); add(-y, -x); add(y, -x); add(x, -y);
+      y++;
+      if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
+    }
+    pts.sort(function (a, b) { return Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]); });
+    return pts;
+  }
+  function v804PixelRing(parent, cx, cy, radiusCss, cell, color, opts) {
+    opts = opts || {};
+    const n = Math.max(2, Math.round(radiusCss / cell));
+    const pts = v804CirclePts(n);
+    const g = v804SvgEl('g', {});
+    const dashEvery = opts.dash || 0;
+    for (let i = 0; i < pts.length; i++) {
+      if (dashEvery && (i % dashEvery) === 0) continue;
+      g.appendChild(v804SvgEl('rect', { x: cx + pts[i][0] * cell - cell / 2, y: cy + pts[i][1] * cell - cell / 2, width: cell, height: cell, fill: color }));
+    }
+    if (opts.opacity !== undefined) g.setAttribute('opacity', opts.opacity);
+    parent.appendChild(g);
+    return g;
+  }
+  function v804PixelRectRing(parent, rx, ry, rw, rh, cell, color, opts) {
+    opts = opts || {};
+    const g = v804SvgEl('g', {});
+    const pts = [];
+    for (let x = rx; x < rx + rw; x += cell) { pts.push([x, ry]); pts.push([x, ry + rh - cell]); }
+    for (let y = ry; y < ry + rh; y += cell) { pts.push([rx, y]); pts.push([rx + rw - cell, y]); }
+    const seen = {};
+    for (let i = 0; i < pts.length; i++) {
+      const k = pts[i][0] + ',' + pts[i][1];
+      if (seen[k]) continue; seen[k] = 1;
+      if (opts.dash && (i % opts.dash) === 0) continue;
+      g.appendChild(v804SvgEl('rect', { x: pts[i][0], y: pts[i][1], width: cell, height: cell, fill: color }));
+    }
+    if (opts.opacity !== undefined) g.setAttribute('opacity', opts.opacity);
+    parent.appendChild(g);
+    return g;
+  }
+  function v804Qbez(p0, p1, p2, t) {
+    const u = 1 - t;
+    return [u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]];
+  }
+  function v804MakeArrow(svg) {
+    const wrap = v804SvgEl('g', {});
+    const glow = v804SvgEl('ellipse', { cx: 0, cy: 2, rx: 24, ry: 26, fill: 'rgba(255,209,92,0.13)' });
+    wrap.appendChild(glow);
+    const sh = v804SvgEl('g', {}); v804GridRects(V804_ARROW, { X: 'rgba(0,0,0,0.5)' }, 3, 0, 3, sh); wrap.appendChild(sh);
+    const ag = v804SvgEl('g', {}); v804GridRects(V804_ARROW, V804_ARROW_COL, 3, 0, 0, ag); wrap.appendChild(ag);
+    svg.appendChild(wrap);
+    return { wrap: wrap, glow: glow };
+  }
+  function v804AppRect() {
+    const a = document.getElementById('app');
+    if (!a) return { left: 0, top: 0, width: (typeof innerWidth === 'number' ? innerWidth : 390), height: (typeof innerHeight === 'number' ? innerHeight : 844) };
+    return a.getBoundingClientRect();
+  }
+  function v804RectOfEl(el, appR) {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (!(r.width > 1 && r.height > 1)) return null;
+    return { x: Math.round(r.left - appR.left), y: Math.round(r.top - appR.top), w: Math.round(r.width), h: Math.round(r.height) };
+  }
+  function v804RectOfId(id, appR) { return v804RectOfEl(document.getElementById(id), appR); }
+  // 스크롤 컨테이너 안에서 요소가 보이도록 가운데 정렬(이미 보이면 유지)
+  function v804EnsureVisible(el, scroller) {
+    if (!el || !scroller) return false;
+    const er = el.getBoundingClientRect(), sr = scroller.getBoundingClientRect();
+    if (er.width < 2 || er.height < 2) return false;
+    if (er.top >= sr.top + 6 && er.bottom <= sr.bottom - 6) return true;
+    scroller.scrollTop += (er.top - sr.top) - Math.max(8, (sr.height - er.height) / 2);
+    return false;
+  }
+  // 방 좌표 → 화면 CSS px (#app 기준, 렌더 카메라 transform 과 동일)
+  function v804WorldToScreen(wx, wy, appR) {
+    const vw = (typeof VW === 'number' && VW > 0) ? VW : 480;
+    const vh = (typeof VH === 'number' && VH > 0) ? VH : 800;
+    const sc = ((appR ? appR.width : v804AppRect().width) / vw);
+    const camX = Math.round(G.cam.x - vw / 2 - (G.cam.sx || 0));
+    const camY = Math.round(G.cam.y - vh / 2 - (G.cam.sy || 0));
+    return { x: (wx - camX) * sc, y: (wy - camY) * sc, sc: sc };
+  }
+
+  // =====================================================================
+  // 3) 게임 상태 판정
+  // =====================================================================
+  function v804OtherOverlayOpen(allow) {
+    try {
+      if (typeof OVERLAYS !== 'undefined' && OVERLAYS && OVERLAYS.length) {
+        for (let i = 0; i < OVERLAYS.length; i++) {
+          const id = OVERLAYS[i];
+          if (allow && allow.indexOf(id) >= 0) continue;
+          const el = document.getElementById(id);
+          if (el && !el.hidden) return id;
+        }
+      }
+      const extra = ['speedUnlockScreen', 'storeScreen', 'mockAdOverlay', 'mockPayOverlay', 'heartEmptyScreen', 'splashScreen'];
+      for (let i = 0; i < extra.length; i++) {
+        const e2 = document.getElementById(extra[i]);
+        if (e2 && !e2.hidden && !(allow && allow.indexOf(extra[i]) >= 0)) return extra[i];
+      }
+    } catch (e) { /* ignore */ }
+    return '';
+  }
+  function v804SpeedModalOpen() {
+    try {
+      const ids = ['speedUnlockScreen', 'mockAdOverlay', 'storeScreen', 'mockPayOverlay', 'pauseScreen'];
+      for (let i = 0; i < ids.length; i++) { const el = document.getElementById(ids[i]); if (el && !el.hidden) return true; }
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+  function v804DoorIsOpen() {
+    try {
+      if (!G.player || !G.floorCleared) return false;
+      const room = G.rooms && G.rooms[G.cur]; if (!room || !room.cleared) return false;
+      const d = roomDoorInDir(room, 'N'); if (!d || d.locked) return false;
+      return true;
+    } catch (e) { return false; }
+  }
+  function v804EquipSig() {
+    try {
+      const P = G.player; if (!P) return '';
+      return [(P.weapon ? P.weapon.def.id + ':' + P.weapon.lvl : ''), (P.armor ? P.armor.def.id + ':' + P.armor.lvl : ''), (P.ring ? P.ring.def.id + ':' + P.ring.lvl : '')].join('|');
+    } catch (e) { return ''; }
+  }
+  function v804Eligible() {
+    if (!ob.active) return false;
+    if (!G.player) return false;
+    const st = ob.step;
+    if (st === 5) {
+      const ss = document.getElementById('shopScreen');
+      if (!ss || ss.hidden) return false;
+      return !v804OtherOverlayOpen(['shopScreen']);
+    }
+    if (st === 6) {
+      const cs = document.getElementById('codexScreen');
+      if (!cs || cs.hidden) return false;
+      return !v804OtherOverlayOpen(['codexScreen']);
+    }
+    // 1 · 2 · 3 · 4 — 게임 화면 위 (자동: playing / 다시보기: 일시정지 유지)
+    const live = (G.state === 'playing') || (ob.mode === 'replay' && G.state === 'paused');
+    if (!live) return false;
+    if (v804OtherOverlayOpen(null)) return false;
+    if (st === 3) {
+      if (ob.step3Wait) return false;
+      if (G.state === 'playing' && !v804DoorIsOpen()) return false;
+    }
+    return true;
+  }
+
+  // =====================================================================
+  // 4) 레이어 구성
+  // =====================================================================
+  function v804EnsureRoot() {
+    let root = document.getElementById('v804Root');
+    if (root) return root;
+    const app = document.getElementById('app') || document.body;
+    root = document.createElement('div'); root.id = 'v804Root';
+    app.appendChild(root);
+    return root;
+  }
+  function v804RemoveLayer() {
+    const root = document.getElementById('v804Root');
+    if (root && root.parentNode) root.parentNode.removeChild(root);
+    v804S = null;
+  }
+  function v804PillPop(S, t, t0, dur) {
+    dur = dur || 0.16;
+    if (t < t0) { S.pill.style.opacity = '0'; return; }
+    const k = Math.min(1, (t - t0) / dur);
+    S.pill.style.opacity = '1';
+    const s = 0.92 + 0.08 * (1 - Math.pow(1 - k, 3));
+    S.pill.style.transform = 'scale(' + s.toFixed(3) + ')';
+  }
+  function v804SetVb(S, W, H) {
+    if (S.vbW === W && S.vbH === H) return;
+    S.vbW = W; S.vbH = H;
+    S.svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  }
+  function v804MeasurePill(S) {
+    if (!S.pillH) {
+      const h = S.pill.offsetHeight;
+      S.pillH = h > 10 ? h : 52;
+    }
+  }
+  function v804PlacePill(S, top, W, H) {
+    v804MeasurePill(S);
+    const blockH = S.pillH + 6 + 36;
+    let t = Math.round(top);
+    if (t + blockH > H - 6) t = H - 6 - blockH;
+    if (t < 6) t = 6;
+    S.pillWrap.style.top = t + 'px';
+    S.nav.style.top = (t + S.pillH + 6) + 'px';
+  }
+  function v804PlacePillForTarget(S, tgt, W, H) {
+    v804MeasurePill(S);
+    const blockH = S.pillH + 6 + 36;
+    let top = tgt.y + tgt.h + 12;
+    if (top + blockH > H - 6) top = tgt.y - 12 - blockH;
+    if (top < 6) top = 6;
+    S.pillWrap.style.top = Math.round(top) + 'px';
+    S.nav.style.top = Math.round(top + S.pillH + 6) + 'px';
+  }
+  function v804ClearSvg(S, W, H) {
+    while (S.svg.firstChild) S.svg.removeChild(S.svg.firstChild);
+    S.spotGfx = null; S.spotKey = ''; S.spot = null;
+    v804SetVb(S, W, H);
+  }
+  // 스포트라이트(어두운 딤 + 구멍 마스크 + 황금 점선 픽셀 링 + 글로우 + 바운딩 화살표)
+  function v804UpdateSpot(S, t, tgt, arrowDir, W, H) {
+    const svg = S.svg; v804SetVb(S, W, H);
+    const pad = 5;
+    const hx = tgt.x - pad, hy = tgt.y - pad, hw = tgt.w + pad * 2, hh = tgt.h + pad * 2;
+    const key = [hx, hy, hw, hh, W, H, arrowDir].join(',');
+    let sp = S.spotGfx;
+    if (!sp || S.spotKey !== key) {
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      sp = {};
+      const defs = v804SvgEl('defs', {});
+      const mask = v804SvgEl('mask', { id: 'v804HoleMask' });
+      mask.appendChild(v804SvgEl('rect', { x: 0, y: 0, width: W, height: H, fill: '#ffffff' }));
+      mask.appendChild(v804SvgEl('rect', { x: hx, y: hy, width: hw, height: hh, rx: 6, ry: 6, fill: '#000000' }));
+      defs.appendChild(mask);
+      const f = v804SvgEl('filter', { id: 'v804Glow', x: '-40%', y: '-40%', width: '180%', height: '180%' });
+      f.appendChild(v804SvgEl('feGaussianBlur', { stdDeviation: 4 }));
+      defs.appendChild(f);
+      svg.appendChild(defs);
+      sp.dim = v804SvgEl('rect', { x: 0, y: 0, width: W, height: H, fill: 'rgba(5,4,14,0.66)', mask: 'url(#v804HoleMask)' });
+      svg.appendChild(sp.dim);
+      sp.glow = v804SvgEl('rect', { x: hx - 3, y: hy - 3, width: hw + 6, height: hh + 6, rx: 8, ry: 8, fill: 'none', stroke: 'rgba(255,209,92,0.55)', 'stroke-width': 6, filter: 'url(#v804Glow)' });
+      svg.appendChild(sp.glow);
+      const ringIn = v804PixelRectRing(svg, hx, hy, hw, hh, 3, V804_C.ink, { opacity: 0.85 });
+      ringIn.setAttribute('transform', 'translate(1.5,1.5)');
+      sp.ring = v804PixelRectRing(svg, hx, hy, hw, hh, 3, V804_C.gold, { dash: 2 });
+      sp.ringHi = v804PixelRectRing(svg, hx, hy, hw, hh, 3, V804_C.goldHi, { dash: 4, opacity: 0.75 });
+      sp.ringHi.setAttribute('transform', 'translate(1.5,1.5)');
+      sp.arrow = v804MakeArrow(svg);
+      sp.arrow.glow.style.display = 'none';
+      S.spotGfx = sp; S.spotKey = key;
+      S.spot = { x: Math.round(hx), y: Math.round(hy), w: Math.round(hw), h: Math.round(hh), pad: pad, dir: arrowDir, target: { x: tgt.x, y: tgt.y, w: tgt.w, h: tgt.h } };
+    }
+    const ph = t * 2.6;
+    const dy = Math.sin(ph * Math.PI * 2) * 4;
+    const ax = tgt.x + tgt.w / 2;
+    if (arrowDir === 'up') {
+      const ay = tgt.y + tgt.h + 34;
+      sp.arrow.wrap.setAttribute('transform', 'translate(' + ax + ',' + (ay + dy).toFixed(2) + ') translate(-16.5,-22.5)');
+    } else {
+      const ay = Math.max(46, tgt.y - 33);
+      sp.arrow.wrap.setAttribute('transform', 'translate(' + ax + ',' + (ay + dy).toFixed(2) + ') rotate(180) translate(-16.5,-22.5)');
+    }
+    sp.ring.setAttribute('opacity', (0.70 + 0.30 * Math.sin(t * Math.PI * 6)).toFixed(2));
+    sp.ringHi.setAttribute('opacity', (0.45 + 0.35 * Math.sin(t * Math.PI * 6 + 1.1)).toFixed(2));
+    sp.glow.setAttribute('opacity', (0.65 + 0.35 * Math.sin(t * Math.PI * 6)).toFixed(2));
+  }
+
+  function v804Build(step) {
+    const root = document.getElementById('v804Root');
+    if (!root) return;
+    while (root.firstChild) root.removeChild(root.firstChild);
+    const svg = v804SvgEl('svg', { id: 'v804Svg', preserveAspectRatio: 'none' });
+    root.appendChild(svg);
+    const pillWrap = document.createElement('div'); pillWrap.id = 'v804PillWrap';
+    const pill = document.createElement('div'); pill.className = 'v804-pill'; pill.id = 'v804Pill';
+    pill.innerHTML = '<div class="v804-pill-shadow"></div><div class="p1"><div class="p2"><div class="p3">' +
+      '<div class="v804-badge" id="v804Badge">' + step + '</div>' +
+      '<div class="v804-txt"><div class="v804-main" id="v804Main"></div><div class="v804-sub" id="v804Sub"></div></div>' +
+      '</div></div></div>';
+    pillWrap.appendChild(pill);
+    root.appendChild(pillWrap);
+    const t = V804_TEXTS[step] || V804_TEXTS[1];
+    pill.querySelector('#v804Main').textContent = t[0];
+    pill.querySelector('#v804Sub').textContent = t[1];
+    const nav = document.createElement('div'); nav.id = 'v804Nav';
+    nav.innerHTML = '<button type="button" class="v804-nb next" id="v804Next">' + (step === V804_TOTAL ? '완료 ✓' : '다음 ▶') + '</button>' +
+      '<button type="button" class="v804-nb skip" id="v804Skip">건너뛰기</button>';
+    root.appendChild(nav);
+    const S = { step: step, root: root, svg: svg, pillWrap: pillWrap, pill: pill, nav: nav, pillH: 0, vbW: 0, vbH: 0, spot: null, spotGfx: null, spotKey: '', frame: null, targetKind: '' };
+    v804S = S;
+    ob.targetKind = '';
+    try { root.style.display = v804Eligible() ? '' : 'none'; } catch (e) { /* ignore */ }
+    if (step === 1) v804BuildStep1(S);
+    else if (step === 2) v804BuildStep2(S);
+    else if (step === 3) v804BuildStep3(S);
+    else if (step === 4) v804BuildStep4(S);
+    else if (step === 5) v804BuildStep5(S);
+    else if (step === 6) v804BuildStep6(S);
+  }
+
+  // ---------- STEP 1 · 이동 & 자동 공격 ----------
+  function v804BuildStep1(S) {
+    const svg = S.svg;
+    const dim = document.createElement('div'); dim.id = 'v804Dim';
+    S.root.insertBefore(dim, svg);
+    const ringLayer = v804SvgEl('g', {}); svg.appendChild(ringLayer);
+    const under = v804SvgEl('g', {}); svg.appendChild(under);
+    const handG = v804SvgEl('g', {}); svg.appendChild(handG);
+    const handInner = v804SvgEl('g', {}); handG.appendChild(handInner);
+    handInner.appendChild(v804SvgEl('rect', { x: 2, y: 38, width: 26, height: 4, fill: 'rgba(0,0,0,.45)' }));
+    v804GridRects(V804_HAND, V804_HAND_COL, 2, 0, 0, handInner);
+    S.geom = '';
+    S.frame = function (ta, W, H, appR) {
+      const t = ta % 1.25;   // 드래그 시연 반복 (1.0s 동작 + 0.25s 휴식)
+      v804SetVb(S, W, H);
+      const jb = v804RectOfId('joyBase', appR);
+      const jx = jb ? jb.x : Math.round(W * 0.5 - 78), jy = jb ? jb.y : (H - 182), jw = jb ? jb.w : 156;
+      const cx = jx + jw / 2, cy = jy + jw / 2;
+      const rad = Math.round(jw / 2 + 18);
+      const key = [cx, cy, rad, W, H].join(',');
+      if (S.geom !== key) {
+        S.geom = key;
+        dim.style.background = 'radial-gradient(ellipse ' + Math.round(rad * 1.98) + 'px ' + Math.round(rad * 1.85) + 'px at ' + cx + 'px ' + cy + 'px, ' + NZ + ' 0px,' + NZ + ' ' + rad + 'px, rgba(5,4,14,.30) ' + (rad + 32) + 'px, rgba(5,4,14,.62) ' + (rad + 94) + 'px, rgba(5,4,14,.74) ' + (rad + 144) + 'px)';
+        const my0 = Math.max(0, Math.round(cy - rad * 2.8)), my1 = Math.max(my0 + 1, Math.round(cy - rad * 1.9));
+        const mk = 'linear-gradient(180deg, rgba(0,0,0,0) ' + my0 + 'px, rgba(0,0,0,1) ' + my1 + 'px)';
+        dim.style.webkitMaskImage = mk; dim.style.maskImage = mk;
+        while (ringLayer.firstChild) ringLayer.removeChild(ringLayer.firstChild);
+        const r0 = v804PixelRing(ringLayer, cx, cy, rad, 3, V804_C.ink, { opacity: 0.5 }); r0.setAttribute('transform', 'translate(0,2)');
+        S.ring = v804PixelRing(ringLayer, cx, cy, rad, 3, V804_C.gold, { dash: 2 });
+        S.ring2 = v804PixelRing(ringLayer, cx, cy, Math.max(24, rad - 18), 2, V804_C.goldHi, { dash: 2, opacity: 0.5 });
+        S.P0 = [cx, cy]; S.P1 = [cx + rad * 0.115, cy - rad * 0.354]; S.P2 = [cx + rad * 0.698, cy - rad * 0.708];
+        S.N = 22; S.pts = [];
+        for (let i = 0; i <= S.N; i++) S.pts.push(v804Qbez(S.P0, S.P1, S.P2, i / S.N));
+        S.arrowReady = false;
+      }
+      const press = t < 0.07;
+      const p = Math.min(1, Math.max(0, (t - 0.05) / 0.58));
+      const e = 1 - Math.pow(1 - p, 2.2);
+      // 드래그 경로(점선)
+      while (under.firstChild) under.removeChild(under.firstChild);
+      const k = Math.max(2, Math.round(S.N * Math.min(1, Math.max(0, e))));
+      const seg = [];
+      for (let i = 0; i <= k; i++) seg.push(S.pts[i][0].toFixed(1) + ',' + S.pts[i][1].toFixed(1));
+      const ptsStr = seg.join(' ');
+      under.appendChild(v804SvgEl('polyline', { points: ptsStr, fill: 'none', stroke: '#05030c', 'stroke-width': 8, 'stroke-dasharray': '4 7', opacity: 0.72 }));
+      under.appendChild(v804SvgEl('polyline', { points: ptsStr, fill: 'none', stroke: V804_C.gold, 'stroke-width': 4, 'stroke-dasharray': '4 7' }));
+      under.appendChild(v804SvgEl('polyline', { points: ptsStr, fill: 'none', stroke: V804_C.goldHi, 'stroke-width': 2, 'stroke-dasharray': '4 7' }));
+      if (e >= 0.86) {
+        const tip = [10.5, 0.5], ux = Math.SQRT1_2, uy = -Math.SQRT1_2, L = 13.5, HW = 2.3;
+        const bx = tip[0] - ux * L, by = tip[1] - uy * L;
+        const px1 = bx - uy * HW, py1 = by + ux * HW;
+        const px2 = bx + uy * HW, py2 = by - ux * HW;
+        function inTri(x, y) {
+          const d1 = (x - px1) * (py2 - py1) - (y - py1) * (px2 - px1);
+          const d2 = (x - px2) * (tip[1] - py2) - (y - py2) * (tip[0] - px2);
+          const d3 = (x - tip[0]) * (py1 - tip[1]) - (y - tip[1]) * (px1 - tip[0]);
+          const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+          const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+          return !(hasNeg && hasPos);
+        }
+        const cells = [];
+        for (let cy2 = 0; cy2 < 14; cy2++) for (let cx2 = 0; cx2 < 14; cx2++) if (inTri(cx2 + 0.5, cy2 + 0.5)) cells.push([cx2, cy2]);
+        const keySet = {}; cells.forEach(function (q) { keySet[q[0] + ',' + q[1]] = 1; });
+        const outline = {}; cells.forEach(function (q) { [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (d) { const kk = (q[0] + d[0]) + ',' + (q[1] + d[1]); if (!keySet[kk]) outline[kk] = 1; }); });
+        const ah = v804SvgEl('g', { transform: 'translate(' + (S.P2[0] - 1) + ',' + (S.P2[1] - 27) + ')' });
+        const og = v804SvgEl('g', {}), ag = v804SvgEl('g', {});
+        for (const kk in outline) { const c = kk.split(',').map(Number); og.appendChild(v804SvgEl('rect', { x: c[0] * 2, y: c[1] * 2, width: 2, height: 2, fill: V804_C.ink })); }
+        cells.forEach(function (q) { ag.appendChild(v804SvgEl('rect', { x: q[0] * 2, y: q[1] * 2, width: 2, height: 2, fill: (q[0] + (13 - q[1])) > 19 ? V804_C.goldHi : V804_C.gold })); });
+        ah.appendChild(og); ah.appendChild(ag); under.appendChild(ah);
+      }
+      // 손가락
+      const q = v804Qbez(S.P0, S.P1, S.P2, e);
+      handG.setAttribute('transform', 'translate(' + (q[0] - 9) + ',' + (q[1] - 1 + (press ? 2 : 0)) + ')');
+      const fade = t > 0.9 ? Math.max(0, 1 - (t - 0.9) / 0.1) : 1;
+      handG.setAttribute('opacity', fade.toFixed(2));
+      under.setAttribute('opacity', (0.55 + 0.45 * fade).toFixed(2));
+      S.ring.setAttribute('opacity', (0.62 + 0.3 * Math.sin(t * Math.PI * 4)).toFixed(2));
+      S.ring2.setAttribute('opacity', (0.35 + 0.25 * Math.sin(t * Math.PI * 4 + 1.2)).toFixed(2));
+      const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
+      v804PlacePill(S, hb + 8, W, H);
+      v804PillPop(S, ta, 0, 0.14);
+    };
+  }
+
+  // ---------- STEP 2 · 스킬 발동 (더블탭) ----------
+  function v804BuildStep2(S) {
+    const svg = S.svg;
+    const ringLayer = v804SvgEl('g', {}); svg.appendChild(ringLayer);
+    const spark = v804SvgEl('g', {}); svg.appendChild(spark);
+    const handG = v804SvgEl('g', {}); svg.appendChild(handG);
+    const handInner = v804SvgEl('g', {}); handG.appendChild(handInner);
+    handInner.appendChild(v804SvgEl('rect', { x: 2, y: 38, width: 26, height: 4, fill: 'rgba(0,0,0,.4)' }));
+    v804GridRects(V804_HAND, V804_HAND_COL, 2, 0, 0, handInner);
+    S.frame = function (ta, W, H, appR) {
+      const t = ta % 1.25;   // 더블탭 시연 반복 (톡톡 0.12s·0.36s → 파문 → 휴식)
+      v804SetVb(S, W, H);
+      const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
+      const ct = (typeof measureControlTop === 'function') ? measureControlTop(H) : (H - 120);
+      const rc = v804WorldToScreen(ROOM_MIDX, ROOM_PH / 2, appR);
+      const cx = Math.round(W / 2);
+      let cy = Math.round(rc.y - 30);
+      cy = Math.max(hb + 80, Math.min(ct - 80, cy));
+      while (ringLayer.firstChild) ringLayer.removeChild(ringLayer.firstChild);
+      while (spark.firstChild) spark.removeChild(spark.firstChild);
+      let anyTap = 0;
+      const taps = [0.12, 0.36];
+      for (let idx = 0; idx < taps.length; idx++) {
+        const age = t - taps[idx];
+        if (age < 0 || age > 0.56) continue;
+        const kk = age / 0.56;
+        const ease = 1 - Math.pow(1 - kk, 2.4);
+        const r = 13 + 34 * ease;
+        const a = Math.pow(1 - kk, 1.15);
+        const un = v804PixelRing(ringLayer, cx, cy, r, 2, V804_C.ink, { opacity: (0.55 * a).toFixed(2) });
+        un.setAttribute('transform', 'translate(0,1.5)');
+        v804PixelRing(ringLayer, cx, cy, r, 2, idx === 0 ? V804_C.goldHi : V804_C.gold, { opacity: (0.95 * a).toFixed(2) });
+        if (r > 22) v804PixelRing(ringLayer, cx, cy, r - 8, 2, V804_C.cream, { opacity: (0.55 * a).toFixed(2), dash: 3 });
+        if (age < 0.11) anyTap = 1;
+      }
+      if (anyTap) {
+        const cells = [[-3, 0], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [3, 0], [0, -3], [0, -2], [0, -1], [0, 1], [0, 2], [0, 3]];
+        cells.forEach(function (d) { spark.appendChild(v804SvgEl('rect', { x: cx + d[0] * 2 - 1, y: cy + d[1] * 2 - 1, width: 2, height: 2, fill: V804_C.ink })); });
+        cells.forEach(function (d) { spark.appendChild(v804SvgEl('rect', { x: cx + d[0] * 2, y: cy + d[1] * 2, width: 2, height: 2, fill: V804_C.goldHi })); });
+      }
+      const dip = (Math.abs(t - 0.12) < 0.06 || Math.abs(t - 0.36) < 0.06) ? 3 : 0;
+      handG.setAttribute('transform', 'translate(' + (cx + 14 - 9) + ',' + (cy + 16 - 1 + dip) + ')');
+      S.tapCenter = { x: cx, y: cy };
+      v804PlacePill(S, hb + 8, W, H);
+      v804PillPop(S, ta, 0.02, 0.14);
+    };
+  }
+
+  // ---------- STEP 3 · 열린 문으로 다음 층 ----------
+  function v804BuildStep3(S) {
+    const svg = S.svg;
+    const arrow = v804MakeArrow(svg);
+    const chev = v804SvgEl('g', {}); svg.appendChild(chev);
+    S.frame = function (t, W, H, appR) {
+      v804SetVb(S, W, H);
+      const dn = (typeof DOORS !== 'undefined' && DOORS.N) ? DOORS.N : { cx: 240, y: 0, h: 16 };
+      const wp = v804WorldToScreen(dn.cx, dn.y + dn.h, appR);
+      const cx = Math.round(wp.x);
+      const gap = Math.max(34, Math.round(0.128 * W));
+      const ay = Math.max(72, Math.min(H - 150, Math.round(wp.y + gap)));
+      const ph = t * 2.4;
+      const dy = Math.sin(ph * Math.PI * 2) * 4.5;
+      arrow.wrap.setAttribute('transform', 'translate(' + cx + ',' + (ay + dy).toFixed(2) + ') translate(-16.5,-22.5)');
+      arrow.glow.setAttribute('opacity', (0.7 + 0.3 * Math.sin(ph * Math.PI * 2 + 1)).toFixed(2));
+      while (chev.firstChild) chev.removeChild(chev.firstChild);
+      for (let i = 0; i < 2; i++) {
+        const pr = ((t * 2.4 + i * 0.5) % 1);
+        const a = (1 - pr) * 0.85;
+        const oy = ay - 31 - pr * 8 - i * 2;
+        const shape = [[0, 2], [1, 1], [2, 0], [3, 1], [4, 2]];
+        for (let q = 0; q < shape.length; q++) {
+          chev.appendChild(v804SvgEl('rect', { x: cx - 5 + shape[q][0] * 2 - 1, y: oy + shape[q][1] * 2 - 1, width: 2, height: 2, fill: V804_C.ink, opacity: (a * 0.8).toFixed(2) }));
+          chev.appendChild(v804SvgEl('rect', { x: cx - 5 + shape[q][0] * 2, y: oy + shape[q][1] * 2, width: 2, height: 2, fill: V804_C.goldHi, opacity: a.toFixed(2) }));
+        }
+      }
+      S.arrowAnchor = { x: cx, y: ay };
+      v804PlacePill(S, ay + 27, W, H);
+      v804PillPop(S, t, 0.02, 0.14);
+    };
+  }
+
+  // ---------- STEP 4 · AD 1.5× 배속 버튼 ----------
+  function v804BuildStep4(S) {
+    S.frame = function (t, W, H, appR) {
+      const tgt = v804RectOfId('btnSpeed', appR) || { x: W - 87, y: 8, w: 40, h: 34 };
+      v804UpdateSpot(S, t, tgt, 'up', W, H);
+      const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
+      v804PlacePill(S, hb + 8, W, H);
+      v804PillPop(S, t, 0.02, 0.14);
+    };
+  }
+
+  // ---------- STEP 5 · 스킬 배우기 (#btnSkillShop) ----------
+  function v804BuildStep5(S) {
+    S.frame = function (t, W, H, appR) {
+      const ss = document.getElementById('shopScreen');
+      const panel = ss ? ss.querySelector('.panel') : null;
+      const el = document.getElementById('btnSkillShop');
+      if (el && panel) v804EnsureVisible(el, panel);
+      const tgt = v804RectOfEl(el, appR);
+      S.targetKind = tgt ? 'skill-shop' : 'none'; ob.targetKind = S.targetKind;
+      if (tgt) {
+        v804UpdateSpot(S, t, tgt, 'down', W, H);
+        v804PlacePillForTarget(S, tgt, W, H);
+      } else {
+        v804ClearSvg(S, W, H);
+        const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
+        v804PlacePill(S, hb + 8, W, H);
+      }
+      v804PillPop(S, t, 0.02, 0.14);
+    };
+  }
+
+  // ---------- STEP 6 · 아이템 착용법 (가방) ----------
+  function v804BagFindTarget() {
+    const cs = document.getElementById('codexScreen');
+    if (!cs || cs.hidden) return null;
+    const body = document.getElementById('codexBody');
+    const sheet = document.getElementById('bagSheet');
+    const sheetOpen = !!(sheet && !sheet.hidden);
+    function vis(el) { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1; }
+    // 1) 활성 [장착] 버튼 (disabled 아님 · 라벨 '장착')
+    const eqs = cs.querySelectorAll('button[data-bag-act="equip"]');
+    for (let i = 0; i < eqs.length; i++) {
+      const b = eqs[i];
+      if (b.disabled) continue;
+      if ((b.textContent || '').trim() !== '장착') continue;
+      if (!vis(b)) continue;
+      if (body && !sheetOpen) v804EnsureVisible(b, body);
+      return { el: b, kind: 'equip' };
+    }
+    // 2) 보유 카드(착용 중인 장비 카드 포함) — 보여줄 [장착] 버튼이 없을 때 안전 폴백
+    const cards = cs.querySelectorAll('#codexBody .bag-card.owned, #codexBody [data-bag-cell][data-bag-owned="1"]');
+    for (let i = 0; i < cards.length; i++) {
+      if (!vis(cards[i])) continue;
+      if (body && !sheetOpen) v804EnsureVisible(cards[i], body);
+      return { el: cards[i], kind: 'card' };
+    }
+    // 3) 가방 본문 영역
+    if (body && vis(body)) return { el: body, kind: 'body' };
+    return null;
+  }
+  function v804BuildStep6(S) {
+    S.frame = function (t, W, H, appR) {
+      const found = v804BagFindTarget();
+      const el = found ? found.el : null;
+      const tgt = v804RectOfEl(el, appR);
+      S.targetKind = found ? found.kind : 'none'; ob.targetKind = S.targetKind;
+      if (tgt) {
+        v804UpdateSpot(S, t, tgt, 'down', W, H);
+        v804PlacePillForTarget(S, tgt, W, H);
+      } else {
+        v804ClearSvg(S, W, H);
+        const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
+        v804PlacePill(S, hb + 8, W, H);
+      }
+      v804PillPop(S, t, 0.02, 0.14);
+    };
+  }
+
+  // =====================================================================
+  // 5) 모달 열기/닫기 유틸
+  // =====================================================================
+  function v804OpenShopForStep() {
+    try {
+      const sm = document.getElementById('skillModal');
+      if (sm && !sm.hidden) closeSkillModal();
+      const ss = document.getElementById('shopScreen');
+      if (!ss || ss.hidden) {
+        try { shopReturnOverlay = null; } catch (e0) { /* ignore */ }
+        openShop('hud');
+      }
+      try { renderShop(); } catch (e1) { /* ignore */ }
+      const el = document.getElementById('btnSkillShop');
+      const panel = ss ? ss.querySelector('.panel') : null;
+      if (el && panel) v804EnsureVisible(el, panel);
+    } catch (e) { /* ignore */ }
+  }
+  function v804OpenBagForStep() {
+    try {
+      const sm = document.getElementById('skillModal');
+      if (sm && !sm.hidden) closeSkillModal();
+      const ss = document.getElementById('shopScreen');
+      if (ss && !ss.hidden) { try { shopReturnOverlay = null; } catch (e0) { /* ignore */ } closeShop(); }
+      const cs = document.getElementById('codexScreen');
+      const wasPaused = (G.state === 'paused');
+      if (!cs || cs.hidden) {
+        if (G.state !== 'playing') G.state = 'playing';
+        let ok = false;
+        try { ok = (typeof openCodexFromHud === 'function') ? openCodexFromHud() : false; } catch (e1) { ok = false; }
+        if (!ok) {
+          try {
+            codexFromHud = true; G.state = 'paused';
+            showOverlay('codexScreen'); renderCodex(true);
+            const b0 = document.getElementById('codexBody'); if (b0) b0.scrollTop = 0;
+            try { Sound.sfx.ui(); } catch (e2) { /* ignore */ }
+          } catch (e3) { /* ignore */ }
+        }
+      }
+      if (wasPaused && G.state === 'playing') G.state = 'paused';
+      const body = document.getElementById('codexBody'); if (body) body.scrollTop = 0;
+    } catch (e) { /* ignore */ }
+  }
+  // 열려 있는 온보딩발 모달 정리 — 상태는 호출자가 정한다
+  function v804CloseModalsQuiet() {
+    try { const sm = document.getElementById('skillModal'); if (sm && !sm.hidden) closeSkillModal(); } catch (e) { /* ignore */ }
+    try { const ss = document.getElementById('shopScreen'); if (ss && !ss.hidden) { try { shopReturnOverlay = null; } catch (e0) { /* ignore */ } closeShop(); } } catch (e) { /* ignore */ }
+    try { const cs = document.getElementById('codexScreen'); if (cs && !cs.hidden) closeCodex(); } catch (e) { /* ignore */ }
+    try { const sp = document.getElementById('speedUnlockScreen'); if (sp && !sp.hidden && typeof v802CloseSpeedUnlock === 'function') v802CloseSpeedUnlock(); } catch (e) { /* ignore */ }
+  }
+
+  // =====================================================================
+  // 6) 흐름 제어
+  // =====================================================================
+  function v804Start(mode) {
+    if (!G || !G.player) return false;
+    if (ob.raf) { try { cancelAnimationFrame(ob.raf); } catch (e) { /* ignore */ } ob.raf = 0; }
+    v804EnsureRoot();
+    ob.active = true; ob.mode = (mode === 'replay') ? 'replay' : 'auto';
+    ob.step = 0; ob.stepT0 = 0; ob.startedOnce = true;
+    v804EnterStep(1);
+    ob.raf = requestAnimationFrame(v804Loop);
+    return true;
+  }
+  function v804EnterStep(step) {
+    ob.step = step;
+    ob.stepT0 = v804Now();
+    ob.step4Tapped = false; ob.step5Clicked = false; ob.step6Clicked = false;
+    ob.p0 = G.player ? { x: G.player.x, y: G.player.y } : null;
+    ob.equipSig = v804EquipSig();
+    ob.step3Wait = false;
+    if (step === 3 && ob.mode !== 'replay') ob.step3Wait = !v804DoorIsOpen();
+    if (step === 5) {
+      v804OpenShopForStep();
+    } else if (step === 6) {
+      v804OpenBagForStep();
+    } else {
+      v804CloseModalsQuiet();
+      try {
+        if (ob.mode === 'replay') { if (G.state === 'playing') G.state = 'paused'; }
+        else if (G.state === 'paused' && G.player) G.state = 'playing';
+      } catch (e) { /* ignore */ }
+    }
+    v804Build(step);
+  }
+  function v804Advance(reason) {
+    if (!ob.active) return false;
+    if (ob.step >= V804_TOTAL) return v804Finish();
+    v804EnterStep(ob.step + 1);
+    return true;
+  }
+  function v804Next() {
+    if (!ob.active) return false;
+    try { Sound.sfx.ui(); } catch (e) { /* ignore */ }
+    if (ob.step === 3 && ob.step3Wait) ob.step3Wait = false;
+    return v804Advance('next');
+  }
+  function v804Finish(silent) {
+    if (!ob.active) return false;
+    const mode = ob.mode;
+    ob.active = false;
+    if (ob.raf) { try { cancelAnimationFrame(ob.raf); } catch (e) { /* ignore */ } ob.raf = 0; }
+    v804RemoveLayer();
+    v804SetDone();
+    v804CloseModalsQuiet();
+    try {
+      if (G.player && G.state !== 'dead' && G.state !== 'title') {
+        if (mode === 'replay') {
+          G.state = 'paused';
+          if (typeof renderPause === 'function') renderPause();
+          showOverlay('pauseScreen');
+        } else if (G.state !== 'playing') {
+          G.state = 'playing';
+        }
+      }
+      if (G.player && typeof updateAllHud === 'function') updateAllHud();
+    } catch (e) { /* ignore */ }
+    ob.step = 0; ob.step3Wait = false; ob.step4Tapped = false; ob.step5Clicked = false; ob.step6Clicked = false;
+    if (!silent) { /* no-op */ }
+    return true;
+  }
+  function v804Cancel() {
+    // 진행 표시 없이 조용히 정리(새 런 시작·타이틀 복귀 등) — pd_onboard_done 은 건드리지 않는다
+    if (!ob.active) return false;
+    ob.active = false;
+    if (ob.raf) { try { cancelAnimationFrame(ob.raf); } catch (e) { /* ignore */ } ob.raf = 0; }
+    v804RemoveLayer();
+    ob.step = 0; ob.step3Wait = false;
+    return true;
+  }
+  function v804Skip() {
+    if (!ob.active) return false;
+    const mode = ob.mode;
+    v804Finish(true);
+    if (mode !== 'replay') { try { toast('⏭️ 안내 건너뛰기 — 일시정지 ❔ 조작법에서 다시 볼 수 있어요', 1900); } catch (e) { /* ignore */ } }
+    return true;
+  }
+  function v804ReplayFromPause() {
+    if (!G || !G.player) return false;
+    try { const ps = document.getElementById('pauseScreen'); if (ps && !ps.hidden) hideOverlay('pauseScreen'); } catch (e) { /* ignore */ }
+    try { Sound.sfx.ui(); } catch (e2) { /* ignore */ }
+    // 다시 보기는 런을 일시정지한 채로 진행 (HP·골드·층·장비 손실 0) — 끝나면 일시정지 화면으로 복귀
+    return v804Start('replay');
+  }
+
+  // =====================================================================
+  // 7) 프레임 루프
+  // =====================================================================
+  function v804Loop(ts) {
+    if (!ob.active) { ob.raf = 0; return; }
+    ob.raf = requestAnimationFrame(v804Loop);
+    try { v804Tick(ts); } catch (e) { /* 절대 게임 루프를 깨지 않는다 */ }
+  }
+  function v804Tick(ts) {
+    const appR = v804AppRect();
+    const W = Math.max(240, Math.round(appR.width)), H = Math.max(300, Math.round(appR.height));
+    // ---- 1) 진행 판정 ----
+    if (ob.step === 1) {
+      if (G.player && G.state === 'playing' && !v804OtherOverlayOpen(null)) {
+        if (!ob.p0) ob.p0 = { x: G.player.x, y: G.player.y };
+        const dist = Math.hypot(G.player.x - ob.p0.x, G.player.y - ob.p0.y);
+        if (dist >= 10) { v804Advance('move'); return; }
+      } else if (G.player) {
+        ob.p0 = { x: G.player.x, y: G.player.y };
+      }
+    } else if (ob.step === 3) {
+      if (ob.step3Wait && G.state === 'playing' && v804DoorIsOpen()) {
+        ob.step3Wait = false; ob.stepT0 = ts; v804Build(3);
+      }
+    } else if (ob.step === 4) {
+      if (ob.step4Tapped && !v804SpeedModalOpen()) { v804Advance('speed'); return; }
+    } else if (ob.step === 5) {
+      if (ob.step5Clicked) { v804Advance('skill-shop'); return; }
+      const ss = document.getElementById('shopScreen'), sm = document.getElementById('skillModal');
+      const settle = (ob.mode === 'replay') ? 0 : 450;   // 다시 보기는 닫는 즉시 다음 단계(런이 돌지 않게 0ms)
+      if (ss && ss.hidden && sm && sm.hidden && (ts - ob.stepT0) >= settle) { v804Advance('shop-closed'); return; }
+    } else if (ob.step === 6) {
+      if (ob.step6Clicked) { v804Finish(); return; }
+      const cs = document.getElementById('codexScreen');
+      if (cs && cs.hidden && (ts - ob.stepT0) > 450) { v804Finish(); return; }
+      if (ob.equipSig !== v804EquipSig() && (ts - ob.stepT0) > 300) { v804Finish(); return; }
+    }
+    // ---- 2) 표시 ----
+    const S = v804S;
+    if (!S || !S.root) return;
+    const elig = v804Eligible();
+    if (!elig) {
+      if (S.root.style.display !== 'none') S.root.style.display = 'none';
+      if (ob.step === 1 && G.player) ob.p0 = { x: G.player.x, y: G.player.y };
+      return;
+    }
+    if (S.root.style.display === 'none') { S.root.style.display = ''; S.pillH = 0; }
+    const t = Math.max(0, (ts - ob.stepT0) / 1000);
+    if (S.frame) S.frame(t, W, H, appR);
+    v804MeasurePill(S);
+  }
+
+  // =====================================================================
+  // 8) 입력 (document 캡처) + 게임 함수 래핑
+  // =====================================================================
+  document.addEventListener('click', function (e) {
+    if (!ob.active) return;
+    const t = e.target;
+    if (!t || !t.closest) return;
+    try {
+      if (t.closest('#v804Skip')) { e.stopPropagation(); e.preventDefault(); v804Skip(); return; }
+      if (t.closest('#v804Next')) { e.stopPropagation(); e.preventDefault(); v804Next(); return; }
+      const st = ob.step;
+      if (st === 4 && t.closest('#btnSpeed')) { ob.step4Tapped = true; return; }
+      if (st === 5 && t.closest('#btnSkillShop')) { ob.step5Clicked = true; return; }
+      if (st === 6) {
+        const eq = t.closest('button[data-bag-act="equip"]');
+        if (eq && !eq.disabled) { ob.step6Clicked = true; return; }
+      }
+    } catch (err) { /* ignore */ }
+  }, true);
+
+  // 새 런 시작: 기존 세이브/완료 플래그가 아니면 1층 진입 직후 STEP 1 자동 시작
+  const _v804OrigStartRun = startRun;
+  startRun = function () {
+    try { if (ob.active) v804Cancel(); } catch (e) { /* ignore */ }
+    let fresh = false;
+    try { fresh = !v804FlagDone() && !v804HasExistingSave(); } catch (e2) { fresh = false; }
+    if (fresh) ob.arming = true;   // 신규 시작 직후 1층 진입 시 #f1Hint(구 배너)가 먼저 뜨지 않도록
+    let r;
+    try { r = _v804OrigStartRun.apply(this, arguments); } finally { ob.arming = false; }
+    try {
+      const tut = (typeof V71_TUTORIAL_ENABLED !== 'undefined') ? V71_TUTORIAL_ENABLED : false;
+      if (fresh && !tut && G.state === 'playing' && G.player && G.floor === 1) v804Start('auto');
+    } catch (e3) { /* ignore */ }
+    return r;
+  };
+
+  // 층 이동 감지: STEP 3(문 통과) → STEP 4
+  const _v804OrigEnterFloor = enterFloor;
+  enterFloor = function (floor, opts) {
+    const prev = (G && typeof G.floor === 'number') ? G.floor : 0;
+    const r = _v804OrigEnterFloor.apply(this, arguments);
+    try {
+      if (ob.active && ob.step === 3 && typeof G.floor === 'number' && G.floor !== prev) {
+        ob.step3Wait = false;
+        v804Advance('door');
+      }
+    } catch (e) { /* ignore */ }
+    return r;
+  };
+
+  // 더블탭 스킬 발동 감지: STEP 2 → STEP 3
+  const _v804OrigUseSkill = useSkill;
+  useSkill = function () {
+    const r = _v804OrigUseSkill.apply(this, arguments);
+    try { if (r && ob.active && ob.step === 2) v804Advance('skill'); } catch (e) { /* ignore */ }
+    return r;
+  };
+
+  // #f1Hint(v7.3 #78 배너) — 온보딩이 대신하므로 진행 중이거나 완료(1)면 숨김
+  const _v804OrigFloorHintShouldShow = v73FloorHintShouldShow;
+  v73FloorHintShouldShow = function () {
+    if (v804Suppressed()) return false;
+    return _v804OrigFloorHintShouldShow.apply(this, arguments);
+  };
+
+  // 타이틀 복귀 시 온보딩 조용히 정리
+  const _v804OrigGoTitle = goTitle;
+  goTitle = function () {
+    try { if (ob.active) v804Cancel(); } catch (e) { /* ignore */ }
+    return _v804OrigGoTitle.apply(this, arguments);
+  };
+
+  // =====================================================================
+  // 9) 부팅 · 검증 훅
+  // =====================================================================
+  function v804BindPauseButton() {
+    const b = document.getElementById('btnV804Howto');
+    if (b && !b._v804Bound) {
+      b._v804Bound = true;
+      b.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        v804ReplayFromPause();
+      });
+    }
+  }
+  function v804Boot() {
+    v804BootBound = true;
+    v804BindPauseButton();
+    try {
+      if (window.__pd) {
+        window.__pd.v804 = window.__v804;
+        window.__pd.v804VERSION = V804_VERSION;
+        window.__pd.v804Start = v804Start;
+        window.__pd.v804ReplayFromPause = v804ReplayFromPause;
+        window.__pd.v804Next = v804Next;
+        window.__pd.v804Skip = v804Skip;
+      }
+    } catch (e) { /* ignore */ }
+  }
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', v804Boot);
+    else setTimeout(v804Boot, 0);
+  }
+
+  function v804DebugState() {
+    const S = v804S;
+    return {
+      version: V804_VERSION, active: ob.active, mode: ob.mode, step: ob.step, step3Wait: ob.step3Wait,
+      step4Tapped: ob.step4Tapped, step5Clicked: ob.step5Clicked, step6Clicked: ob.step6Clicked,
+      eligible: v804Eligible(), visible: !!(S && S.root && S.root.style.display !== 'none'),
+      flag: (function () { try { return LS.get(V804_ONBOARD_KEY, ''); } catch (e) { return ''; } })(),
+      done: v804FlagDone(), existing: v804HasExistingSave(), targetKind: ob.targetKind,
+      rootExists: !!document.getElementById('v804Root'),
+      pillText: (function () { const m = document.getElementById('v804Main'); const s = document.getElementById('v804Sub'); return m ? { main: m.textContent, sub: s ? s.textContent : '', badge: (document.getElementById('v804Badge') || {}).textContent || '' } : null; })(),
+      G: { state: (G && G.state) || '', floor: (G && G.floor) || 0 }
+    };
+  }
+
+  window.__v804 = {
+    version: V804_VERSION,
+    KEY: V804_ONBOARD_KEY,
+    TOTAL: V804_TOTAL,
+    TEXTS: V804_TEXTS,
+    state: v804DebugState,
+    spot: function () { return (v804S && v804S.spot) ? JSON.parse(JSON.stringify(v804S.spot)) : null; },
+    pill: function () { const r = document.getElementById('v804Pill'); if (!r) return null; const b = r.getBoundingClientRect(); return { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) }; },
+    nav: function () { const n = document.getElementById('v804Nav'); if (!n) return null; const b = n.getBoundingClientRect(); return { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) }; },
+    start: v804Start, replayFromPause: v804ReplayFromPause, next: v804Next, skip: v804Skip, finish: v804Finish, cancel: v804Cancel,
+    advance: v804Advance, done: v804FlagDone, hasExistingSave: v804HasExistingSave, suppressed: v804Suppressed,
+    tapCenter: function () { return (v804S && v804S.tapCenter) ? { x: v804S.tapCenter.x, y: v804S.tapCenter.y } : null; },
+    arrowAnchor: function () { return (v804S && v804S.arrowAnchor) ? { x: v804S.arrowAnchor.x, y: v804S.arrowAnchor.y } : null; },
+    texts: V804_TEXTS
+  };
+})();
 
 /* =====================================================================
    v7.4 [#83] 지인 테스트 익명 로그 — Google Apps Script(구글 시트) 연결
