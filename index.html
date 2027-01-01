@@ -2957,6 +2957,10 @@ const Sound = (function () {
     const c = ensure();
     if (c && c.state === 'suspended') { try { c.resume(); } catch (e) { /* ignore */ } }
   }
+  // v8.1.0 #132 — 백그라운드 전환: AudioContext suspend (BGM·효과음 모두 즉시 멈춤)
+  function suspend() {
+    try { if (ctx && ctx.state === 'running' && typeof ctx.suspend === 'function') ctx.suspend(); } catch (e) { /* ignore */ }
+  }
   function tone(freq, dur, type, vol, slideTo, delay) {
     if (!meta.sound) return;
     const c = ensure(); if (!c) return;
@@ -3061,7 +3065,7 @@ const Sound = (function () {
       };
     })(_v742k, sfx[_v742k]);
   }
-  return { sfx: sfx, resume: resume, ensure: ensure };
+  return { sfx: sfx, resume: resume, suspend: suspend, ensure: ensure };
 })();
 
 // ---------- pixel sprites ----------
@@ -4117,6 +4121,7 @@ const BGM = (function () {
   const TICK_MS = 25;       // lightweight scheduler interval
   const BUS_LEVEL = 0.125;  // subtle: sits under sfx so hits stay punchy
   let ctx = null, bus = null, noiseBuf = null, timer = null;
+  let stopped = false;   // v8.1.0 #132 — 백그라운드/화면 꺼짐: 스케줄러·오디오 정지 상태
   let voices = [];
   let curKey = '';
   let curTrack = null;
@@ -4212,6 +4217,7 @@ const BGM = (function () {
 
   function tick() {
     try {
+      if (stopped) return;   // v8.1.0 #132 — 백그라운드에서는 절대 새 음을 예약하지 않는다
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       // drop finished voices
@@ -4239,8 +4245,21 @@ const BGM = (function () {
   }
 
   function ensureTimer() {
-    if (timer || !ctx) return;
+    if (stopped || timer || !ctx) return;
     try { timer = setInterval(tick, TICK_MS); } catch (e) { timer = null; }
+  }
+  // v8.1.0 #132 — 백그라운드 전환: 스케줄러 정지 + AudioContext suspend (폰에서 소리가 계속 나오지 않게)
+  function suspend() {
+    stopped = true;
+    if (timer) { try { clearInterval(timer); } catch (e) { /* ignore */ } timer = null; }
+    try { if (ctx && ctx.state === 'running' && typeof ctx.suspend === 'function') ctx.suspend(); } catch (e) { /* ignore */ }
+  }
+  // v8.1.0 #132 — 복귀: 호출자가 (pd_bgm·pd_sound 가 켜져 있을 때만) 불러준다 — 꺼 둔 상태면 절대 켜지 않는다
+  function resume() {
+    stopped = false;
+    if (!ensure()) return;
+    try { if (ctx.state === 'suspended' && typeof ctx.resume === 'function') ctx.resume(); } catch (e) { /* ignore */ }
+    ensureTimer();
   }
 
   function switchTrack(key, track) {
@@ -4271,6 +4290,7 @@ const BGM = (function () {
     if (!ensure()) return;
     const on = !!(meta.sound && meta.bgm);
     const target = on ? BUS_LEVEL * duck : 0;
+    if (on && !stopped) ensureTimer();   // v8.1.0 #132 — 백그라운드(stopped) 중에는 절대 재가동하지 않는다
     if (!force && Math.abs(target - appliedVol) < 0.004) return;
     appliedVol = target;
     try {
@@ -4315,8 +4335,10 @@ const BGM = (function () {
     trackFor: bgmTrackFor,
     sync: sync,
     current: current,
+    suspend: suspend,     // v8.1.0 #132
+    resume: resume,       // v8.1.0 #132
     _tick: tick,
-    _state: function () { return { hasCtx: !!ctx, state: ctx ? ctx.state : 'none', failed: failed, volume: appliedVol, duck: duck, key: curKey, timer: !!timer, voices: voices.length }; }
+    _state: function () { return { hasCtx: !!ctx, state: ctx ? ctx.state : 'none', failed: failed, stopped: stopped, volume: appliedVol, duck: duck, key: curKey, timer: !!timer, voices: voices.length }; }
   };
 })();
 
@@ -5664,7 +5686,15 @@ const TILE = 16;
 const ROOM_TW = 30, ROOM_TH = 22;
 const ROOM_PW = ROOM_TW * TILE; // 480
 const ROOM_PH = ROOM_TH * TILE; // 352
-const IN_X0 = TILE, IN_Y0 = TILE, IN_X1 = ROOM_PW - TILE, IN_Y1 = ROOM_PH - TILE; // 16,16,464,336
+const IN_X0 = TILE, IN_Y0 = TILE, IN_X1 = ROOM_PW - TILE;
+const IN_Y1_ROOM = ROOM_PH - TILE;   // 336 — 방 좌표계 기준 하단 경계(고정 · 프리셋·방 배경 계산용)
+// v8.1.0 #126 — 하단 전투 확장 필드: 세로 긴 모바일 화면에서 방 아래 빈 띠를 전투 공간으로 편입한다.
+//   IN_Y1 은 '하단 전투 경계'로, 확장 행 수(V810_EXT_ROWS)만큼 내려간다 (0 이면 기존 v8.0.9 와 100% 동일)
+let IN_Y1 = IN_Y1_ROOM;
+let V810_EXT_ROWS = 0;               // 확장 바닥 타일 행 수 (resizeCanvas 가 화면 비율로 계산)
+const V810_EXT_MAX_ROWS = 12;        // 최대 12행(192px)
+const V810_EXT_OPEN_T0 = 6, V810_EXT_OPEN_T1 = 23;   // 아래 벽 열린 구간 타일(6..23 → x 96..384 · 288px)
+function v810ExtBottomY() { return ROOM_PH + V810_EXT_ROWS * TILE; }   // 확장 필드의 바깥 아래 끝(월드 y)
 const ROOM_MIDX = ROOM_PW / 2;  // 240 — 방 가로 중심(아치·계단·레이드 보스·전역기 기준)
 const SPAWN_PT = { x: 240, y: 326 };
 const NORTH_DOOR = { x: 240, y: 8, r: 16 };
@@ -7603,10 +7633,18 @@ function doorAtTile(room, tx, ty) {
   return null;
 }
 function isSolidTile(room, tx, ty) {
-  if (tx < 0 || ty < 0 || tx >= ROOM_TW || ty >= ROOM_TH) return true;
+  if (tx < 0 || ty < 0 || tx >= ROOM_TW) return true;
+  // v8.1.0 #126 — 하단 전투 확장 필드(방 아래 벽 너머): 좌우 벽만 아래로 이어지고 가운데는 걸을 수 있는 바닥
+  if (ty >= ROOM_TH) {
+    if (V810_EXT_ROWS <= 0 || ty >= ROOM_TH + V810_EXT_ROWS) return true;
+    if (tx === 0 || tx === ROOM_TW - 1) return true;
+    return false;
+  }
   if (tx === 0 || tx === ROOM_TW - 1 || ty === 0 || ty === ROOM_TH - 1) {
     const d = doorAtTile(room, tx, ty);
     if (d) return !!d.locked;
+    // v8.1.0 #126 — 아래 벽 가운데(열린 구간)는 확장 필드가 있을 때만 통행 가능
+    if (ty === ROOM_TH - 1 && V810_EXT_ROWS > 0 && tx >= V810_EXT_OPEN_T0 && tx <= V810_EXT_OPEN_T1) return false;
     return true;
   }
   return false;
@@ -8239,7 +8277,7 @@ function buildRoomBackdrop(room, padT, padB, padX) {
 function ensureRoomBackdrop(room) {
   if (!room.bg) room.bg = buildRoomBg(room);
   if (!room._torchBase) room._torchBase = (room.torches || []).slice();
-  const key = VIEW_PAD_TOP + '|' + VIEW_PAD_BOT + '|' + VIEW_PAD_X;
+  const key = VIEW_PAD_TOP + '|' + VIEW_PAD_BOT + '|' + VIEW_PAD_X + '|' + V810_EXT_ROWS;
   if (room.bgExt && room.bgExtKey === key) return room.bgExt;
   const out = buildRoomBackdrop(room, VIEW_PAD_TOP, VIEW_PAD_BOT, VIEW_PAD_X);
   room.bgExt = out.canvas; room.bgExtKey = key;
@@ -8591,6 +8629,8 @@ function spectacleTier(f) { return f >= 300 ? 3 : f >= 201 ? 2 : f >= 101 ? 1 : 
 function abyssRiseSpeed(f) { return 4 + Math.min(10, Math.max(0, (f - 100) / 40)); }      // 100F 4px/s · 200F 6.5 · 300F 9 · 500F+ 14
 function abyssDelayFor(f) { return (f % 20 === 0) ? ABYSS_BOSS_DELAY : ABYSS_START_DELAY; }
 function abyssCapFor(f) { return (f % 20 === 0) ? ABYSS_BOSS_CAP : -20; }
+// v8.1.0 #126 — 심연 추격 시작 높이: 하단 전투 확장 필드가 있으면 그 아래에서 시작한다 (확장 0 이면 기존 ROOM_PH+40 = 392)
+function v810AbyssStartY() { return IN_Y1 + 56; }
 function abyssDpsFor(f) { return 1 + Math.floor(f / 150); }
 function grantShardsUpTo(id, target, opts) {
   const cur = getShards(id);
@@ -10272,13 +10312,16 @@ function v57StartRaidPattern(e, ch, P, toP, f, sig) {
     const td = teleMin(f, 1.15, true);
     e.st = 'v57meteorTel'; e.stT = td; e.telDur = td; e.aimDir = toP;
     const n = v62Volley(e, 5 + (e.phase >= 2 ? 1 : 0) + (e.phase >= 3 ? 1 : 0));   // v6.2 [R8] 탄막 수 증가
+    const v810Hz = [];   // v8.1.0 #130 — 실제 hazard 좌표·폭발 시각(예고 종료 기준 dt)을 보스에 기억 → v78 FX 가 같은 자리에 그린다
     for (let i = 0; i < n; i++) {
       let x, y;
       if (i === 0) { x = clamp(P.x, IN_X0 + 22, IN_X1 - 22); y = clamp(P.y, IN_Y0 + 22, IN_Y1 - 22); }
       else if (i === 1) { const a = rand(0, Math.PI * 2); x = clamp(P.x + Math.cos(a) * 70, IN_X0 + 22, IN_X1 - 22); y = clamp(P.y + Math.sin(a) * 70 * 0.82, IN_Y0 + 22, IN_Y1 - 22); }
       else { x = rand(IN_X0 + 26, IN_X1 - 26); y = rand(IN_Y0 + 26, IN_Y1 - 26); }
       addHazard({ kind: 'v57field', x: x, y: y, r: 30, t: 0, dur: td + 0.75 + i * 0.13, dmg: Math.max(1, Math.round((e.patternDmg || 2) * 0.8)), color: col, core: '#fff2a8', name: '화염 폭우', shake: 3.4, owner: e.id });
+      v810Hz.push({ x: x, y: y, r: 30, dt: 0.75 + i * 0.13 });
     }
+    e._v78Haz = v810Hz;
     Sound.sfx.fire(); if (typeof bossRecoil === 'function') bossRecoil(e, 1.3, 0.32);
     return true;
   }
@@ -10289,10 +10332,13 @@ function v57StartRaidPattern(e, ch, P, toP, f, sig) {
     const off = [[0, 0], [44, 0], [-44, 0], [0, 44], [0, -44], [32, 32], [-32, -32]];
     const extraSp = Math.max(0, v62Volley(e, off.length) - off.length);   // v6.2 [R8] 송곳 수 증가
     for (let k = 0; k < extraSp; k++) off.push([Math.round(Math.cos(k * 1.9 + 0.4) * 58), Math.round(Math.sin(k * 1.9 + 0.4) * 58)]);
+    const v810Hz = [];   // v8.1.0 #130 — 실제 hazard 좌표·폭발 시각(예고 종료 기준 dt)
     for (let i = 0; i < off.length; i++) {
       const x = clamp(cx + off[i][0], IN_X0 + 20, IN_X1 - 20), y = clamp(cy + off[i][1], IN_Y0 + 20, IN_Y1 - 20);
       addHazard({ kind: 'v57field', x: x, y: y, r: 27, t: 0, dur: td - 0.15 + (i % 3) * 0.11, dmg: Math.max(1, Math.round((e.patternDmg || 2) * 0.7)), color: '#8fe6ff', core: '#eefaff', name: '빙하 송곳', root: 1.4, shake: 3.2, owner: e.id });
+      v810Hz.push({ x: x, y: y, r: 27, dt: -0.15 + (i % 3) * 0.11, ice: 1 });
     }
+    e._v78Haz = v810Hz;
     Sound.sfx.ice(); if (typeof bossRecoil === 'function') bossRecoil(e, 1.3, 0.32);
     return true;
   }
@@ -10302,10 +10348,13 @@ function v57StartRaidPattern(e, ch, P, toP, f, sig) {
     const pts = [[P.x, P.y]];
     const zN = Math.min(8, v62Volley(e, 3));   // v6.2 [R8] 공허 균열 수 증가
     for (let i = 1; i < zN; i++) { const a = rand(0, Math.PI * 2), d = rand(52, 96); pts.push([P.x + Math.cos(a) * d, P.y + Math.sin(a) * d]); }
+    const v810Hz = [];   // v8.1.0 #130 — 실제 hazard 좌표·폭발 시각(예고 종료 기준 dt)
     for (let i = 0; i < pts.length; i++) {
       const x = clamp(pts[i][0], IN_X0 + 24, IN_X1 - 24), y = clamp(pts[i][1], IN_Y0 + 24, IN_Y1 - 24);
       addHazard({ kind: 'v57field', x: x, y: y, r: 42, t: 0, dur: td + 0.2 + i * 0.18, dmg: Math.max(1, Math.round((e.patternDmg || 2) * 0.8)), color: e.bossColor || '#9a6cff', core: '#e6ccff', name: '공허 균열', root: 1.2, shake: 4, owner: e.id });
+      v810Hz.push({ x: x, y: y, r: 42, dt: 0.2 + i * 0.18 });
     }
+    e._v78Haz = v810Hz;
     Sound.sfx.locked(); if (typeof bossRecoil === 'function') bossRecoil(e, 1.2, 0.3);
     return true;
   }
@@ -11486,6 +11535,23 @@ function measureHudBottom() {
   return r.height > 0 ? r.bottom : 0;
 }
 
+// v8.1.0 #126 — 하단 전투 확장 필드: 확장 바닥 아래 끝 ~ 가장 위 조작 버튼 사이 여유(CSS px)
+const V810_EXT_GAP_CSS = 8;
+// 조작 버튼 중 가장 위(top) — measureControlTop 에 더해 우측 세로 버튼(스탯·스킬트리·가방)도 포함 (겹침 0 보장)
+function v810ControlTopCss(h, ctlTop) {
+  let top = ctlTop;
+  const ids = ['btnStatHud', 'btnSkillHud', 'btnCodexHud'];
+  for (let i = 0; i < ids.length; i++) {
+    const el = document.getElementById(ids[i]);
+    if (!el) continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0 && r.top > h * 0.45) top = Math.min(top, r.top);
+  }
+  return top;
+}
+
 // 하단 조작 버튼(조이스틱·공격·회피·스킬 게이지) 중 가장 위에 있는 것의 top(px)
 function measureControlTop(h) {
   const ids = ['joyBase', 'btnAtk', 'btnDodge', 'btnSkill'];
@@ -11534,6 +11600,18 @@ function resizeCanvas() {
     VIEW_PAD_TOP = 0; VIEW_PAD_BOT = 0;
   }
   VIEW_PAD_X = Math.max(0, Math.round((VW - ROOM_PW) / 2));
+  // v8.1.0 #126 — 세로 긴 화면에서 방 아래 ~ 조작 버튼 위 빈 띠를 '하단 전투 확장 필드'로 편입한다
+  //   · 확장 높이 = 바닥 타일 행 수(V810_EXT_ROWS) · 조이스틱/스킬 버튼/스탯·가방 버튼과 겹침 0 (버튼 바로 위 8px 에서 끝)
+  //   · 행이 0 이면(짧은 화면 360×640 · 390×646 등) v8.0.9 와 완전히 동일하게 동작한다
+  V810_EXT_ROWS = 0;
+  if (VH > ROOM_PH) {
+    const topCtlCss = v810ControlTopCss(h, ctlTop);
+    const roomBottomCss = rect.top + (VIEW_PAD_TOP + ROOM_PH) * scale;
+    const availCss = topCtlCss - V810_EXT_GAP_CSS - roomBottomCss;
+    const fitRows = Math.floor(availCss / scale / TILE);
+    V810_EXT_ROWS = clamp(fitRows, 0, V810_EXT_MAX_ROWS);
+  }
+  IN_Y1 = IN_Y1_ROOM + V810_EXT_ROWS * TILE;
   // v7.5 [#86] 크기가 그대로면 캔버스 재할당·비네트 재굽기 생략 (매 층 enterFloor → resizeCanvas 비용 절감)
   if (canvas.width !== VW || canvas.height !== VH) { canvas.width = VW; canvas.height = VH; }
   ctx = canvas.getContext('2d');
@@ -12459,7 +12537,7 @@ function enterFloor(floor, opts) {
   // v5.5 — 심연 추격 초기화 · 방어구 등급 특수옵션(희귀: 체력 +1 회복 · 영웅: 체력 +1 추가 회복)
   //   · '갑작스러운 방어막' 제거: 방어구가 영웅 등급(promo>=2)이 되면 자동으로 켜지던 방패막(floorShield)이
   //     캐릭터 주위 청록색 방어막 링을 그리고 피해 1회를 무효화하던 기본값이었다 → 특정 패시브 없이는 발동하지 않게 제거
-  G.abyssT = 0; G.abyssY = ROOM_PH + 40; G.abyssTick = 0;
+  G.abyssT = 0; G.abyssY = v810AbyssStartY(); G.abyssTick = 0;
   const aSpecE = P.armor ? armorSpecialOf(P.armor.def.id) : null;
   P.floorShield = 0;
   if (typeof v56OnEnterFloor === 'function') v56OnEnterFloor(P);   // v5.6 그림자 망토 은신 1.5초
@@ -12653,6 +12731,7 @@ function pickSpawnPoint(r) {
   const room = (G.rooms && G.rooms[G.cur]) ? G.rooms[G.cur] : G.rooms[0];
   const cands = [];
   let far = null, farD = -1;
+  // v8.1.0 #126 — 스폰 지점은 기존 8곳 그대로 (몬스터는 tryMove 로 하단 확장 필드까지 쫓아온다 · 스폰 RNG 순서 보존)
   for (let i = 0; i < SPAWN_POINTS.length; i++) {
     const sp = SPAWN_POINTS[i];
     if (solidHit(room, sp.x, sp.y, 12)) continue;   // v6.3 [R5] 사각형 고체 장애물 내부 스폰 제외
@@ -14511,6 +14590,7 @@ function spawnBossLaser(e, ang, td, freeze) {
 function startBossPattern(e, ch, P) {
   const f = G.floor, bid = e.bossId, sig = BOSS_SIG[bid] || {};
   const toP = Math.atan2(P.y - e.y, P.x - e.x);
+  e._v78Haz = null;   // v8.1.0 #130 — 새 패턴 시작: 이전 패턴의 hazard 좌표 기억은 폐기 (이 패턴이 실제 좌표를 다시 저장)
   // v5.7 — 대형 레이드 보스 전용 신규 패턴 (meteorRain · iceSpikes · voidzone · sweepLaser)
   if (typeof v57StartRaidPattern === 'function' && v57StartRaidPattern(e, ch, P, toP, f, sig)) return;
   // v6.3 [R4] 신규 일반 보스 4종 고유 패턴
@@ -14543,6 +14623,7 @@ function startBossPattern(e, ch, P) {
     const cx = clamp(P.x, IN_X0 + 10, IN_X1 - 10), cy = clamp(P.y, IN_Y0 + 10, IN_Y1 - 10);
     addHazard({ kind: 'line', x0: IN_X0, y0: cy, x1: IN_X1, y1: cy, w: 16, t: 0, dur: td, dmg: e.patternDmg || 2, color: '#8fe6ff', freeze: true, shotKind: 'ice', shotDmg: e.shotDmg || 1, owner: e.id });
     addHazard({ kind: 'line', x0: cx, y0: IN_Y0, x1: cx, y1: IN_Y1, w: 16, t: 0, dur: td, dmg: e.patternDmg || 2, color: '#8fe6ff', freeze: true, shotKind: 'ice', shotDmg: e.shotDmg || 1, owner: e.id });
+    e._v78Haz = [{ x: cx, y: cy, r: 40, dt: 0 }];   // v8.1.0 #130 — 두 선이 교차하는 실제 판정 지점(예고 시작 좌표)
     Sound.sfx.ice(); return;
   }
   if (ch === 'laser') {
@@ -15258,11 +15339,11 @@ function onFloorCleared() {
   Sound.sfx.doorOpen();
   addShake(2);
   // v3.0 — 층 클리어 → 심연 추격 즉시 정화
-  if (G.abyssY < ROOM_PH) {
+  if (G.abyssY < IN_Y1 + TILE) {
     addEffect({ type: 'shockring', x: ROOM_MIDX, y: G.abyssY, r: 70, color: '#9fd0ff', core: '#ffffff', t: 0, dur: 0.5 });
     burst(ROOM_MIDX, G.abyssY, ['#9fd0ff', '#ffffff', '#c9a8ff'], 18, 90);
   }
-  G.abyssY = ROOM_PH + 40; G.abyssT = 0; G.abyssTick = 0;
+  G.abyssY = v810AbyssStartY(); G.abyssT = 0; G.abyssTick = 0;
   toast('🚪 문이 열렸다!', 1300);
   // v3.3 — 바닥의 골드·조각·하트·아이템을 자석처럼 빨아들여 자동 회수한 뒤 보상 화면으로
   beginVacuum(function () {
@@ -16793,8 +16874,8 @@ function updateAfterimages(dt) {
 function updateAbyssChase(dt) {
   const P = G.player;
   if (!P || G.state !== 'playing') return;
-  if (G.tutorial && G.tutorial.active) { G.abyssY = ROOM_PH + 40; return; }   // v7.0 [#2] 연습 방 — 심연 추격 없음
-  if (G.floorCleared) { if (G.abyssY < ROOM_PH + 20) G.abyssY = ROOM_PH + 40; return; }
+  if (G.tutorial && G.tutorial.active) { G.abyssY = v810AbyssStartY(); return; }   // v7.0 [#2] 연습 방 — 심연 추격 없음
+  if (G.floorCleared) { if (G.abyssY < v810AbyssStartY() - 20) G.abyssY = v810AbyssStartY(); return; }
   G.abyssT += dt;
   if (G.abyssT < abyssDelayFor(G.floor)) return;
   // 200F+ (심연 II)부터 추격 가속 · 보스 층은 천천히/제한적(상한선까지만)
@@ -17113,7 +17194,7 @@ function v5RunSkill(def, lv, A, dir, base, preview) {
   //   방 전체의 모든 적에게 6속성 연쇄 폭발 ×ABYSS_ART_MULT. 6종 도트 이펙트가 연쇄·동시에 터지고
   //   큰 네모칸 프레임은 없다(3번 요청). 발동 중 피해는 hit()로 한 번에 들어간다.
   if (id === 'abyss_art') {
-    const cx = ROOM_MIDX, cy = Math.round((IN_Y0 + IN_Y1) / 2);
+    const cx = ROOM_MIDX, cy = Math.round((IN_Y0 + IN_Y1_ROOM) / 2);   // v8.1.0 #126 — 연출 중심은 방 중앙(고정)
     const list = alive();
     if (!preview) {
       for (let i = 0; i < list.length; i++) {
@@ -18100,8 +18181,8 @@ function renderGame() {
   if (typeof v63DrawFloorTelegraphs === 'function') v63DrawFloorTelegraphs(ctx, room);   // v6.3 [R5] 가시 함정 발동/예고
   // v5.7 — 존별 랜드마크 발광(존 테마마다 다른 소품)
   if (typeof drawV57Landmarks === 'function') drawV57Landmarks(ctx, room);
-  // v4.0 — 100/500/1,000층 초대형 레이드 보스 (화면 상단 아치·연장 공간 + 방 상단을 차지하는 위엄 등장)
-  if (typeof drawRaidBoss === 'function') drawRaidBoss(ctx);
+  // v8.1.0 #129 — 레이드 보스는 지면 레이어(해저드·v78 지면 FX·스킬 장판·v63 장판)보다 위에서 그린다
+  //   (기존엔 여기서 먼저 그려져 스킬 바닥 장판·보스 예고가 보스 몸통을 덮었다 → 아래 v63DrawZones 뒤로 이동)
   // trader NPC — v5.7: 100층 보스 처치 후에만 등장하는 대교환상인 (황금 빛기둥 연출)
   if (G.traderNpc && !G.traderNpc.done) {
     const tx = G.traderNpc.x, ty = G.traderNpc.y + Math.round(Math.sin(G.t * 2.5) * 2);
@@ -18141,6 +18222,8 @@ function renderGame() {
   // v5.0 — 스킬 지속 영역(용암 장판 등)은 캐릭터 아래 지면 레이어에 그린다
   if (typeof drawSkillZones === 'function') drawSkillZones(ctx);
   if (typeof v63DrawZones === 'function') { ctx.save(); ctx.globalAlpha = V69_TEL_DIM; v63DrawZones(ctx); ctx.restore(); }   // v6.3 [R4] 적 장판 · v6.9 [#50] 0.74× 완화
+  // v8.1.0 #129 — 100/500/1,000층 초대형 레이드 보스 (지면 레이어 전부 위 · 잔상·엔티티·탄 아래)
+  if (typeof drawRaidBoss === 'function') drawRaidBoss(ctx);
   // afterimages
   for (let i = 0; i < G.afterimages.length; i++) {
     const a = G.afterimages[i];
@@ -21607,29 +21690,30 @@ function drawTorches(ctx, room) {
 // =====================================================================
 function drawAbyssWave(ctx) {
   const y = G.abyssY;
-  if (y >= ROOM_PH + 20) return;
+  const abBot = IN_Y1 + TILE;   // v8.1.0 #126 — 하단 전투 확장 필드까지 포함한 아레나 바깥 아래 끝(확장 0 이면 ROOM_PH)
+  if (y >= abBot + 20) return;
   const top = Math.max(IN_Y0 - 8, y);
   const t = G.t;
   ctx.save();
-  // v3.0 — 심연 추격 파동은 방 안에서만 보인다(방 아래 확장 배경은 건드리지 않음)
-  ctx.beginPath(); ctx.rect(0, 0, ROOM_PW, ROOM_PH); ctx.clip();
+  // v3.0 — 심연 추격 파동은 아레나 안에서만 보인다(방 아래 확장 배경은 건드리지 않음 · v8.1.0 확장 필드 포함)
+  ctx.beginPath(); ctx.rect(0, 0, ROOM_PW, abBot); ctx.clip();
   // 어둠/용암 본체
-  const grd = ctx.createLinearGradient(0, top, 0, ROOM_PH);
+  const grd = ctx.createLinearGradient(0, top, 0, abBot);
   grd.addColorStop(0, 'rgba(190,70,255,0.42)');
   grd.addColorStop(0.12, 'rgba(120,30,220,0.72)');
   grd.addColorStop(0.45, 'rgba(52,12,110,0.88)');
   grd.addColorStop(1, 'rgba(14,4,28,0.97)');
   ctx.fillStyle = grd;
-  ctx.fillRect(0, top, ROOM_PW, ROOM_PH - top + 8);
+  ctx.fillRect(0, top, ROOM_PW, abBot - top + 8);
   // 물결치는 윗면
   ctx.fillStyle = 'rgba(230,140,255,0.55)';
   ctx.beginPath();
-  ctx.moveTo(0, ROOM_PH + 8);
+  ctx.moveTo(0, abBot + 8);
   for (let x = 0; x <= ROOM_PW; x += 6) {
     const wy = top + Math.sin(x * 0.07 + t * 3.2) * 2.6 + Math.sin(x * 0.19 - t * 2.1) * 1.4;
     ctx.lineTo(x, wy);
   }
-  ctx.lineTo(ROOM_PW, ROOM_PH + 8);
+  ctx.lineTo(ROOM_PW, abBot + 8);
   ctx.closePath();
   ctx.fill();
   // 밝은 테두리 + 안쪽 발광
@@ -21674,8 +21758,8 @@ function drawSpectacleOverlay(ctx) {
   //   (몬스터·맵 위에 전체 틴트가 덮여 반투명하게 겹쳐 보이던 주범 · 풀스크린 합성 3~4회/프레임 절감 #46)
   void st;
   // 심연 추격 임박 경고 (화면 하단이 심연에 잠기기 시작하면 붉게 맥동)
-  if (G.state === 'playing' && G.abyssY < ROOM_PH - 30) {
-    const near = clamp(1 - (G.abyssY - IN_Y0) / (ROOM_PH - IN_Y0), 0, 1);
+  if (G.state === 'playing' && G.abyssY < IN_Y1 + TILE - 46) {
+    const near = clamp(1 - (G.abyssY - IN_Y0) / (IN_Y1 + TILE - IN_Y0), 0, 1);
     const cv = v58SpecLayer('abyss', VW, VH, function (c, w, h) {
       const hg = c.createLinearGradient(0, h, 0, h * 0.62);
       hg.addColorStop(0, 'rgba(170,60,255,0.38)');
@@ -27129,8 +27213,10 @@ function traderShardPanelHtml() {
   for (const k in WEAPON_DEFS) allIds.push(k);
   for (const k in ARMOR_DEFS) allIds.push(k);
   for (const k in RING_DEFS) allIds.push(k);
-  for (let i = 0; i < allIds.length; i++) {
-    const id = allIds[i]; const def = equipDefOfId(id);
+  const seenIds = allIds.filter(function (id) { const d = equipDefOfId(id); return !!(d && !d.hidden); });
+  const sellIds = (typeof v810ShardShopFilter === 'function') ? v810ShardShopFilter(seenIds) : seenIds;   // v8.1.0 #128 — 보유 장비 조각만
+  for (let i = 0; i < sellIds.length; i++) {
+    const id = sellIds[i]; const def = equipDefOfId(id);
     if (!def || def.hidden) continue;   // v5.7 — 히든 아이템은 조각 구매 대상이 아니다 (교환상인 전용 구매)
     const rc = equipRarityOf(id), sp = shardProgress(id);
     const prog = sp.maxed ? (sp.cur + ' / ' + sp.need + ' MAX') : (sp.cur + ' / ' + sp.need + ' → ' + sp.nextName);
@@ -27197,7 +27283,35 @@ function v69ShardShopIds() {
   for (const k in WEAPON_DEFS) if (!WEAPON_DEFS[k].hidden) out.push(k);
   for (const k in ARMOR_DEFS) if (!ARMOR_DEFS[k].hidden) out.push(k);
   for (const k in RING_DEFS) if (!RING_DEFS[k].hidden) out.push(k);
-  return out;
+  // v8.1.0 #128 — 조각 상인은 '현재 보유(해금)한 장비'의 조각만 판매 (미보유 장비 조각 제외)
+  return (typeof v810ShardShopFilter === 'function') ? v810ShardShopFilter(out) : out;
+}
+// v8.1.0 #128 — 보유(해금) 판정: 조각 1개 이상(bagIsOwned) · 강화 +1 이상 · 등급 승급 · 현재 장착 중
+function v810EquipOwnedForShardShop(id) {
+  if (!id) return false;
+  try { if (typeof bagIsOwned === 'function' && bagIsOwned(id)) return true; } catch (e) { /* ignore */ }
+  try { if (typeof getEquipLv === 'function' && getEquipLv(id) > 0) return true; } catch (e) { /* ignore */ }
+  try { if (typeof getEquipPromo === 'function' && getEquipPromo(id) > 0) return true; } catch (e) { /* ignore */ }
+  const P = (typeof G !== 'undefined' && G) ? G.player : null;
+  if (P) {
+    if (P.weapon && P.weapon.def && P.weapon.def.id === id) return true;
+    if (P.armor && P.armor.def && P.armor.def.id === id) return true;
+    if (P.ring && P.ring.def && P.ring.def.id === id) return true;
+  }
+  return false;
+}
+// 보유 장비가 하나도 없는 극초반 예외만 기존 전체 풀(폴백) — 그 외엔 보유 장비 조각만
+function v810ShardShopFilter(ids) {
+  if (!ids || !ids.length) return ids || [];
+  const owned = ids.filter(v810EquipOwnedForShardShop);
+  return owned.length ? owned : ids;
+}
+function v810ShardShopIsOwnedOnly() {
+  const all = [];
+  for (const k in WEAPON_DEFS) if (!WEAPON_DEFS[k].hidden) all.push(k);
+  for (const k in ARMOR_DEFS) if (!ARMOR_DEFS[k].hidden) all.push(k);
+  for (const k in RING_DEFS) if (!RING_DEFS[k].hidden) all.push(k);
+  return all.some(v810EquipOwnedForShardShop);
 }
 function v69OpenShardShop() {
   if (!G.player) return false;
@@ -27245,7 +27359,7 @@ function v69RenderShardShop(keepScroll) {
   const goldEl = document.getElementById('shardShopGold');
   if (goldEl) goldEl.textContent = String(meta.wallet);
   const sub = document.getElementById('shardShopSub');
-  if (sub) sub.textContent = '“' + G.floor + '층 조각 상인 — 골드로 원하는 장비 조각을 골라 사세요. (보스 처치 보상)”';
+  if (sub) sub.textContent = '“' + G.floor + '층 조각 상인 — ' + ((typeof v810ShardShopIsOwnedOnly === 'function' && v810ShardShopIsOwnedOnly()) ? '보유 중인 장비' : '원하는 장비') + ' 조각을 골라 사세요. (보스 처치 보상)”';
   const ico = document.getElementById('shardShopIco');
   if (ico && typeof traderDotIcon === 'function') ico.innerHTML = traderDotIcon();
   const ids = v69ShardShopIds();
@@ -28463,7 +28577,7 @@ function toggleSound() {
   meta.sound = !meta.sound;
   saveMeta();
   updateSoundButtons();
-  if (meta.sound) { Sound.resume(); Sound.sfx.ui(); }
+  if (meta.sound) { Sound.resume(); Sound.sfx.ui(); if (typeof v810UserTurnedSoundOn === 'function') v810UserTurnedSoundOn(); }   // v8.1.0 #132 — 백그라운드 복귀 후 소리를 다시 켜면 BGM 스케줄러 정지 해제
   if (typeof BGM !== 'undefined' && BGM.sync) BGM.sync();
 }
 // v2.4 — BGM only on/off (sfx untouched). Always resumes the AudioContext on this user tap.
@@ -28472,6 +28586,7 @@ function toggleBgm() {
   saveMeta();
   updateSoundButtons();
   Sound.resume();
+  if (meta.bgm && typeof v810UserTurnedSoundOn === 'function') v810UserTurnedSoundOn();   // v8.1.0 #132 — 사용자가 BGM 을 켜면(포그라운드일 때) 정지 상태 해제
   if (typeof BGM !== 'undefined' && BGM.sync) BGM.sync();
   toast(meta.bgm ? '🎵 배경음 BGM 켜짐 — 100층마다 새 테마' : '🎵 배경음 BGM 꺼짐', 1100);
 }
@@ -29745,7 +29860,7 @@ function v70TutorialBegin(mode, starterId, back) {
   G.pickups.length = 0; G.items.length = 0; G.effects.length = 0; G.texts.length = 0; G.afterimages.length = 0;
   G.waveQueue.length = 0; G.waveIdx = G.waveCount; G.spawnDelay = 999; G.spawnT = 999;
   G.floorCleared = false; G.isBossFloor = false; G.isMiniBossFloor = false; G.miniBoss = null; G.boss = null; G.bossIntro = null;
-  G.abyssY = ROOM_PH + 40; G.abyssT = 0; G.abyssTick = 0; G.abyssTouchT = 0;
+  G.abyssY = v810AbyssStartY(); G.abyssT = 0; G.abyssTick = 0; G.abyssTouchT = 0;
   G.doorChoice = null; G.doorOffers = null; G.traderNpc = null; G.roomKind = 'normal';
   G.cardOffers = null; G.passiveOffers = null; G.chapterDone = false; G.floorT = 0; G.clearTimeS = null;
   P.x = SPAWN_PT.x; P.y = SPAWN_PT.y; P.hp = P.maxHp; P.inv = 0.5; P.kbx = 0; P.kby = 0;
@@ -33347,6 +33462,19 @@ function buildRoomBg(room) {
   return cv;
 }
 
+// v8.1.0 #126 — 아래 벽 열린 구간을 확장 바닥 타일 한 줄로 덮는다 (바로 아래 확장 첫 줄을 그대로 복사 + 이음매 정리)
+function v810PaintExtOpening79(c, ext, padX, padT) {
+  const ox = padX + V810_EXT_OPEN_T0 * TILE, ow = (V810_EXT_OPEN_T1 - V810_EXT_OPEN_T0 + 1) * TILE;
+  const srcY = padT + ROOM_PH + TILE, dstY = padT + ROOM_PH - TILE;
+  // 복사 원본(확장 2번째 줄)에서 계단(가운데 x 214~266)은 피해 좌우 바닥만 복사하고, 가운데는 계단 줄을 이어 준다
+  try {
+    c.drawImage(ext, ox, srcY, 110, TILE, ox, dstY, 110, TILE);
+    c.drawImage(ext, ox + ow - 110, srcY, 110, TILE, ox + ow - 110, dstY, 110, TILE);
+    const midX = ox + 110, midW = ow - 220;
+    c.drawImage(ext, midX, srcY, midW, TILE, midX, dstY, midW, TILE);
+  } catch (e) { /* ignore */ }
+}
+
 function buildRoomBackdrop(room, padT, padB, padX) {
   padX = padX || 0;
   if (!room.bg) room.bg = buildRoomBg(room);
@@ -33386,6 +33514,8 @@ function buildRoomBackdrop(room, padT, padB, padX) {
   if (padB > 0) v77LowerExt(c, padB, tier);
   c.restore();
   c.drawImage(room.bg, padX, padT);
+  // v8.1.0 #126 — 하단 전투 확장 필드: 방 아래 벽 가운데(열린 구간)를 확장 바닥 한 줄로 덮어 방↔확장을 잇는다
+  if (padB > 0 && V810_EXT_ROWS > 0 && V810_EXT_ROWS <= padB / TILE) v810PaintExtOpening79(c, ext, padX, padT);
   if (!room._v75GlowBaked) {
     const allT = (room._torchBase || room.torches || []).concat(upperTorches);
     room._v75GlowBaked = v75BakeTorchGlow(c, allT, padX, padT);
@@ -34196,7 +34326,7 @@ function drawSkDarkZone(ctx, z, p) {
 
 // ---------- ⑩ 심연의 기술(abyss_art) 절제판 — 단일 2.5D 심연 균열 + 보라/금 참격 2줄 + 오라 1겹 + 불티 16 ----------
 function v77DrawAbyssArtUlt(ctx, e, p) {
-  const cx = ROOM_MIDX, cy = Math.round((IN_Y0 + IN_Y1) / 2);   // 240 · 176
+  const cx = ROOM_MIDX, cy = Math.round((IN_Y0 + IN_Y1_ROOM) / 2);   // 240 · 176 (v8.1.0 #126 — 연출 중심은 방 중앙 고정)
   const act = Math.min(clamp(p / 0.10, 0, 1), clamp((1 - p) / 0.20, 0, 1));
   if (act <= 0.005) return;
   const openK = 1 - Math.pow(1 - clamp(p / 0.22, 0, 1), 2.2);       // 여닫힘: 0→1 (p 0~0.22)
@@ -35726,10 +35856,11 @@ const V807_FX_MAP = {
   charge: { kind: 'launch' }, shCharge: { kind: 'launch' },
   fanTel: { kind: 'cone', ts: -1 },                      // 부채꼴 탄 — 탄이 도착하는 시간에 콘이 사라진다
   v70breathTel: { kind: 'cone', ts: 0.32 },              // 용암 브레스 line 판정 0.30초 + 짧은 잔향
-  v57spikeTel: { kind: 'spikes' },
-  v57voidTel: { kind: 'burst', delay: 0.20, rx: 42 },    // 공허 균열 v57field r42
-  v57meteorTel: { kind: 'burst', delay: 0.75, rx: 31 },  // 화염 폭우 v57field r30 (예고 끝 +0.75초 폭발)
-  crossfreezeTel: { kind: 'burst', rx: 40 },             // 교차 빙결 line 2줄 — 예고 끝과 동시 판정
+  // v8.1.0 #130 — haz:1 = 예고 시작 때 만든 '실제 hazard 좌표(e._v78Haz)'에 그려야 하는 패턴 (tp 추적 금지)
+  v57spikeTel: { kind: 'spikes', haz: 1 },
+  v57voidTel: { kind: 'burst', delay: 0.20, rx: 42, haz: 1 },    // 공허 균열 v57field r42
+  v57meteorTel: { kind: 'burst', delay: 0.75, rx: 31, haz: 1 },  // 화염 폭우 v57field r30 (예고 끝 +0.75초 폭발)
+  crossfreezeTel: { kind: 'burst', rx: 40, haz: 1 },             // 교차 빙결 line 2줄 — 예고 끝과 동시 판정
   v70collapseTel: { kind: 'burst', delay: 0.85, circle: 34 },   // 심연 붕괴 circle r34 (발동 +0.85초)
   v70bellTel: { kind: 'burst', delay: 0.72, circle: 34 },       // 저주의 종소리 circle r34 (발동 +0.72초)
   v70skullTel: { kind: 'burst', delay: 0.26, rx: 34 },   // 해골 십자참 line 4줄 w16 (발동 +0.26초)
@@ -35776,21 +35907,33 @@ function v78FxStrike(e, cause, windSt, now) {
     const tx = mx + Math.cos(ang) * L, ty = my + Math.sin(ang) * L;
     // v8.0.7 #121 — 콘 타임라인 배율(ts): 실제 판정 창에 맞춰 짧게/길게. ts -1(부채꼴 탄)은 탄 비행 시간에 맞춘다
     let cts = (spec.ts && spec.ts > 0) ? spec.ts : 1;
+    let cdly = 0;                      // v8.1.0 #130-2 — 콘 시작 지연(초) · 0 이면 지금처럼 즉시 뻗는다
+    let carr = V710_ARRIVE * cts;      // 콘이 착탄점에 닿는 상대 시각
     if (spec.ts === -1) {
       const ps = (typeof projScale === 'function') ? projScale(G.floor) : 1;
-      const flight = clamp(dist / Math.max(1, 105 * ps), 0.35, 2.0);
-      cts = clamp(flight / V710_FX_T.END, 0.25, 1.4);
+      // v8.1.0 #130-2 — 탄은 bossShot 과 같은 보스 몸통에서 출발한다 · 그 출발점→플레이어 실제 피격(반경 합)까지의 비행 시간
+      const pAim = (typeof G !== 'undefined' && G && G.player) ? G.player : null;
+      const flyA = (e.aimDir !== undefined) ? e.aimDir : Math.atan2(tp.y - e.y, tp.x - e.x);
+      const bx0 = e.x + Math.cos(flyA) * 10, by0 = e.y - (e.h || 16) * 0.45 + Math.sin(flyA) * 10;
+      const txP = pAim ? pAim.x : tp.x, tyP = pAim ? pAim.y : tp.y;
+      const pRad = pAim ? (pAim.r || 7) : 7;
+      const bRad = 3.7 * ((typeof V61_ENEMY_SHOT_SCALE !== 'undefined') ? V61_ENEMY_SHOT_SCALE : 1);
+      const flyLen = Math.max(0, Math.hypot(txP - bx0, tyP - by0) - pRad - bRad);
+      const flight = clamp(flyLen / Math.max(1, 105 * ps), 0.25, 2.4);
+      cts = clamp(flight / V710_FX_T.END, 0.25, 0.60);
+      carr = V710_ARRIVE * cts;
+      cdly = Math.max(0, flight - carr);   // 콘이 늦게 출발해 탄이 닿는 순간 착탄점(reach 1.0)에 닿는다
     }
     v78FxPush({ kind: 'cone', t0: now, dur: 1.55, palKey: fam, mx: mx, my: my, ang: ang, L: L, w0: 3.2 * fx, w1: 30 * fx,
-      u0: (geo.id === 'r:100') ? 0 : -10, v710: 1, fxs: fx, tx: tx, ty: ty, ts: cts,
+      u0: (geo.id === 'r:100') ? 0 : -10, v710: 1, fxs: fx, tx: tx, ty: ty, ts: cts, dly: cdly,
       ymin: (geo.id === 'r:100') ? Math.round(my) - 4 : null });
     for (let i = 0; i < 3; i++) {
       // v7.10 (#91) 착탄 불꽃기둥 3개(호흡 높이 sin(12t)+sin(27t)) — 82_v710.js v710ImpactPillar 가 그린다
       const pspec = [[0, 0, 60, 8.2, 1], [-22, 3, 34, 5.6, 2], [21, 3, 36, 5.8, 3]][i];
-      v78FxPush({ kind: 'pillar', t0: now + V710_ARRIVE * cts, dur: 1.25, x: tx + pspec[0] * fx, y: ty + pspec[1] * fx + 4, h: pspec[2] * fx, w: pspec[3] * fx,
-        palKey: fam, seed: pspec[4], v710: 1, t0s: now, ts: cts });
+      v78FxPush({ kind: 'pillar', t0: now + cdly + carr, dur: 1.25, x: tx + pspec[0] * fx, y: ty + pspec[1] * fx + 4, h: pspec[2] * fx, w: pspec[3] * fx,
+        palKey: fam, seed: pspec[4], v710: 1, t0s: now + cdly + carr, ts: cts });
     }
-    v78FxPush({ kind: 'burst', t0: now + 0.20 * cts, dur: 0.62, x: tx, y: ty, rx: 76 * fx, ry: 28 * fx, palKey: fam, waves: 2, embers: false, cracks: true, clen: 44 * fx });
+    v78FxPush({ kind: 'burst', t0: now + cdly + 0.20 * cts, dur: 0.62, x: tx, y: ty, rx: 76 * fx, ry: 28 * fx, palKey: fam, waves: 2, embers: false, cracks: true, clen: 44 * fx });
   } else if (kind === 'sweep') {
     const ang = (e.aimDir !== undefined) ? e.aimDir : Math.atan2(tp.y - geo.chest.y, tp.x - geo.chest.x);
     const cax = Math.cos(ang), say = Math.sin(ang);
@@ -35808,8 +35951,18 @@ function v78FxStrike(e, cause, windSt, now) {
     if (spec.sync) v78FxPush({ kind: 'burst', t0: now + sdly + 0.08, dur: 0.5, x: tp.x, y: tp.y, rx: 34 * fx, ry: 14 * fx, palKey: fam, waves: 2, embers: true, cracks: true, clen: 24 * fx });
   } else if (kind === 'spikes') {
     // v57field r27 은 예고 끝보다 0.15초 먼저(송곳 i=0) 터진다 → 그 시각에 맞춰 그린다
-    for (let i = 0; i < 3; i++) v78FxPush({ kind: 'pillar', t0: now - 0.15 + i * 0.04, dur: 0.5, x: tp.x + (i - 1) * 40 * fx, y: tp.y + (i === 1 ? 0 : 6), h: (i === 1 ? 70 : 48) * fx, w: (i === 1 ? 8 : 6) * fx, palKey: fam, seed: 31 + i });
-    v78FxPush({ kind: 'burst', t0: now - 0.15, dur: 0.6, x: tp.x, y: tp.y, rx: 78 * fx, ry: 30 * fx, palKey: fam, waves: 2, cracks: true, clen: 40 * fx });
+    // v8.1.0 #130 — 예고 시작에 박은 실제 송곳 hazard 위치(e._v78Haz)마다 그 시각(dt)에 터뜨린다
+    const hzs = (spec.haz && e._v78Haz && e._v78Haz.length) ? e._v78Haz : null;
+    if (hzs) {
+      for (let i = 0; i < hzs.length; i++) {
+        const h = hzs[i];
+        v78FxPush({ kind: 'pillar', t0: now + h.dt, dur: 0.5, x: h.x, y: h.y + 4, h: (i === 0 ? 70 : 52) * fx, w: (i === 0 ? 8 : 6) * fx, palKey: fam, seed: 31 + (i % 3) });
+        v78FxPush({ kind: 'burst', t0: now + h.dt, dur: 0.6, x: h.x, y: h.y, rx: (h.r || 27) * fx, ry: (h.r || 27) * 0.46 * fx, palKey: fam, waves: 2, cracks: true, clen: 30 * fx });
+      }
+    } else {
+      for (let i = 0; i < 3; i++) v78FxPush({ kind: 'pillar', t0: now - 0.15 + i * 0.04, dur: 0.5, x: tp.x + (i - 1) * 40 * fx, y: tp.y + (i === 1 ? 0 : 6), h: (i === 1 ? 70 : 48) * fx, w: (i === 1 ? 8 : 6) * fx, palKey: fam, seed: 31 + i });
+      v78FxPush({ kind: 'burst', t0: now - 0.15, dur: 0.6, x: tp.x, y: tp.y, rx: 78 * fx, ry: 30 * fx, palKey: fam, waves: 2, cracks: true, clen: 40 * fx });
+    }
   } else if (kind === 'slam') {
     const sx0 = (e.diveX !== undefined) ? e.diveX : tp.x, sy0 = (e.diveY !== undefined) ? e.diveY : tp.y;
     const sr0 = ((typeof RAID_SLAM_R !== 'undefined' ? RAID_SLAM_R : 38) * (e.raidBoss ? 1.1 : 1));
@@ -35818,11 +35971,24 @@ function v78FxStrike(e, cause, windSt, now) {
     v78FxPush({ kind: 'smoke', t0: now + 0.1, dur: 0.75, x: sx0, y: sy0 - 4, n: 5, seed: 41, rise: 32 * fx, r0: 7 * fx, palKey: fam });
   } else if (kind === 'burst') {
     // v8.0.7 #121 — 실제 판정 반경(rx)에 맞춘 지면 폭발, 실제 폭발 시각(delay)에 터진다
-    let brx = spec.rx ? spec.rx * fx : 86 * fx;
-    if (spec.circle) brx = (typeof v70PatR === 'function') ? v70PatR(e, spec.circle) : spec.circle;
-    const bry = spec.circle ? brx * 0.55 : (spec.ry ? spec.ry * fx : brx * 0.40);
-    v78FxPush({ kind: 'burst', t0: now + delay, dur: 0.68, x: tp.x, y: tp.y, rx: brx, ry: bry, palKey: fam, waves: 3, embers: true, cracks: true, clen: Math.min(48 * fx, brx * 0.8), orb: true, pillar: (fam === 'ice'), big: (brx >= 50) });
-    v78FxPush({ kind: 'embers', t0: now + delay, dur: 0.85, x: tp.x, y: tp.y - 4, n: 26, seed: 77, speed: 54 * fx, spread: 1.6, gravity: -16, palKey: fam, size: 2 });
+    // v8.1.0 #130 — 예고 시작에 박은 실제 hazard 좌표(e._v78Haz)가 있으면 그 자리·그 시각(dt)마다 터뜨린다 (tp 추적 폐지)
+    const hzb = (spec.haz && e._v78Haz && e._v78Haz.length) ? e._v78Haz : null;
+    if (hzb) {
+      for (let i = 0; i < hzb.length; i++) {
+        const h = hzb[i];
+        const hdt = (h.dt === undefined) ? delay : h.dt;
+        let brx = (h.r ? h.r * 1.03 : (spec.rx || 40)) * fx;
+        const bry = brx * 0.40;
+        v78FxPush({ kind: 'burst', t0: now + hdt, dur: 0.68, x: h.x, y: h.y, rx: brx, ry: bry, palKey: fam, waves: 3, embers: true, cracks: true, clen: Math.min(48 * fx, brx * 0.8), orb: true, pillar: (fam === 'ice' || !!h.ice), big: (brx >= 50) });
+        v78FxPush({ kind: 'embers', t0: now + hdt, dur: 0.85, x: h.x, y: h.y - 4, n: 26, seed: 77 + i, speed: 54 * fx, spread: 1.6, gravity: -16, palKey: fam, size: 2 });
+      }
+    } else {
+      let brx = spec.rx ? spec.rx * fx : 86 * fx;
+      if (spec.circle) brx = (typeof v70PatR === 'function') ? v70PatR(e, spec.circle) : spec.circle;
+      const bry = spec.circle ? brx * 0.55 : (spec.ry ? spec.ry * fx : brx * 0.40);
+      v78FxPush({ kind: 'burst', t0: now + delay, dur: 0.68, x: tp.x, y: tp.y, rx: brx, ry: bry, palKey: fam, waves: 3, embers: true, cracks: true, clen: Math.min(48 * fx, brx * 0.8), orb: true, pillar: (fam === 'ice'), big: (brx >= 50) });
+      v78FxPush({ kind: 'embers', t0: now + delay, dur: 0.85, x: tp.x, y: tp.y - 4, n: 26, seed: 77, speed: 54 * fx, spread: 1.6, gravity: -16, palKey: fam, size: 2 });
+    }
   } else if (kind === 'bossburst') {
     // 철벽 진형 — 실제 판정 원은 보스 위치 (플레이어 발밑 가짜 폭발 금지)
     const R = (typeof v70PatR === 'function') ? v70PatR(e, 46) : 46;
@@ -35874,6 +36040,8 @@ function v78DrawDottedZone(ctx, zx, zy, rx, ry, k, col, fillCol) {
 function v78WindZoneOf(e, geo) {
   const cfg = v78CfgOf(e); const fx = (cfg && cfg.fx) || 1;
   if (e.st === 'diveTel' && e.diveX !== undefined) { const r = (typeof RAID_SLAM_R !== 'undefined' ? RAID_SLAM_R : 38) * (e.raidBoss ? 1.1 : 1); return { x: e.diveX, y: e.diveY, rx: r, ry: r * 0.55 }; }
+  // v8.1.0 #130 — 실제 hazard 좌표를 기억한 패턴(화염 폭우·빙하 송곳·공허 균열·교차 빙결)은 그 자리에 예고 점선을 그린다
+  if (e._v78Haz && e._v78Haz.length && e._v78Haz[0]) { const hz = e._v78Haz[0]; const rr = (hz.r || 30) * 1.03; return { x: hz.x, y: hz.y, rx: rr, ry: rr * 0.55 }; }
   const tp = v78TargetPoint(e);
   const fk = (cfg && cfg.strike) || 'slash';
   if (fk === 'cone') return { x: tp.x, y: tp.y, rx: 76 * fx, ry: 28 * fx };
@@ -36003,7 +36171,7 @@ function v78DrawGroundFx(ctx) {
   for (let i = V78_FX.length - 1; i >= 0; i--) {
     const f = V78_FX[i];
     let life = (f.dur || 0.5);
-    if (f.ts && f.ts > 0) life = Math.max(life, (f.kind === 'sweep' ? V710_BM_T.END * f.ts + 0.45 * f.ts + (f.dly || 0) : V710_FX_T.SMOKE * f.ts));   // v8.0.7 #121 — 타임라인 배율 반영
+    if (f.ts && f.ts > 0) life = Math.max(life, (f.kind === 'sweep' ? V710_BM_T.END * f.ts + 0.45 * f.ts + (f.dly || 0) : V710_FX_T.SMOKE * f.ts + (f.dly || 0)));   // v8.0.7 #121 — 타임라인 배율 반영 · v8.1.0 #130-2 콘 dly 포함
     if (now > f.t0 + life + 1.05) V78_FX.splice(i, 1);
   }
   // 예고 장판 (현재 wind 상태인 보스)
@@ -36886,6 +37054,8 @@ function v78DrawWindTop(ctx, e, geo, k, pal, cfg, now) {
 // =====================================================================
 const _v710Reach = [0.24, 0.62, 0.94, 1.0];
 function v710ConeTop(ctx, f, age, pal, now) {
+  // v8.1.0 #130-2 — f.dly = 콘 시작 지연(초): 탄이 도착하는 순간에 콘이 착탄점에 닿도록 늦게 출발 (v710DrawSweep 과 같은 방식)
+  age = age - (f.dly || 0); if (age < 0) return;
   // v8.0.7 #121 — f.ts = 타임라인 배율 (실제 판정 창에 맞춰 콘 수명을 줄인다 · 기본 1)
   const ts = (f.ts && f.ts > 0) ? f.ts : 1;
   const T = (ts === 1) ? V710_FX_T : { EXT: V710_FX_T.EXT * ts, RIPPLE: V710_FX_T.RIPPLE * ts, END: V710_FX_T.END * ts, SMOKE: V710_FX_T.SMOKE * ts };
@@ -37140,7 +37310,9 @@ function v710ImpactPillar(ctx, f, age, pal, now) {
 // v7.10 — 80_v78.js 의 v78DrawConeTop 덮어쓰기 (모든 콘 FX 는 v710 스트림 렌더러로)
 function v78DrawConeTop(ctx, f, age, pal) {
   const cTs = (f.ts && f.ts > 0) ? f.ts : 1;
-  if (age > V710_FX_T.SMOKE * cTs) return;
+  const cDly = f.dly || 0;
+  if (age < cDly) return;                      // v8.1.0 #130-2 — 지연 전에는 그리지 않는다
+  if (age - cDly > V710_FX_T.SMOKE * cTs) return;
   v710ConeTop(ctx, f, age, pal, v78Now());
 }
 
@@ -37459,6 +37631,11 @@ function v711WingSpriteCacheCount() { let n = 0; for (const k in _v711SprCache) 
 //   · 시안 좌표 그대로: drawImage(wing, round(feetX − 34), round(feetY − 51)) · 66×54 · 확대·회전·필터 0
 //   · 파닥임: 대기 4fps · 이동 8fps · 4프레임 고정 픽셀 (진폭 ±7° 시안 04-wing-flap-motion.gif)
 function v711WingFrameOf(moving, t) { return Math.floor((t || 0) * (moving ? 8 : 4)) & 3; }
+// v8.1.0 #131 — 날개 10종 부착 위치 교정 (전수조사 downloads/wings-audit-10/ 확정 테이블)
+//   · 기존: 10종 공통 dy = round(feetY) − 51 한 값 → 모든 날개 뿌리가 얼굴·턱 높이(y 31~35)에 붙어 '머리 위 날개'로 보임
+//   · 수정: 날개별 dy 로 척추 결합 밴드 y=43.0 에 안착 (flame/frost/holy/earth +8 · thunder/shadow/abyss/blood +7 · berserker +9 · archmage +6)
+//   · wing_holy 예외: stage>=2 후광(x26,y13,15×5)만 dy 0(wy0+13) 위치에 별도 blit → 머리 위 후광 유지
+const V101_WING_DY = { wing_flame: 8, wing_frost: 8, wing_thunder: 7, wing_shadow: 7, wing_abyss: 7, wing_holy: 8, wing_earth: 8, wing_blood: 7, wing_berserker: 9, wing_archmage: 6 };
 function drawWingV711(ctx, P, feetX, feetY, moving) {
   if (!P || !P.ring || !P.ring.def || !P.ring.def.wing) return;
   if (!v711WingAtlasReady()) return;
@@ -37467,10 +37644,13 @@ function drawWingV711(ctx, P, feetX, feetY, moving) {
   const frame = v711WingFrameOf(moving, (typeof G !== 'undefined' && G) ? G.t : 0);
   const cv = v711WingSprite(def.id, stage, frame);
   if (!cv) return;
-  const dx = Math.round(feetX) - 34, dy = Math.round(feetY) - 51;
+  const dx = Math.round(feetX) - 34;
+  const wy0 = Math.round(feetY) - 51;
+  const wy = wy0 + (V101_WING_DY[def.id] || 0);
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(cv, dx, dy);
+  ctx.drawImage(cv, dx, wy);
+  if (def.id === 'wing_holy' && stage >= 2) ctx.drawImage(cv, 26, 13, 15, 5, dx + 26, wy0 + 13, 15, 5);   // 후광만 머리 위(dy 0) 고정
   ctx.restore();
 }
 
@@ -38336,6 +38516,9 @@ const V80_AD_TEST_IDS = {
 const V80_MOCK_AD_SEC = 3;
 
 let _v80AdBusy = false;
+let _v80AdBusyAt = 0;            // v8.1.0 #127 — 광고 요청 시작 시각(ms) · 응답 없이 멈춘 busy 자동 해제용
+let _v80AdLastErr = null;        // v8.1.0 #127 — 마지막 광고 실패 진단 { placement, code, message, at } (실기기 진단용)
+const V810_AD_TIMEOUT_MS = 45000;   // v8.1.0 #127 — 네이티브 광고 응답 대기 상한(이 시간 넘으면 unavailable 로 풀어준다)
 let _v80AdForceNext = null;
 let _v80AdForceNextInter = null;   // v8.0.2 #107 — 테스트용 전면광고 결과 강제
 let _v80MockAd = null;   // { resolve, timer, sec, rewarded, kind, placement, escHandler }
@@ -38357,6 +38540,28 @@ function v80AdsInit() {
     }
   } catch (e) { /* ignore */ }
   return Promise.resolve(true);
+}
+// v8.1.0 #127 — 실패 진단 기록(콘솔 + 마지막 오류 보관) · 실기기에서 No Fill / 플러그인 없음 / 시간 초과를 구분해 추적
+function v80AdDiagFail(placement, code, message) {
+  _v80AdLastErr = { placement: placement || '', code: String(code || ''), message: String(message || '').slice(0, 160), at: (typeof Date !== 'undefined') ? Date.now() : 0 };
+  try { console.warn('[AbyssAds] 광고 실패 — placement=' + (placement || '') + ' · code=' + (code || '') + ' · ' + String(message || '').slice(0, 160)); } catch (e) { /* ignore */ }
+  return _v80AdLastErr;
+}
+function v80AdDiagLog(msg) { try { console.log('[AbyssAds] ' + msg); } catch (e) { /* ignore */ } }
+function v80AdLastError() { return _v80AdLastErr; }
+// v8.1.0 #127 — 응답이 영영 오지 않아 버튼이 '광고 재생 중…' 에 갇히는 경우를 막는다 (시간 초과 → unavailable)
+function v80AdWithTimeout(p, placement) {
+  return new Promise(function (resolve) {
+    let done = false;
+    const timer = setTimeout(function () {
+      if (done) return;
+      done = true; _v80AdBusy = false;
+      v80AdDiagFail(placement, 'timeout', '광고 응답 없음 (' + V810_AD_TIMEOUT_MS + 'ms)');
+      resolve('unavailable');
+    }, V810_AD_TIMEOUT_MS);
+    Promise.resolve(p).then(function (r) { if (done) return; done = true; clearTimeout(timer); resolve(r); },
+      function (e) { if (done) return; done = true; clearTimeout(timer); v80AdDiagFail(placement, 'exception', (e && e.message) || e); resolve('unavailable'); });
+  });
 }
 
 // ---------- 웹/테스트: 3초 테스트 광고 오버레이 (보상형 · 전면/휴식 광고 공용) ----------
@@ -38443,26 +38648,44 @@ function v80MockAdInterstitial(reason) { return v80MockAdShow(reason, 'interstit
 // ---------- 네이티브: Capacitor AdMob (보상형 전용) ----------
 function v80AdmobShowRewarded(placement) {
   const M = v80AdmobPlugin();
-  if (!M || typeof M.prepareRewardVideoAd !== 'function' || typeof M.showRewardVideoAd !== 'function') return Promise.resolve('unavailable');
-  _v80AdBusy = true;
-  return Promise.resolve(M.prepareRewardVideoAd({ adId: V80_AD_TEST_IDS.rewarded, isTesting: true }))
-    .then(function () { return M.showRewardVideoAd(); })
+  if (!M || typeof M.prepareRewardVideoAd !== 'function' || typeof M.showRewardVideoAd !== 'function') {
+    v80AdDiagFail(placement, 'no_plugin', 'AdMob 플러그인 또는 메서드 없음');
+    return Promise.resolve('unavailable');
+  }
+  _v80AdBusy = true; _v80AdBusyAt = Date.now();
+  v80AdDiagLog('보상형 광고 요청 — ' + placement + ' · adId=' + V80_AD_TEST_IDS.rewarded);
+  let req;
+  try {   // v8.1.0 #127 — prepare 호출이 동기 예외를 던져도 busy/버튼이 갇히지 않게 Promise 로 감싼다
+    req = Promise.resolve(M.prepareRewardVideoAd({ adId: V80_AD_TEST_IDS.rewarded, isTesting: true }))
+      .then(function () { return M.showRewardVideoAd(); });
+  } catch (e) {
+    _v80AdBusy = false;
+    v80AdDiagFail(placement, 'prepare_throw', (e && e.message) || e);
+    v80AnSend({ event: 'ad_failed', placement: placement, code: 'prepare_throw' });
+    return Promise.resolve('unavailable');
+  }
+  return req
     .then(function (reward) {
       _v80AdBusy = false;
-      if (reward) { v80AnSend({ event: 'ad_rewarded', placement: placement }); return 'rewarded'; }
+      if (reward) { v80AdDiagLog('보상형 광고 완료 — ' + placement); v80AnSend({ event: 'ad_rewarded', placement: placement }); return 'rewarded'; }
+      v80AdDiagLog('보상형 광고 결과 없음(보상 미지급) — ' + placement);
       return 'dismissed';
     })
     .catch(function (e) {
       _v80AdBusy = false;
-      const code = (e && (e.code || e.message)) ? String(e.code || e.message) : '';
-      if (/CANCEL/i.test(code)) return 'dismissed';
+      const msg = (e && (e.message || e.errorMessage)) ? String(e.message || e.errorMessage) : String(e || '');
+      const code = (e && (e.code || e.errorCode)) ? String(e.code || e.errorCode) : msg.slice(0, 40);
+      if (/CANCEL/i.test(code) || /CANCEL/i.test(msg)) return 'dismissed';
+      v80AdDiagFail(placement, code, msg);
       v80AnSend({ event: 'ad_failed', placement: placement, code: code.slice(0, 40) });
       return 'unavailable';
     });
 }
 
 function v80ShowRewarded(placement) {
-  if (_v80AdBusy) return Promise.resolve('dismissed');   // 중복 탭 잠금 — 한 번만 처리
+  // v8.1.0 #127 — 45초 넘게 응답 없는 stale busy 는 자동 해제 (그 뒤 다시 누르면 정상 시도)
+  if (_v80AdBusy && _v80AdBusyAt && (Date.now() - _v80AdBusyAt) > V810_AD_TIMEOUT_MS) { _v80AdBusy = false; v80AdDiagLog('stale busy 자동 해제 — ' + placement); }
+  if (_v80AdBusy) { v80AdDiagLog('광고 요청 무시 — 이미 진행 중 (' + placement + ')'); return Promise.resolve('dismissed'); }   // 중복 탭 잠금 — 한 번만 처리
   if (_v80AdForceNext) {
     const forced = _v80AdForceNext; _v80AdForceNext = null;
     if (forced === 'rewarded') v80AnSend({ event: 'ad_rewarded', placement: placement });
@@ -38473,17 +38696,28 @@ function v80ShowRewarded(placement) {
   try { test = new URLSearchParams(location.search).get('adtest') || ''; } catch (e) { test = ''; }
   if (test === 'instant') { v80AnSend({ event: 'ad_rewarded', placement: placement }); return Promise.resolve('rewarded'); }
   if (test === 'unavailable') { v80AnSend({ event: 'ad_failed', placement: placement }); return Promise.resolve('unavailable'); }
-  if (v80AdmobPlugin()) return v80AdmobShowRewarded(placement);
+  if (v80AdmobPlugin()) return v80AdWithTimeout(v80AdmobShowRewarded(placement), placement);   // v8.1.0 #127 — 응답 없음 시간 초과 해제
   return v80MockAdRewarded(placement);
 }
 
 // ---------- 네이티브: Capacitor AdMob 전면(Interstitial) — v8.0.2 #107 50층마다 1회 휴식 광고 ----------
 function v80AdmobShowInterstitial(reason) {
   const M = v80AdmobPlugin();
-  if (!M || typeof M.prepareInterstitial !== 'function' || typeof M.showInterstitial !== 'function') return Promise.resolve('unavailable');
-  _v80AdBusy = true;
-  return Promise.resolve(M.prepareInterstitial({ adId: V80_AD_TEST_IDS.interstitial, isTesting: true }))
-    .then(function () { return M.showInterstitial(); })
+  if (!M || typeof M.prepareInterstitial !== 'function' || typeof M.showInterstitial !== 'function') {
+    v80AdDiagFail(reason, 'no_plugin', 'AdMob 플러그인 또는 메서드 없음');
+    return Promise.resolve('unavailable');
+  }
+  _v80AdBusy = true; _v80AdBusyAt = Date.now();
+  let req;
+  try {
+    req = Promise.resolve(M.prepareInterstitial({ adId: V80_AD_TEST_IDS.interstitial, isTesting: true }))
+      .then(function () { return M.showInterstitial(); });
+  } catch (e) {
+    _v80AdBusy = false;
+    v80AdDiagFail(reason, 'prepare_throw', (e && e.message) || e);
+    return Promise.resolve('unavailable');
+  }
+  return req
     .then(function () {
       _v80AdBusy = false;
       v80AnSend({ event: 'ad_interstitial_closed', placement: reason, cause: 'shown' });
@@ -38491,8 +38725,10 @@ function v80AdmobShowInterstitial(reason) {
     })
     .catch(function (e) {
       _v80AdBusy = false;
-      const code = (e && (e.code || e.message)) ? String(e.code || e.message) : '';
-      if (/CANCEL/i.test(code)) return 'dismissed';
+      const msg = (e && (e.message || e.errorMessage)) ? String(e.message || e.errorMessage) : String(e || '');
+      const code = (e && (e.code || e.errorCode)) ? String(e.code || e.errorCode) : msg.slice(0, 40);
+      if (/CANCEL/i.test(code) || /CANCEL/i.test(msg)) return 'dismissed';
+      v80AdDiagFail(reason, code, msg);
       v80AnSend({ event: 'ad_failed', placement: reason, code: code.slice(0, 40) });
       return 'unavailable';
     });
@@ -38534,7 +38770,8 @@ const AbyssAds = {
   showPrivacyOptions: v80ShowPrivacyOptions,
   __mockForce: function (result) { _v80AdForceNext = (result === 'rewarded' || result === 'dismissed' || result === 'unavailable') ? result : null; return _v80AdForceNext; },
   __mockForceInter: function (result) { _v80AdForceNextInter = (result === 'shown' || result === 'completed' || result === 'dismissed' || result === 'unavailable') ? result : null; return _v80AdForceNextInter; },
-  __mockAdState: function () { return { busy: _v80AdBusy, open: !!_v80MockAd }; }
+  __mockAdState: function () { return { busy: _v80AdBusy, open: !!_v80MockAd }; },
+  lastError: v80AdLastError   // v8.1.0 #127 — 실기기 진단: AbyssAds.lastError() → { placement, code, message, at }
 };
 if (typeof window !== 'undefined') { window.AbyssAds = AbyssAds; window.PDAds = AbyssAds; }
 
@@ -39878,12 +40115,25 @@ function v802OpenSpeedUnlock() {
 // [광고 보고 영구 해금] → 보상형 광고 1회 → rewarded 시 영구 해금 · dismissed/unavailable 은 미해금 유지
 function v802WatchSpeedAd() {
   if (v802SpeedUnlocked()) { v802CloseSpeedUnlock(); v802SpeedGrant(true); return Promise.resolve('rewarded'); }
-  if (typeof AbyssAds === 'undefined' || AbyssAds.busy()) return Promise.resolve('dismissed');
+  // v8.1.0 #127 — 실기기 무반응 방지: 광고 어댑터 없음 · 진행 중(busy) · 동기 예외 · 거부 모두 사용자 안내를 남긴다
+  if (typeof AbyssAds === 'undefined') {
+    try { toast('광고를 불러오지 못했어요 — 잠시 후 다시 시도해 주세요', 1700); } catch (e) { /* ignore */ }
+    return Promise.resolve('unavailable');
+  }
+  if (AbyssAds.busy()) {
+    try { console.warn('[AbyssAds] speed_unlock — 광고가 아직 진행 중(busy)이라 요청을 건너뜁니다'); } catch (e) { /* ignore */ }
+    try { toast('광고가 아직 준비 중이에요 — 잠시 후 다시 눌러 주세요', 1500); } catch (e) { /* ignore */ }
+    return Promise.resolve('dismissed');
+  }
   if (typeof v80AdsRemoved === 'function' && v80AdsRemoved()) { v802CloseSpeedUnlock(); v802SpeedGrant(true); return Promise.resolve('rewarded'); }
   const b0 = document.getElementById('btnSpeedAdWatch');
   if (b0) { b0.disabled = true; b0.textContent = '광고 재생 중…'; }
   const restore = function () { const b = document.getElementById('btnSpeedAdWatch'); if (b) { b.disabled = false; b.textContent = '📺 광고 보고 영구 해금'; } };
-  return AbyssAds.showRewarded('speed_unlock').then(function (res) {
+  const failToast = function () { try { toast('광고를 불러오지 못했어요 — 잠시 후 다시 시도해 주세요', 1700); } catch (e) { /* ignore */ } };
+  let pr = null;
+  try { pr = AbyssAds.showRewarded('speed_unlock'); }
+  catch (err) { restore(); try { console.warn('[AbyssAds] speed_unlock 호출 예외 — ' + ((err && err.message) || err)); } catch (e) { /* ignore */ } failToast(); return Promise.resolve('unavailable'); }
+  return Promise.resolve(pr).then(function (res) {
     restore();
     const scr = document.getElementById('storeScreen');
     const storeOpen = !!(scr && !scr.hidden);
@@ -39895,10 +40145,15 @@ function v802WatchSpeedAd() {
       else { v802CloseSpeedUnlock(); try { toast('광고를 끝까지 보면 평생 1.5배속이 열려요', 1700); } catch (e) { /* ignore */ } }
     } else {
       v802CloseSpeedUnlock();
-      try { toast('광고를 불러오지 못했어요 — 잠시 후 다시 시도해 주세요', 1700); } catch (e) { /* ignore */ }
+      failToast();
     }
     return res;
-  }).catch(function () { restore(); return 'unavailable'; });
+  }).catch(function (err) {
+    restore();
+    try { console.warn('[AbyssAds] speed_unlock 실패 — ' + ((err && err.message) || err)); } catch (e) { /* ignore */ }
+    failToast();
+    return 'unavailable';
+  });
 }
 
 // 4,900원 광고 제거 적용(구매·복원) → 광고 없이 즉시 평생 해금 + 1.5× ON
@@ -42109,6 +42364,146 @@ if (typeof window !== 'undefined') window.__v808 = { version: V808_VERSION, info
     });
   }
 })();
+
+/* =====================================================================
+   v8.1.0 — v1.0.1 업데이트 묶음 (#126 ~ #132)
+     #126 하단 전투 확장 필드 — 세로 긴 모바일 화면에서 방 아래 빈 띠를 전투 공간으로 편입 (20_world/30_input/79_v77/40_update)
+     #127 AD 1.5× 배속 해금 안 됨 점검 — 보상형 광고 실패 진단(콘솔) · 시간 초과 해제 · 모든 실패 경로 토스트 안내 (88_v80_ads/93_v802)
+     #128 조각 상인 — 현재 보유(해금)한 장비의 조각만 판매 (60_ui)
+     #129 스킬 바닥 장판이 레이드 보스 위로 덮이던 렌더 순서 수정 — drawRaidBoss 를 지면 레이어 뒤로 (50_render)
+     #130 보스 이펙트 피격 좌표·타이밍 일치 — e._v78Haz(실제 hazard 좌표) · v710ConeTop dly (27_v57_stage3/40_update/80_v78/82_v710)
+     #131 날개 10종 부착 위치 교정 — V101_WING_DY + wing_holy 후광 고정 (83_v711)
+     #132 백그라운드/다른 앱/화면 꺼짐 → BGM·오디오 즉시 정지, 복귀 시 원래 설정(pd_bgm·pd_sound)대로만 재개 (이 파일 · 12_bgm · 10_core)
+   · 새 세이브 키 0 · 기존 라이브 기능(#118 #119 #120 #121 #125 Supabase 랭킹 AdMob AbyssBillingPlugin) 100% 보존
+   ===================================================================== */
+const V810_VERSION = '8.1.0';
+
+// =====================================================================
+// v8.1.0 #132 — 백그라운드 전환 시 BGM·오디오 즉시 정지 · 복귀 시 원래 설정대로만 재개
+//   · 웹/미니앱/Android WebView 공통: visibilitychange(hidden) · pagehide · blur → 정지
+//                                                     visibilitychange(visible) · pageshow · focus → 복귀
+//   · Android 네이티브: MainActivity.onPause/onResume → window.__v810AudioOnHide('native_pause') / __v810AudioOnShow('native_resume')
+//                       + Capacitor App appStateChange(isActive)
+//   · 복귀 시 pd_sound·pd_bgm 이 켜져 있을 때만 재생 — 사용자가 꺼 둔 상태면 절대 켜지 않는다
+// =====================================================================
+let _v810AudioHidden = false;   // 백그라운드(정지) 상태
+let _v810AudioHideReason = '';
+
+function v810SfxWanted() { return !!(typeof meta !== 'undefined' && meta && meta.sound); }
+function v810BgmWanted() { return !!(typeof meta !== 'undefined' && meta && meta.sound && meta.bgm); }
+
+function v810AudioOnHide(reason) {
+  if (_v810AudioHidden) return false;
+  _v810AudioHidden = true; _v810AudioHideReason = String(reason || '');
+  // 1) BGM 스케줄러 정지 + AudioContext suspend (BGM·효과음 모두 멈춤)
+  try { if (typeof BGM !== 'undefined' && BGM && typeof BGM.suspend === 'function') BGM.suspend(); } catch (e) { /* ignore */ }
+  try { if (typeof Sound !== 'undefined' && Sound && typeof Sound.suspend === 'function') Sound.suspend(); } catch (e) { /* ignore */ }
+  // 2) HTML5 <audio> 요소가 있으면 모두 일시정지 (현재는 WebAudio 합성음만 쓰지만 방어적으로 처리)
+  try { const els = document.querySelectorAll('audio'); for (let i = 0; i < els.length; i++) { try { els[i].pause(); } catch (e2) { /* ignore */ } } } catch (e) { /* ignore */ }
+  try { console.log('[v810] 백그라운드 → 오디오 정지 (' + _v810AudioHideReason + ')'); } catch (e) { /* ignore */ }
+  return true;
+}
+
+function v810AudioOnShow(reason) {
+  if (!_v810AudioHidden) return false;
+  _v810AudioHidden = false;
+  // 사용자가 소리를 꺼 둔 상태(pd_sound='0')면 AudioContext 를 되살리지 않는다
+  if (v810SfxWanted()) {
+    try { if (typeof Sound !== 'undefined' && Sound && typeof Sound.resume === 'function') Sound.resume(); } catch (e) { /* ignore */ }
+    // BGM 이 켜져 있을 때만(BGM 이 꺼져 있으면 bus gain 이 0 이라 소리는 안 난다) 스케줄러 재가동
+    if (v810BgmWanted()) { try { if (typeof BGM !== 'undefined' && BGM && typeof BGM.resume === 'function') BGM.resume(); } catch (e) { /* ignore */ } }
+    try { if (typeof BGM !== 'undefined' && BGM && typeof BGM.sync === 'function') BGM.sync(); } catch (e) { /* ignore */ }
+  }
+  try { console.log('[v810] 복귀 → 오디오 ' + (v810BgmWanted() ? '재개' : (v810SfxWanted() ? '효과음만 재개 (BGM 꺼짐 유지)' : '꺼짐 유지')) + ' (' + String(reason || '') + ')'); } catch (e) { /* ignore */ }
+  return true;
+}
+
+function v810AudioState() {
+  let bgm = null;
+  try { bgm = (typeof BGM !== 'undefined' && BGM && BGM._state) ? BGM._state() : null; } catch (e) { bgm = null; }
+  return {
+    hidden: _v810AudioHidden, hideReason: _v810AudioHideReason,
+    sfx: v810SfxWanted(), bgm: v810BgmWanted(),
+    pd_bgm: (typeof LS !== 'undefined') ? LS.get('pd_bgm', '1') : null,
+    pd_sound: (typeof LS !== 'undefined') ? LS.get('pd_sound', '1') : null,
+    bgmState: bgm
+  };
+}
+
+// v8.1.0 #132 — 사용자가 (복귀 후) 소리·BGM 토글로 직접 켠 경우: 백그라운드가 아니면 BGM 스케줄러 정지 상태를 풀어준다
+function v810UserTurnedSoundOn() {
+  if (_v810AudioHidden) return false;
+  try { if (typeof BGM !== 'undefined' && BGM && typeof BGM.resume === 'function') BGM.resume(); } catch (e) { /* ignore */ }
+  return true;
+}
+
+// 네이티브(MainActivity)에서 직접 부르는 훅
+if (typeof window !== 'undefined') {
+  window.__v810AudioOnHide = v810AudioOnHide;
+  window.__v810AudioOnShow = v810AudioOnShow;
+}
+
+function v810AudioBind() {
+  if (v810AudioBind._done) return true;
+  v810AudioBind._done = true;
+  try {
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden || document.visibilityState === 'hidden') v810AudioOnHide('visibilitychange');
+      else v810AudioOnShow('visibilitychange');
+    });
+  } catch (e) { /* ignore */ }
+  try { window.addEventListener('pagehide', function () { v810AudioOnHide('pagehide'); }); } catch (e) { /* ignore */ }
+  try { window.addEventListener('pageshow', function () { v810AudioOnShow('pageshow'); }); } catch (e) { /* ignore */ }
+  try { window.addEventListener('blur', function () { v810AudioOnHide('blur'); }); } catch (e) { /* ignore */ }
+  try { window.addEventListener('focus', function () { v810AudioOnShow('focus'); }); } catch (e) { /* ignore */ }
+  try { document.addEventListener('freeze', function () { v810AudioOnHide('freeze'); }); } catch (e) { /* ignore */ }
+  try { document.addEventListener('resume', function () { v810AudioOnShow('resume'); }); } catch (e) { /* ignore */ }
+  // Capacitor App 플러그인 — 앱이 활성/비활성으로 바뀔 때 (Android·iOS WebView)
+  try {
+    const AppP = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) || null;
+    if (AppP && typeof AppP.addListener === 'function') {
+      AppP.addListener('appStateChange', function (st) {
+        if (st && st.isActive) v810AudioOnShow('appStateChange'); else v810AudioOnHide('appStateChange');
+      });
+    }
+  } catch (e) { /* ignore */ }
+  return true;
+}
+v810AudioBind();
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', v810AudioBind);
+window.addEventListener('load', v810AudioBind);
+
+// =====================================================================
+// 검증 훅
+// =====================================================================
+function v810Info() {
+  return {
+    version: V810_VERSION,
+    extRows: (typeof V810_EXT_ROWS === 'number') ? V810_EXT_ROWS : null,
+    inY1: (typeof IN_Y1 === 'number') ? IN_Y1 : null,
+    inY1Room: (typeof IN_Y1_ROOM === 'number') ? IN_Y1_ROOM : null,
+    audio: v810AudioState()
+  };
+}
+
+function v810AttachHooks() {
+  try {
+    if (!window.__pd) return false;
+    window.__pd.V810_VERSION = V810_VERSION;
+    window.__pd.v810 = v810Info;
+    window.__pd.v810ExtRows = function () { return V810_EXT_ROWS; };
+    window.__pd.v810AudioOnHide = v810AudioOnHide;
+    window.__pd.v810AudioOnShow = v810AudioOnShow;
+    window.__pd.v810AudioState = v810AudioState;
+    window.__pd.v810UserTurnedSoundOn = v810UserTurnedSoundOn;
+    return true;
+  } catch (e) { return false; }
+}
+if (!v810AttachHooks()) {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', v810AttachHooks);
+  window.addEventListener('load', v810AttachHooks);
+}
+if (typeof window !== 'undefined') window.__v810 = { version: V810_VERSION, info: v810Info, audioState: v810AudioState };
 
 </script>
 </body>
