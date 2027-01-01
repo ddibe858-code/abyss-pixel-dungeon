@@ -41842,6 +41842,274 @@ if (typeof window !== 'undefined') window.__v808 = { version: V808_VERSION, info
   } catch (e) { /* ignore */ }
 })();
 
+/* =====================================================================
+   v8.0.9 — Supabase 실시간 랭킹 LIVE 연결 (pixel-dungeon/launch/supabase/03_client_hook_snippet.js 기반)
+     · SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY(브라우저 공개 키 전용) 로 AbyssLeaderboard.setConfig(url, key) 실행
+       → 이후 랭킹 조회(get_leaderboard) · 기록 제출(submit_score) 이 실서버 REST RPC 로 간다
+     · 연결에 성공하면 랭킹 화면 안내가 「🟢 실시간 서버 랭킹」으로 바뀐다 (90_v80_rank_live.js 무수정)
+     · 오프라인/차단 시: 기존 로컬 랭킹 폴백 그대로 (fetchBoard .catch → localBoard · submitScore .catch → pd_lb_pending 대기)
+     · 부팅 시 1회: ① pd_lb_pending(서버 없던 동안 등록해 둔 내 기록) 재제출 → ② 기기에 남은 역대 최고 기록 1회 이관
+       (이관 표시는 기존 pd_lb_migrated 키 재사용 — 새 세이브 키 추가 0 · 기존 pd_lb_uid/pd_lb_migrated/pd_lb_pending 만 사용)
+     · 영수증 검증 Edge Function 호출 도우미 window.AbyssReceipts (초안 · 지급 코드에는 아직 연결 안 함)
+     · 보안: 공개(publishable) 키만 사용. 비밀 키가 들어오면 연결을 거부한다(안전장치). 외부 요청은 Supabase 프로젝트 1곳뿐.
+   ===================================================================== */
+(function () {
+  'use strict';
+
+  const V809_VERSION = '8.0.9';
+
+  // ── ① 실서버 공개 접속 정보 (Supabase Seoul 프로젝트 · 브라우저 공개 키 전용) ──────────────
+  var SUPABASE_URL = 'https://ehuhfhenlkshcmjoxocr.supabase.co';                 // 끝에 / 없이
+  var SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Pxn4W3oL8cLKnNVAL1aBfg_vIESsj0R';
+  // ───────────────────────────────────────────────────────────────────────────────────────
+
+  var VERIFY_FN = 'verify-purchase';          // Edge Function 이름 (supabase/functions/verify-purchase)
+  var MIGRATED_KEY = 'pd_lb_migrated';        // 기존 로컬 최고 기록 1회 이관 표시 (v8.0 부터 있던 pd_lb_migrated 키 재사용)
+  var VERIFY_TIMEOUT_MS = 9000;
+  var LB_DIFFS = ['easy', 'hard', 'hell'];
+  var SECRET_PREFIX = 'sb_' + 'sec';          // 비밀 키 접두사(sb_sec…) — 문자열 그대로 두지 않고 조각으로 검사
+  var SERVICE_ROLE = 'service' + '_role';     // JWT 안의 관리자 역할 이름 — 조각으로 검사
+
+  var state = { url: '', key: '', configured: false, flushing: false, lastError: '' };
+
+  function trimSlash(u) {
+    var s = String(u == null ? '' : u).trim();
+    while (s.length > 1 && s.charAt(s.length - 1) === '/') s = s.slice(0, -1);
+    return s;
+  }
+
+  // 비밀(관리자) 키가 실수로 들어오면 연결 자체를 거부한다 (안전장치)
+  function looksLikeSecretKey(key) {
+    var k = String(key || '');
+    if (k.indexOf(SECRET_PREFIX) === 0) return true;
+    var parts = k.split('.');
+    if (parts.length === 3) {
+      try {
+        var b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4 !== 0) b64 += '=';
+        var payload = JSON.parse(atob(b64));
+        if (payload && (payload.role === SERVICE_ROLE || payload.role === 'supabase_admin')) return true;
+      } catch (e) { /* JWT 가 아니면 아래 형식 검사로 넘어간다 */ }
+    }
+    return false;
+  }
+
+  // '' 이면 통과, 아니면 이유 문자열
+  function validateConfig(url, key) {
+    if (!url && !key) return 'empty';
+    if (url.indexOf('https://') !== 0 || url.indexOf('.', 8) < 0 || url.indexOf(' ') >= 0) return 'bad_url';
+    if (!key || key.length < 20 || key.indexOf(' ') >= 0 || key.indexOf('<') >= 0 || key.indexOf('>') >= 0) return 'bad_key';
+    if (looksLikeSecretKey(key)) return 'secret_key_blocked';
+    return '';
+  }
+
+  // pd_lb_pending — 90_v80_rank_live.js 와 같은 키·같은 모양 ({ diff: rec })
+  function readPending() {
+    try {
+      var raw = localStorage.getItem('pd_lb_pending');
+      var o = raw ? JSON.parse(raw) : {};
+      return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+    } catch (e) { return {}; }
+  }
+  function writePending(o) {
+    try { localStorage.setItem('pd_lb_pending', JSON.stringify(o || {})); } catch (e) { /* ignore */ }
+  }
+
+  // ── 서버 연결 — 90_v80_rank_live.js 의 V80_LB_CFG 를 채운다 ──
+  function connect() {
+    var url = trimSlash(SUPABASE_URL);
+    var key = String(SUPABASE_PUBLISHABLE_KEY == null ? '' : SUPABASE_PUBLISHABLE_KEY).trim();
+    var err = validateConfig(url, key);
+    if (err) {
+      state.lastError = err;
+      if (err !== 'empty') { try { console.warn('[AbyssCloud] 설정을 쓰지 않았어요: ' + err); } catch (e) { /* ignore */ } }
+      return false;
+    }
+    if (typeof AbyssLeaderboard === 'undefined' || !AbyssLeaderboard.setConfig) {
+      state.lastError = 'no_leaderboard_adapter';
+      return false;
+    }
+    AbyssLeaderboard.setConfig(url, key);   // 캐시 초기화 포함 · 이후 fetchBoard/submitScore 가 실서버로 간다
+    state.url = url;
+    state.key = key;
+    state.configured = true;
+    state.lastError = '';
+    return true;
+  }
+
+  // ── (2) 오프라인 대기열 재제출 ──
+  //   skipList: 이번에 시도한 난이도를 담아 둔다 → 바로 뒤 이관(migrate)에서 같은 난이도를 또 보내지 않게
+  function flushPending(skipList) {
+    if (!state.configured || state.flushing) return Promise.resolve(0);
+    if (typeof AbyssLeaderboard === 'undefined' || !AbyssLeaderboard.isConfigured()) return Promise.resolve(0);
+    var pend = readPending();
+    var diffs = LB_DIFFS.filter(function (d) { return !!pend[d]; });
+    if (!diffs.length) return Promise.resolve(0);
+    state.flushing = true;
+    var sent = 0;
+    var chain = Promise.resolve();
+    diffs.forEach(function (d) {
+      if (skipList) skipList.push(d);
+      chain = chain.then(function () {
+        var rec = pend[d];
+        if (!rec) return null;
+        return AbyssLeaderboard.submitScore(rec).then(function (r) {
+          sent++;
+          if (r && r.accepted === false && r.reason !== 'rate_limited') {
+            // 서버가 내용 규칙 위반으로 '명시 거부'한 기록만 대기열에서 뺀다 (무한 재시도 방지)
+            //   · rate_limited = 방금 다른 제출이 성공했다는 뜻 → 다음 기회에 재시도
+            //   · accepted:true 면 클라이언트(submitScore)가 pend[d] 를 스스로 지운다
+            var cur = readPending();
+            if (cur[d] && cur[d].updated_at === rec.updated_at) { delete cur[d]; writePending(cur); }
+          }
+        });
+      });
+    });
+    return chain.then(function () { state.flushing = false; return sent; },
+                      function () { state.flushing = false; return sent; });
+  }
+
+  // ── (3) 첫 연결 1회 이관 — 기기에 남은 역대 최고 기록을 'v7.11-migrated' 로 올린다 ──
+  function migrateLocalBestOnce(skipList) {
+    if (!state.configured || typeof AbyssLeaderboard === 'undefined' || !AbyssLeaderboard.localRecord) return Promise.resolve(0);
+    var done = '';
+    try { done = localStorage.getItem(MIGRATED_KEY) || ''; } catch (e) { done = ''; }
+    if (done === '1') return Promise.resolve(0);
+
+    var list = [];
+    for (var i = 0; i < LB_DIFFS.length; i++) {
+      var d = LB_DIFFS[i];
+      if (skipList && skipList.indexOf(d) >= 0) continue;   // 방금 대기열로 이미 보낸 난이도는 건너뜀
+      var rec = null;
+      try { rec = AbyssLeaderboard.localRecord(d); } catch (e) { rec = null; }   // meta.bestFloor·클리어 기록에서 파생
+      if (rec && rec.best_floor >= 1) list.push({ diff: d, rec: rec });
+    }
+    // 표시는 먼저 남긴다 (실패한 건은 submitScore 가 pd_lb_pending 에 넣어 다음에 재시도)
+    try { localStorage.setItem(MIGRATED_KEY, '1'); } catch (e) { /* ignore */ }
+    if (!list.length) return Promise.resolve(0);
+
+    var n = 0;
+    var chain = Promise.resolve();
+    list.forEach(function (item) {
+      chain = chain.then(function () {
+        var rec = {};
+        for (var k in item.rec) if (Object.prototype.hasOwnProperty.call(item.rec, k)) rec[k] = item.rec[k];
+        rec.diff = item.diff;
+        rec.version = 'v7.11-migrated';   // 90_v80_rank_live.js 의 submitScore 가 이 값을 그대로 p_version 으로 보낸다
+        return AbyssLeaderboard.submitScore(rec).then(function () { n++; }, function () { /* ignore */ });
+      });
+    });
+    return chain.then(function () { return n; }, function () { return n; });
+  }
+
+  // ── (4) 영수증 검증 Edge Function 호출 도우미 (초안 · 지급 코드에는 아직 연결 안 함) ──────────
+  var AbyssReceipts = {
+    verify: function (purchaseToken, productId, deviceId) {
+      if (!state.configured) return Promise.resolve({ ok: false, error: 'not_configured' });
+      var token = String(purchaseToken == null ? '' : purchaseToken).trim();
+      if (!token) return Promise.resolve({ ok: false, error: 'bad_token' });
+
+      var dev = deviceId;
+      if (!dev && typeof AbyssLeaderboard !== 'undefined' && AbyssLeaderboard.uid) {
+        try { dev = AbyssLeaderboard.uid(); } catch (e) { dev = null; }
+      }
+      var payload = { purchaseToken: token, productId: String(productId || '') };
+      if (dev) payload.deviceId = String(dev);
+
+      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) { /* ignore */ } }, VERIFY_TIMEOUT_MS) : null;
+
+      return fetch(state.url + '/functions/v1/' + VERIFY_FN, {
+        method: 'POST',
+        headers: {
+          'apikey': state.key,
+          'Authorization': 'Bearer ' + state.key,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload),
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function (res) {
+        if (timer) clearTimeout(timer);
+        return res.json().then(function (j) {
+          return (j && typeof j === 'object') ? j : { ok: false, error: 'bad_response_' + res.status };
+        }, function () {
+          return { ok: false, error: 'bad_response_' + res.status };
+        });
+      }).catch(function () {
+        if (timer) clearTimeout(timer);
+        return { ok: false, error: 'network' };
+      });
+    },
+
+    // 이 응답이면 지급해도 되는가 — ok · verified · duplicate 아님 (3개 모두 참일 때만)
+    canGrant: function (r) {
+      return !!(r && r.ok === true && r.verified === true && r.duplicate !== true);
+    }
+  };
+
+  function boot() {
+    if (!connect()) return;
+    var tried = [];
+    flushPending(tried).then(function () { return migrateLocalBestOnce(tried); });
+  }
+
+  // ── 검증 훅 ──
+  function v809Info() {
+    var lb = (typeof AbyssLeaderboard !== 'undefined') ? AbyssLeaderboard : null;
+    var cfg = (typeof V80_LB_CFG !== 'undefined') ? V80_LB_CFG : { url: '', anonKey: '' };
+    return {
+      version: V809_VERSION,
+      configured: !!(lb && lb.isConfigured && lb.isConfigured()),
+      url: cfg.url || '',
+      keyKind: String(cfg.anonKey || '').indexOf('sb_publishable_') === 0 ? 'publishable' : (cfg.anonKey ? 'other' : ''),
+      cloud: state.configured ? { configured: state.configured, lastError: state.lastError } : { configured: false, lastError: state.lastError }
+    };
+  }
+
+  function v809AttachHooks() {
+    try {
+      if (typeof window === 'undefined') return false;
+      if (window.__pd) {
+        window.__pd.V809_VERSION = V809_VERSION;
+        window.__pd.v809 = v809Info;
+        window.__pd.AbyssCloud = window.AbyssCloud;
+        window.__pd.AbyssReceipts = AbyssReceipts;
+      }
+      window.__v809 = { version: V809_VERSION, info: v809Info };
+      return true;
+    } catch (e) { return false; }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.AbyssReceipts = AbyssReceipts;
+    window.AbyssCloud = {
+      state: function () {
+        return {
+          configured: state.configured,
+          lastError: state.lastError,
+          url: state.configured ? 'https://<프로젝트>.supabase.co' : '',
+          verifyFn: VERIFY_FN
+        };
+      },
+      reconnect: function () {
+        var ok = connect();
+        if (ok) { var t = []; flushPending(t).then(function () { return migrateLocalBestOnce(t); }); }
+        return ok;
+      },
+      flushPending: function () { return flushPending([]); },
+      receipts: AbyssReceipts
+    };
+    v809AttachHooks();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', v809AttachHooks);
+    window.addEventListener('load', v809AttachHooks);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else setTimeout(boot, 0);
+    window.addEventListener('online', function () {
+      if (state.configured) { try { flushPending([]); } catch (e) { /* ignore */ } }
+    });
+  }
+})();
+
 </script>
 </body>
 </html>
