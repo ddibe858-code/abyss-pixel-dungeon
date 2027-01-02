@@ -5692,9 +5692,10 @@ const IN_Y1_ROOM = ROOM_PH - TILE;   // 336 — 방 좌표계 기준 하단 경�
 //   IN_Y1 은 '하단 전투 경계'로, 확장 행 수(V810_EXT_ROWS)만큼 내려간다 (0 이면 기존 v8.0.9 와 100% 동일)
 let IN_Y1 = IN_Y1_ROOM;
 let V810_EXT_ROWS = 0;               // 확장 바닥 타일 행 수 (resizeCanvas 가 화면 비율로 계산)
-const V810_EXT_MAX_ROWS = 12;        // 최대 12행(192px)
-const V810_EXT_OPEN_T0 = 6, V810_EXT_OPEN_T1 = 23;   // 아래 벽 열린 구간 타일(6..23 → x 96..384 · 288px)
-function v810ExtBottomY() { return ROOM_PH + V810_EXT_ROWS * TILE; }   // 확장 필드의 바깥 아래 끝(월드 y)
+// v8.1.1 #133 (A-2안 +7행) — 최대 7행(112px) · 390×844/412×915 에서 7행 · IN_Y1 = 448 (스탯 버튼 위 29px 여유)
+const V810_EXT_MAX_ROWS = 7;
+const V810_EXT_OPEN_T0 = 6, V810_EXT_OPEN_T1 = 23;   // (v8.1.0 #126 당시 열린 구간 — v8.1.1 A-2 는 전폭 통행이라 미사용 · 기록용)
+function v810ExtBottomY() { return ROOM_PH + V810_EXT_ROWS * TILE; }   // 확장 필드의 바깥 아래 끝(월드 y) = 마감 벽(IN_Y1..IN_Y1+16)의 아래 끝
 const ROOM_MIDX = ROOM_PW / 2;  // 240 — 방 가로 중심(아치·계단·레이드 보스·전역기 기준)
 const SPAWN_PT = { x: 240, y: 326 };
 const NORTH_DOOR = { x: 240, y: 8, r: 16 };
@@ -5720,6 +5721,12 @@ const SPAWN_POINTS = [
   { x: 88, y: 64 }, { x: 392, y: 64 }, { x: 88, y: 208 }, { x: 392, y: 208 },
   { x: 168, y: 120 }, { x: 312, y: 120 }, { x: 240, y: 88 }, { x: 240, y: 240 }
 ];
+// v8.1.1 #133 (A-2안) — 확장 아레나(IN_Y1 448)용 몬스터 스폰 8지점: 하단(y 346~428)까지 고르게 분산 (기존 8지점과 같은 개수)
+const V811_SPAWN_POINTS_A2 = [
+  { x: 88, y: 64 }, { x: 392, y: 64 }, { x: 240, y: 96 },
+  { x: 88, y: 352 }, { x: 392, y: 352 }, { x: 88, y: 424 }, { x: 392, y: 424 }, { x: 240, y: 424 }
+];
+function v811SpawnPoints() { return (V810_EXT_ROWS > 0) ? V811_SPAWN_POINTS_A2 : SPAWN_POINTS; }
 
 // ---------- v2 balance constants (SSOT, design 2.5) ----------
 function hashSeed(a, b) {
@@ -7612,6 +7619,7 @@ function genFloor(floor, seed) {
   };
   // v6.3 [R5] 장애물·함정 맵 프리셋 8종 (층 시드 기반 순환 · 일반 보스방 boss_pillars2 · 레이드 층은 빈 방)
   if (typeof v63ApplyMapPreset === 'function') v63ApplyMapPreset(room, floor, (seed === undefined ? (G.seed || 1) : seed));   // 층 시드가 아니라 런 시드 기준 순환(연속 층 중복 0)
+  if (typeof v811ApplyExtSolids === 'function') v811ApplyExtSolids(room);   // v8.1.1 #133 (A-2) — 확장 시 기둥(pillars2) solid 를 새 방 중앙(y 224..256)으로
   // crypt field gimmick: 2 sarcophagus obstacles (block movement & projectiles) — v6.3: 맵 프리셋이 있는 방에선 생략(겹침 방지)
   if (bid === 'crypt' && (!room.preset || room.preset === 'none')) {
     const j = function () { return Math.round((rng() * 32 - 16)); };
@@ -7634,17 +7642,21 @@ function doorAtTile(room, tx, ty) {
 }
 function isSolidTile(room, tx, ty) {
   if (tx < 0 || ty < 0 || tx >= ROOM_TW) return true;
-  // v8.1.0 #126 — 하단 전투 확장 필드(방 아래 벽 너머): 좌우 벽만 아래로 이어지고 가운데는 걸을 수 있는 바닥
-  if (ty >= ROOM_TH) {
-    if (V810_EXT_ROWS <= 0 || ty >= ROOM_TH + V810_EXT_ROWS) return true;
-    if (tx === 0 || tx === ROOM_TW - 1) return true;
+  // v8.1.1 #133 (A-2안) — 확장 시: 옛 남쪽 벽(ty 21)까지 없앤 '전폭 단일 직사각형 아레나'
+  //   · 통행 = ty 1 .. (ROOM_TH-2 + V810_EXT_ROWS) 전폭(tx 1..28) · 맨 아래 마감 벽 1줄(ty >= ROOM_TH-1+V810_EXT_ROWS)은 막힘
+  if (V810_EXT_ROWS > 0) {
+    if (tx === 0 || tx === ROOM_TW - 1 || ty === 0 || ty >= ROOM_TH - 1 + V810_EXT_ROWS) {
+      const d = doorAtTile(room, tx, ty);
+      if (d) return !!d.locked;
+      return true;
+    }
     return false;
   }
+  // 확장 0 (짧은 화면 360×640 등) — v8.1.0 과 100% 동일한 22행 방
+  if (ty >= ROOM_TH) return true;
   if (tx === 0 || tx === ROOM_TW - 1 || ty === 0 || ty === ROOM_TH - 1) {
     const d = doorAtTile(room, tx, ty);
     if (d) return !!d.locked;
-    // v8.1.0 #126 — 아래 벽 가운데(열린 구간)는 확장 필드가 있을 때만 통행 가능
-    if (ty === ROOM_TH - 1 && V810_EXT_ROWS > 0 && tx >= V810_EXT_OPEN_T0 && tx <= V810_EXT_OPEN_T1) return false;
     return true;
   }
   return false;
@@ -11612,6 +11624,8 @@ function resizeCanvas() {
     V810_EXT_ROWS = clamp(fitRows, 0, V810_EXT_MAX_ROWS);
   }
   IN_Y1 = IN_Y1_ROOM + V810_EXT_ROWS * TILE;
+  // v8.1.1 #133 (A-2) — 확장/폴백 전환에 맞춰 기둥 solid(224..256 ↔ 144..176)와 방 배경 캐시를 동기화
+  if (typeof v811SyncExtLayout === 'function') v811SyncExtLayout();
   // v7.5 [#86] 크기가 그대로면 캔버스 재할당·비네트 재굽기 생략 (매 층 enterFloor → resizeCanvas 비용 절감)
   if (canvas.width !== VW || canvas.height !== VH) { canvas.width = VW; canvas.height = VH; }
   ctx = canvas.getContext('2d');
@@ -12731,9 +12745,10 @@ function pickSpawnPoint(r) {
   const room = (G.rooms && G.rooms[G.cur]) ? G.rooms[G.cur] : G.rooms[0];
   const cands = [];
   let far = null, farD = -1;
-  // v8.1.0 #126 — 스폰 지점은 기존 8곳 그대로 (몬스터는 tryMove 로 하단 확장 필드까지 쫓아온다 · 스폰 RNG 순서 보존)
-  for (let i = 0; i < SPAWN_POINTS.length; i++) {
-    const sp = SPAWN_POINTS[i];
+  // v8.1.1 #133 (A-2) — 확장 시 하단(y 346~428)까지 고른 8지점 · 폴백(0행)은 기존 8지점 그대로
+  const _spts = (typeof v811SpawnPoints === 'function') ? v811SpawnPoints() : SPAWN_POINTS;
+  for (let i = 0; i < _spts.length; i++) {
+    const sp = _spts[i];
     if (solidHit(room, sp.x, sp.y, 12)) continue;   // v6.3 [R5] 사각형 고체 장애물 내부 스폰 제외
     const dd = dist(sp.x, sp.y, P.x, P.y);
     if (dd > farD) { farD = dd; far = sp; }
@@ -18300,8 +18315,8 @@ function drawDoors(ctx, room) {
   const d = roomDoorInDir(room, 'N');
   const isFinal = G.floor >= MAX_FLOOR;
   const dg = DOORS['N'];
-  // south entry doorway (always open)
-  ctx.fillStyle = 'rgba(125,255,176,0.08)'; ctx.fillRect(DOORS.S.x + 2, DOORS.S.y + 2, DOORS.S.w - 4, DOORS.S.h - 4);
+  // south entry doorway (always open) — v8.1.1 #133 (A-2): 확장 아레나는 남쪽 벽·문이 없다 (전폭 단일 직사각형)
+  if (V810_EXT_ROWS <= 0) { ctx.fillStyle = 'rgba(125,255,176,0.08)'; ctx.fillRect(DOORS.S.x + 2, DOORS.S.y + 2, DOORS.S.w - 4, DOORS.S.h - 4); }
   if (d && d.locked) {
     ctx.fillStyle = '#0c0818'; ctx.fillRect(dg.x, dg.y + 2, dg.w, dg.h - 4);
     ctx.fillStyle = '#8b84a8';
@@ -33348,10 +33363,11 @@ function v77PillarsAndPresets(c, room, tier) {
     else if (z.kind === 'spike') v63DrawSpikePlate(c, z);
   }
 }
-function v77TorchBrackets(c, tier) {
+function v77TorchBrackets(c, tier, list) {
   const P = V77_TIER[tier];
-  for (let i = 0; i < TORCH_POS.length; i++) {
-    const t = TORCH_POS[i];
+  const _list = list || TORCH_POS;   // v8.1.1 #133 (A-2) — 확장 아레나의 새 횃불 배치에도 같은 구간 스타일을 쓴다
+  for (let i = 0; i < _list.length; i++) {
+    const t = _list[i];
     if (tier === 1) {
       v77R(c, t.x - 4, t.y - 3, 8, 6, '#0a0714'); v77R(c, t.x - 3, t.y - 2, 6, 4, '#3a3358'); v77R(c, t.x - 3, t.y - 2, 6, 1, '#5c5480'); v77R(c, t.x - 1, t.y - 1, 2, 2, '#6b5a3a');
     } else if (tier === 2) {
@@ -33478,6 +33494,8 @@ function v810PaintExtOpening79(c, ext, padX, padT) {
 function buildRoomBackdrop(room, padT, padB, padX) {
   padX = padX || 0;
   if (!room.bg) room.bg = buildRoomBg(room);
+  // v8.1.1 #133 (A-2) — 확장 시: 옛 남벽·계단 없이 전폭 단일 직사각형 아레나 (101_v811.js)
+  if (V810_EXT_ROWS > 0 && typeof v811BuildArenaBackdrop === 'function') return v811BuildArenaBackdrop(room, padT, padB, padX);
   if (padT <= 0 && padB <= 0 && padX <= 0) {
     if (!room._v75GlowBaked && SPR && SPR.glow) { room._v75GlowBaked = v75BakeTorchGlow(room.bg.getContext('2d'), room.torches || [], 0, 0); }
     return { canvas: room.bg, torches: [] };
@@ -33514,8 +33532,7 @@ function buildRoomBackdrop(room, padT, padB, padX) {
   if (padB > 0) v77LowerExt(c, padB, tier);
   c.restore();
   c.drawImage(room.bg, padX, padT);
-  // v8.1.0 #126 — 하단 전투 확장 필드: 방 아래 벽 가운데(열린 구간)를 확장 바닥 한 줄로 덮어 방↔확장을 잇는다
-  if (padB > 0 && V810_EXT_ROWS > 0 && V810_EXT_ROWS <= padB / TILE) v810PaintExtOpening79(c, ext, padX, padT);
+  // (v8.1.1 #133) v8.1.0 #126 의 아래 벽 열린 구간 덮기(v810PaintExtOpening79)는 A-2 전폭 아레나에서 쓰지 않는다
   if (!room._v75GlowBaked) {
     const allT = (room._torchBase || room.torches || []).concat(upperTorches);
     room._v75GlowBaked = v75BakeTorchGlow(c, allT, padX, padT);
@@ -33559,6 +33576,8 @@ function drawAmbient(ctx, room) {
   if (!room) return;
   const tier = room.v77Tier || v77TierOfRoom(room);
   const t = G.t;
+  // v8.1.1 #133 (A-2) — 확장 아레나에서는 입자도 새 바닥 끝(IN_Y1)까지 내려온다
+  const _ah = (V810_EXT_ROWS > 0 && typeof IN_Y1 === 'number') ? IN_Y1 : ROOM_PH;
   const n = tier === 4 ? 16 : 13;
   ctx.save();
   for (let i = 0; i < n; i++) {
@@ -33566,27 +33585,27 @@ function drawAmbient(ctx, room) {
     let x, y, a, size, col;
     if (tier === 1) {           // 초록 포자
       x = bx + Math.sin(t * 0.7 + i * 1.3) * 10;
-      y = ROOM_PH - ((t * (8 + (i % 3) * 5) + i * 61) % (ROOM_PH + 20)) + Math.sin(t * 1.4 + i) * 5;
+      y = _ah - ((t * (8 + (i % 3) * 5) + i * 61) % (_ah + 20)) + Math.sin(t * 1.4 + i) * 5;
       a = 0.30 + 0.26 * Math.sin(t * 1.8 + i * 0.7); size = (i % 4 === 0) ? 2 : 1;
       col = i % 2 ? '#9be07a' : '#d0ffb0';
     } else if (tier === 2) {    // 푸른 영혼 먼지
       x = bx + Math.sin(t * 0.5 + i) * 12 + t * 2;
-      y = (i * 41 + Math.sin(t * 0.8 + i * 1.7) * 14) % ROOM_PH;
+      y = (i * 41 + Math.sin(t * 0.8 + i * 1.7) * 14) % _ah;
       a = 0.24 + 0.2 * Math.sin(t * 1.5 + i); size = (i % 5 === 0) ? 2 : 1;
       col = i % 2 ? '#9fd0ff' : '#dfeaff';
     } else if (tier === 3) {    // 오르는 불티
       x = bx + Math.sin(t * 0.9 + i) * 6;
-      y = ROOM_PH - ((t * (18 + (i % 5) * 7) + i * 53) % (ROOM_PH + 20));
+      y = _ah - ((t * (18 + (i % 5) * 7) + i * 53) % (_ah + 20));
       a = 0.4 + 0.3 * Math.sin(t * 3 + i); size = (i % 3 === 0) ? 2 : 1;
       col = i % 2 ? '#ff9a3c' : '#ffd15c';
     } else if (tier === 4) {    // 눈송이
       x = bx + t * (8 + (i % 4) * 4) + Math.sin(t * 1.1 + i) * 8;
-      y = (t * (12 + (i % 4) * 5) + i * 47) % ROOM_PH;
+      y = (t * (12 + (i % 4) * 5) + i * 47) % _ah;
       a = 0.35 + 0.3 * Math.sin(t * 2 + i); size = (i % 4 === 0) ? 2 : 1;
       col = i % 2 ? '#eefaff' : '#bfeaff';
     } else {                    // 보라·금 공허 입자
       x = bx + Math.sin(t * 0.6 + i * 0.9) * 14;
-      y = (i * 47 + Math.sin(t * 1.1 + i) * 16 + ROOM_PH) % ROOM_PH;
+      y = (i * 47 + Math.sin(t * 1.1 + i) * 16 + _ah) % _ah;
       a = 0.26 + 0.24 * Math.sin(t * 1.9 + i); size = (i % 4 === 0) ? 2 : 1;
       col = i % 3 === 0 ? '#ffd76a' : (i % 3 === 1 ? '#c07bff' : '#8a5cff');
     }
@@ -42504,6 +42523,321 @@ if (!v810AttachHooks()) {
   window.addEventListener('load', v810AttachHooks);
 }
 if (typeof window !== 'undefined') window.__v810 = { version: V810_VERSION, info: v810Info, audioState: v810AudioState };
+
+/* =====================================================================
+   v8.1.1 — #133 (A-2안 · +7행 · IN_Y1 = 448) 전폭 단일 직사각형 아레나
+     · V810_EXT_MAX_ROWS = 7 (20_world) — 390×844 / 412×915 에서 7행 · IN_Y1 448
+     · 옛 남쪽 가로 벽(y336..352)·계단 완전 삭제 → 16..IN_Y1 전폭(x16..464) 이음매 0 바닥
+     · 맨 아래 IN_Y1..IN_Y1+16 남쪽 마감 벽 1줄 + 횃불 3개(56 / 240 / 424)
+     · 1구간(수로) 오브제 재배치 — 기둥 by 256(solid 224..256) · 물웅덩이 4 · 배수구 2 · 상자/통 ·
+       좌우 벽 횃불 96 / 232 / 368 3쌍  (README_A2_LAYOUT.md · layout_a2.json A2 그대로)
+     · 2~5구간도 확장 시 같은 단일 직사각형으로 다시 굽는다 — 옛 남벽·계단·방 경계 장식 잔여물 0
+     · V810_EXT_ROWS === 0 (짧은 화면 360×640 등) 은 v8.1.0 방 그대로 — 이 파일은 관여하지 않는다
+     · 새 세이브 키 0
+   ===================================================================== */
+const V811_VERSION = '8.1.1';
+
+// A-2안 기준 좌표 (IN_Y1 = 448 · README_A2_LAYOUT.md)
+const V811_EXT_A2 = {
+  IN_Y1: 448,
+  pillarCX: [112, 368], pillarBY: 256, pillarSolidY: 224,
+  puddles: [[90, 72, 20, 7], [384, 104, 17, 7], [120, 346, 24, 8], [356, 388, 21, 7]],
+  glow: [[90, 72, 25], [356, 388, 26]],
+  grates: [[46, 24], [402, 426]],
+  crates: [[424, 408], [446, 414]],
+  barrel: [44, 428],
+  hooks: [[30, 156], [452, 116], [64, 382], [430, 70]],
+  sideTorchY: [96, 232, 368],
+  southTorchX: [56, 240, 424]
+};
+
+// 1구간 오브제 재배치 — IN_Y1 448 이면 A-2 표 그대로, 다른 행 수면 아래쪽 오브제만 IN_Y1 기준으로 따라 내려간다
+function v811A2Layout() {
+  const INY = IN_Y1, dy = INY - 448;
+  return {
+    INY: INY, dy: dy,
+    puddles: [[90, 72, 20, 7], [384, 104, 17, 7], [120, 346 + dy, 24, 8], [356, 388 + dy, 21, 7]],
+    glow: [[90, 72, 25], [356, 388 + dy, 26]],
+    grates: [[46, 24], [402, 426 + dy]],
+    crates: [[424, 408 + dy], [446, 414 + dy]],
+    barrel: [44, 428 + dy],
+    hooks: [[30, 156], [452, 116], [64, 382 + dy], [430, 70]]
+  };
+}
+
+// 확장 아레나 횃불 11개 (위 2 + 좌우 3쌍 + 남쪽 마감 벽 3) — 448 기준 96 / 232 / 368 · 455
+function v811ArenaTorches() {
+  const INY = IN_Y1, bottomY = INY + 7;                 // 448 → 455
+  const midY = Math.round((96 + (INY - 80)) / 2);       // 448 → 232
+  return [
+    { x: 56, y: 9, ph: 0.0 }, { x: 424, y: 9, ph: 1.7 },
+    { x: 8, y: 96, ph: 3.4 }, { x: 472, y: 96, ph: 5.1 },
+    { x: 8, y: midY, ph: 6.8 }, { x: 472, y: midY, ph: 8.5 },
+    { x: 8, y: INY - 80, ph: 10.2 }, { x: 472, y: INY - 80, ph: 11.9 },
+    { x: 56, y: bottomY, ph: 13.6 }, { x: 240, y: bottomY, ph: 15.3 }, { x: 424, y: bottomY, ph: 17.0 }
+  ];
+}
+
+// 안쪽 그림자 — v77InnerShadow 와 같은 값, 세로 길이만 새 방 높이(IN_Y1)
+function v811InnerShadow(c, INY) {
+  for (let i = 0; i < 7; i++) { c.fillStyle = 'rgba(4,3,10,' + (0.34 - i * 0.045).toFixed(3) + ')'; c.fillRect(16, 16 + i, 448, 1); }
+  for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(4,3,10,' + (0.30 - i * 0.05).toFixed(3) + ')'; c.fillRect(16 + i, 16, 1, INY - 16); }
+  for (let i = 0; i < 5; i++) { c.fillStyle = 'rgba(4,3,10,' + (0.24 - i * 0.05).toFixed(3) + ')'; c.fillRect(463 - i, 16, 1, INY - 16); }
+  for (let i = 0; i < 4; i++) { c.fillStyle = 'rgba(4,3,10,' + (0.20 - i * 0.05).toFixed(3) + ')'; c.fillRect(16, INY - 1 - i, 448, 1); }
+}
+
+// ---------------------------------------------------------------------
+// 기둥(pillars2) solid 이동 — 확장 시 y 224..256 (by 256) · 폴백(0행) 시 기존 144..176 (by 176)
+//   대상은 pillars2 프리셋의 'pillar' 2개뿐 (보스 기둥 bossPillar · 복합맵 기둥 · 바위 · 벽은 그대로)
+// ---------------------------------------------------------------------
+function v811ApplyExtSolids(room) {
+  if (!room) return false;
+  const ext = V810_EXT_ROWS > 0;
+  let changed = false;
+  if (room.preset === 'pillars2' && room.solids && room.solids.length === 2) {
+    const wantY = ext ? 224 : 144;
+    for (let i = 0; i < room.solids.length; i++) {
+      const s = room.solids[i];
+      if (s.kind !== 'pillar') continue;
+      if (s.y !== wantY) { s.y = wantY; changed = true; }
+    }
+  }
+  if (room._v811ExtLayout === undefined) room._v811ExtLayout = ext;
+  return changed;
+}
+
+function v811InvalidateRoomBake(room) {
+  room.bg = null; room.bgExt = null; room.bgExtKey = ''; room._torchBase = null; room._v75GlowBaked = false; room.torches = null;
+}
+
+// 리사이즈·층 전환 뒤 호출(30_input resizeCanvas) — 기둥 solid 와 방 배경 캐시를 확장/폴백 레이아웃에 맞춘다
+function v811SyncExtLayout() {
+  try {
+    if (typeof G === 'undefined' || !G || !G.rooms || !G.rooms.length) return;
+    const ext = V810_EXT_ROWS > 0;
+    for (let i = 0; i < G.rooms.length; i++) {
+      const room = G.rooms[i]; if (!room) continue;
+      let dirty = false;
+      if (room.preset === 'pillars2' && room.solids && room.solids.length === 2) {
+        const wantY = ext ? 224 : 144;
+        for (let k = 0; k < room.solids.length; k++) { if (room.solids[k].kind === 'pillar' && room.solids[k].y !== wantY) { room.solids[k].y = wantY; dirty = true; } }
+      }
+      if (room._v811ExtLayout !== undefined && room._v811ExtLayout !== ext) dirty = true;
+      room._v811ExtLayout = ext;
+      if (dirty) v811InvalidateRoomBake(room);
+    }
+  } catch (e) { /* ignore */ }
+}
+
+// ---------------------------------------------------------------------
+// 확장 아레나 백드롭 — 옛 남벽·계단 없이 전폭 단일 직사각형 (1~5구간 공통 · 구간별 팔레트/바닥/소품)
+//   반환: { canvas, torches: 위쪽 높은 벽 횃불 2개 }
+// ---------------------------------------------------------------------
+function v811BuildArenaBackdrop(room, padT, padB, padX) {
+  const tier = room.v77Tier || v77TierOfRoom(room);
+  const P = V77_TIER[tier] || V77_TIER[1];
+  const INY = IN_Y1;
+  const W = ROOM_PW + padX * 2, H = padT + ROOM_PH + padB;
+  const ext = document.createElement('canvas'); ext.width = W; ext.height = H;
+  const c = ext.getContext('2d'); c.imageSmoothingEnabled = false;
+  const rng = mulberry32(((room.seed || 1) ^ 0x51ed270b) >>> 0);
+  c.fillStyle = P.fog; c.fillRect(0, 0, W, H);
+  if (padX > 0) drawSideExt(c, padX, H, { fog: P.fog }, P.pal, rng);
+  c.save(); c.translate(padX, padT);
+  const upperTorches = [];
+  if (padT > 0) {
+    v77UpperExt(c, padT, tier);
+    if (padT >= 40) {
+      const ty = -Math.round(padT * 0.5);
+      const txList = [52, 428];
+      for (let i = 0; i < txList.length; i++) {
+        const tx = txList[i];
+        c.save();
+        v77R(c, tx - 4, ty - 3, 8, 6, '#0a0714');
+        v77R(c, tx - 3, ty - 2, 6, 4, tier === 1 ? '#3a3358' : (tier === 2 ? '#3a3456' : (tier === 3 ? '#3a3038' : (tier === 4 ? '#3f6485' : '#3a2f5c'))));
+        v77R(c, tx - 3, ty - 2, 6, 1, P.wall.hi);
+        v77R(c, tx - 1, ty - 1, 2, 2, tier === 5 ? '#c9a04a' : '#6b5a3a');
+        c.restore();
+        upperTorches.push({ x: tx, y: ty, ph: i * 2.1 + 0.7, glowCol: P.torchGlow, biome: P.biomeId });
+      }
+    }
+  }
+  // 원래 방 배경(위쪽 벽·아치·천장 이끼 등)을 그대로 깔고, 그 위에 새 아레나를 다시 그린다
+  c.drawImage(room.bg, 0, 0);
+
+  // 1) 옛 남쪽 벽(336..)부터 새 마감 벽 끝(INY+16)까지 벽돌로 덮는다 — 옛 남벽·계단 자리 0
+  const bh = P.wall.bh || 8;
+  const yWall = Math.floor(336 / bh) * bh;   // 벽돌 행 정렬 유지(1·2구간 336 · 3구간 333 · 4·5구간 330)
+  const wr = v77Mul((0x5a2 + V810_EXT_ROWS * 97) >>> 0);
+  const wallOpt = Object.assign({ rng: wr }, P.wall);
+  if (tier === 2) wallOpt.glyph = function (x, y, bw2, bh2, r2) { if (r2() < 0.18) v77t2WallGlyph(c, x, y, r2); };
+  v77AshField(c, yWall, INY + 16, wallOpt);
+
+  // 2) 내부 바닥: 같은 시드로 16..INY 전폭(x16..464) 다시 — 옛 소품·옛 남벽·계단 흔적이 모두 깨끗한 바닥으로 덮인다
+  v77Clip(c, 16, 16, 448, INY - 16, function () {
+    if (tier === 1) { v77R(c, 0, 16, 480, INY - 16, '#1b2622'); v77t1Slabs(c, v77Mul(4242), INY); }
+    else if (tier === 2) { v77R(c, 0, 16, 480, INY - 16, '#231d31'); v77t2Slabs(c, v77Mul(5150), INY); }
+    else if (tier === 3) { v77R(c, 0, 16, 480, INY - 16, '#191113'); v77t3Slabs(c, v77Mul(6060), INY); }
+    else if (tier === 4) { v77R(c, 0, 16, 480, INY - 16, '#142639'); v77t4Slabs(c, v77Mul(7070), INY); }
+    else { v77R(c, 0, 16, 480, INY - 16, '#17131f'); v77t5Slabs(c, v77Mul(9090), INY); }
+  });
+
+  // 3) 천장 아치 아래쪽(바닥에 걸친 부분) 다시
+  if (tier === 1) v77t1Arch(c);
+  else if (tier === 2) v77t2Arch(c);
+  else if (tier === 3) v77t3Arch(c);
+  else if (tier === 4) v77t4Arch(c);
+  else v77t5Arch(c);
+
+  // 4) 좌우 벽에 남은 옛 배치 흔적 정리 (1구간: 옛 상자 2px 조각·옛 횃불 받침 y=264)
+  if (tier === 1) {
+    try {
+      c.drawImage(ext, padX + 464, padT + 224, 16, 28, 464, 296, 16, 28);
+      c.drawImage(ext, padX + 0, padT + 242, 16, 12, 0, 258, 16, 12);
+      c.drawImage(ext, padX + 464, padT + 242, 16, 12, 464, 258, 16, 12);
+    } catch (e) { /* ignore */ }
+  }
+
+  // 5) 안쪽 그림자 — 새 방 높이 전체
+  v811InnerShadow(c, INY);
+
+  const dy = INY - 448;
+  const A2 = v811A2Layout();
+
+  if (tier === 1) {
+    // 6) 남쪽 마감 벽 윗면 이끼 (횃불 자리는 비움)
+    const mr2 = v77Mul((0x77a1 + V810_EXT_ROWS * 13) >>> 0);
+    for (let x = 24; x < 460; x += 12 + ((mr2() * 16) | 0)) {
+      let nearTorch = false;
+      for (const sx of [56, 240, 424]) if (Math.abs(sx - (x + 6)) < 24) nearTorch = true;
+      if (nearTorch) continue;
+      if (mr2() < 0.6) { const w = 4 + ((mr2() * 9) | 0); v77R(c, x, INY, w, 2, '#2f4f37'); v77R(c, x + 1, INY, Math.max(1, w - 4), 1, '#4c7a52'); }
+    }
+    // 7) 1구간 오브제 재배치 (A-2) — 물웅덩이 4 · 배수구 2 · 벽가 흠집 4 · 통 · 상자 2
+    for (const p of A2.puddles) v77t1Puddle(c, p[0], p[1], p[2], p[3]);
+    for (const g of A2.grates) v77t1Grate(c, g[0], g[1]);
+    for (const m of A2.hooks) {
+      v77R(c, m[0], m[1] - 3, 1, 3, '#c8c0a0'); v77R(c, m[0] - 1, m[1] - 5, 4, 2, '#8a5a48'); v77R(c, m[0], m[1] - 5, 2, 1, '#c88a70');
+      v77R(c, m[0] + 4, m[1] - 2, 1, 2, '#c8c0a0'); v77R(c, m[0] + 3, m[1] - 4, 3, 2, '#7a4e40');
+    }
+    v77t1Barrel(c, A2.barrel[0], A2.barrel[1]);
+    for (const cr of A2.crates) v77t1Crate(c, cr[0], cr[1]);
+    // 물빛 은은한 발광 (원본과 같은 강도)
+    for (const g of A2.glow) v77Glow(c, g[0], g[1], g[2], '#3ad0c0', 0.06);
+  } else if (tier === 2) {
+    // 6) 2구간(왕릉): 뼈 더미 · 사슬 (바닥 테두리 장식 v77t2Decor 는 새 방 경계와 맞지 않아 다시 그리지 않는다)
+    v77t2Chain(c, 19, 44, 16); v77t2Chain(c, 21, 136, 22); v77t2Chain(c, 18, 230, 14); v77t2Chain(c, 20, 296, 18);
+    v77t2Chain(c, 458, 52, 18); v77t2Chain(c, 460, 142, 14); v77t2Chain(c, 457, 226, 22); v77t2Chain(c, 459, 300, 16);
+    v77t2BonePile(c, 40, 280); v77t2BonePile(c, 420, 70); v77t2BonePile(c, 396, 318 + dy);
+  } else if (tier === 3) {
+    // 6) 3구간(용암 요새): 바닥 균열 · 모루 (옆벽 용암 낙하는 벽 위라 지워지지 않음)
+    v77t3Cracks(c);
+    v77t3Anvil(c, 420, 306 + dy);
+  } else if (tier === 4) {
+    // 6) 4구간(극빙): 눈더미 8 · 고드름 · 얼음 조각 · 얼음 조각상 2
+    v77SnowPile(c, 34, 32, 17, 8); v77SnowPile(c, 446, 32, 17, 8); v77SnowPile(c, 34, 322 + dy, 17, 8); v77SnowPile(c, 446, 322 + dy, 17, 8);
+    v77SnowPile(c, 84, 22, 10, 4); v77SnowPile(c, 396, 22, 10, 4); v77SnowPile(c, 70, 332 + dy, 9, 4); v77SnowPile(c, 410, 332 + dy, 9, 4);
+    const ir = v77Mul(4040);
+    for (let x = 66; x < 416; x += 6 + ((ir() * 9) | 0)) {
+      if (x > 210 && x < 270) continue; if (Math.abs(x - 56) < 12 || Math.abs(x - 424) < 12) continue;
+      const len = 4 + ((ir() * 11) | 0); v77Icicle(c, x, 15, len, 2 + (ir() < 0.35 ? 1 : 0));
+    }
+    v77t4IceStatue(c, 44, 296 + dy); v77t4IceStatue(c, 436, 84);
+    for (const s2 of [[16, 140, 1], [464, 140, -1], [16, 220, 1], [464, 220, -1]]) {
+      const sx = s2[0], sy2 = s2[1], dir = s2[2];
+      for (let k = 0; k < 3; k++) { const by = sy2 + k * 5; v77R(c, dir > 0 ? 12 : 460, by - 4, 6, 2, '#7fd4ff'); v77R(c, dir > 0 ? 12 : 460, by - 3, 6, 1, '#e6f8ff'); v77R(c, dir > 0 ? 10 : 464, by - 2, 4, 1, '#3f93c4'); }
+    }
+  } else {
+    // 6) 5구간(옥좌 성당): 붉은 카펫을 새 바닥 끝까지 이어 그린다(중앙 문양 포함) · 화로 2 · 좌우 금장식 선 연장
+    for (let y = 330; y < INY - 2; y++) { v77RA(c, 13, y, 1, 1, '#c9a04a', 0.75); v77RA(c, 466, y, 1, 1, '#c9a04a', 0.75); }
+    const cx0 = 224, cx1 = 256, cTop = 16, cBot = INY - 4;
+    const cyMid = Math.round((16 + INY) / 2);
+    v77R(c, cx0, cTop, 32, cBot - cTop, '#5e1527');
+    v77R(c, cx0, cTop, 2, cBot - cTop, '#0f0a18'); v77R(c, cx1 - 2, cTop, 2, cBot - cTop, '#0f0a18');
+    v77R(c, cx0 + 2, cTop, 2, cBot - cTop, '#b08a3a'); v77R(c, cx1 - 4, cTop, 2, cBot - cTop, '#b08a3a');
+    for (let y = cTop; y < cBot; y += 6) { v77R(c, cx0 + 2, y, 2, 3, '#d8b45a'); v77R(c, cx1 - 4, y + 3, 2, 3, '#8a6a2a'); }
+    for (let y = cTop; y < cBot; y += 4) v77RA(c, cx0 + 4, y, 24, 1, '#3d0e1a', 0.45);
+    for (let y = 30; y < cBot - 8; y += 24) {
+      if (Math.abs(y - 176) < 66 || Math.abs(y - cyMid) < 66) continue;
+      v77Diamond(c, 240, y, 8, 8, '#7a1e33'); v77Diamond(c, 240, y, 4, 4, '#4a1020'); v77R(c, 239, y - 1, 3, 3, '#c9a04a');
+      v77R(c, cx0 + 7, y - 9, 2, 2, '#b08a3a'); v77R(c, cx1 - 9, y - 9, 2, 2, '#b08a3a'); v77R(c, cx0 + 7, y + 7, 2, 2, '#b08a3a'); v77R(c, cx1 - 9, y + 7, 2, 2, '#b08a3a');
+    }
+    // 중앙 문양 (고리 + 다이아몬드) — 새 방 중앙
+    v77RingPix(c, 240, cyMid, 58, 2, '#6b552a', 0.9); v77RingPix(c, 240, cyMid, 52, 1, '#8a6a2a', 0.7); v77RingPix(c, 240, cyMid, 50, 2, '#4a2f7a', 0.9); v77RingPix(c, 240, cyMid, 26, 1, '#3a2468', 0.85);
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4 + Math.PI / 8; const rx = Math.round(240 + Math.cos(a) * 54), ry = Math.round(cyMid + Math.sin(a) * 54);
+      v77Diamond(c, rx, ry, 3, 3, k % 2 ? '#8a6a2a' : '#6a45c0'); v77R(c, rx - 1, ry - 1, 2, 2, k % 2 ? '#d8b45a' : '#c07bff');
+    }
+    v77Diamond(c, 240, cyMid, 14, 14, '#33255a'); v77Diamond(c, 240, cyMid, 9, 9, '#1e1734'); v77Diamond(c, 240, cyMid, 5, 5, '#8a6a2a'); v77R(c, 238, cyMid - 1, 5, 3, '#d8b45a'); v77R(c, 240, cyMid, 1, 1, '#1a1330');
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; v77R(c, 240 + Math.round(Math.cos(a) * 16) - 1, cyMid + Math.round(Math.sin(a) * 16) - 1, 3, 3, '#8a5cff'); }
+    v77t5Brazier(c, 44, INY - 18); v77t5Brazier(c, 436, INY - 18);
+  }
+
+  // 8) 남쪽 마감 벽 윗면 라인 (1·2구간은 이끼, 나머지는 구간 벽 하이라이트)
+  if (tier !== 1) v77R(c, 16, INY, 448, 1, P.wall.hiDim);
+
+  // 9) 기둥·프리셋 고체·바닥 장판 (프리셋·복합맵 그대로 — 기둥은 확장 시 y 224..256)
+  v77PillarsAndPresets(c, room, tier);
+
+  // 10) 횃불 받침 11개 (위 2 + 좌우 3쌍 + 남쪽 마감 벽 3) — 구간 스타일 그대로
+  const tList = v811ArenaTorches();
+  v77TorchBrackets(c, tier, tList);
+
+  // 11) 남쪽 마감 벽 아래 = 던전 심연(어둠) + 벽 아래 드롭섀도
+  const y0 = INY + 16;
+  const gg = c.createLinearGradient(0, y0, 0, H - padT);
+  gg.addColorStop(0, tier === 1 ? 'rgb(11,22,19)' : P.fog);
+  gg.addColorStop(1, tier === 1 ? 'rgb(3,7,6)' : 'rgb(2,3,5)');
+  c.fillStyle = gg; c.fillRect(0, y0, 480, (H - padT) - y0);
+  for (let i = 0; i < 14; i++) {
+    const a = 0.62 * Math.pow(1 - i / 14, 1.7);
+    c.fillStyle = 'rgba(2,4,4,' + a.toFixed(3) + ')';
+    c.fillRect(0, y0 + i, 480, 1);
+  }
+
+  // 12) 횃불 목록(방 안 11 + 위쪽 높은 벽 2) + 정적 글로우 베이크
+  const roomT = [];
+  for (let i = 0; i < tList.length; i++) roomT.push({ x: tList[i].x, y: tList[i].y, ph: tList[i].ph || 0, glowCol: P.torchGlow, biome: P.biomeId });
+  const allT = roomT.concat(upperTorches);
+  let baked = false;
+  try { baked = v75BakeTorchGlow(c, allT, 0, 0); } catch (e) { baked = false; }
+  c.restore();
+  room._torchBase = roomT;
+  room._v75GlowBaked = !!baked;
+  room._v811ArenaTier = tier;
+  room._v811ArenaINY = INY;
+  return { canvas: ext, torches: upperTorches };
+}
+
+// ---------------------------------------------------------------------
+// 검증 훅
+// ---------------------------------------------------------------------
+function v811Info() {
+  const room = (typeof G !== 'undefined' && G && G.rooms && G.rooms.length) ? G.rooms[G.cur || 0] : null;
+  return {
+    version: V811_VERSION,
+    extRows: (typeof V810_EXT_ROWS === 'number') ? V810_EXT_ROWS : null,
+    maxRows: (typeof V810_EXT_MAX_ROWS === 'number') ? V810_EXT_MAX_ROWS : null,
+    inY1: (typeof IN_Y1 === 'number') ? IN_Y1 : null,
+    arena: room ? { tier: room._v811ArenaTier || null, inY: room._v811ArenaINY || null, torches: (room.torches || []).length, preset: room.preset || null, solids: (room.solids || []).map(function (s) { return { kind: s.kind, x: s.x, y: s.y, w: s.w, h: s.h }; }) } : null,
+    spawn: (typeof v811SpawnPoints === 'function') ? v811SpawnPoints().slice() : null
+  };
+}
+
+function v811AttachHooks() {
+  try {
+    if (!window.__pd) return false;
+    window.__pd.V811_VERSION = V811_VERSION;
+    window.__pd.v811 = v811Info;
+    window.__pd.v811SyncExtLayout = v811SyncExtLayout;
+    return true;
+  } catch (e) { return false; }
+}
+if (!v811AttachHooks()) {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', v811AttachHooks);
+  window.addEventListener('load', v811AttachHooks);
+}
+if (typeof window !== 'undefined') window.__v811 = { version: V811_VERSION, info: v811Info };
 
 </script>
 </body>
