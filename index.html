@@ -11623,7 +11623,12 @@ function resizeCanvas() {
     const fitRows = Math.floor(availCss / scale / TILE);
     V810_EXT_ROWS = clamp(fitRows, 0, V810_EXT_MAX_ROWS);
   }
+  const v812PrevINY1 = IN_Y1;
   IN_Y1 = IN_Y1_ROOM + V810_EXT_ROWS * TILE;
+  // v8.1.2 (#134 P2) — 화면 전환으로 행 수(IN_Y1)가 바뀌면 심연 추격 시작 높이(G.abyssY)도 새 아레나 기준으로 재동기
+  if (IN_Y1 !== v812PrevINY1 && typeof G !== 'undefined' && G && typeof v810AbyssStartY === 'function') {
+    G.abyssY = v810AbyssStartY(); G.abyssT = 0; G.abyssTick = 0;
+  }
   // v8.1.1 #133 (A-2) — 확장/폴백 전환에 맞춰 기둥 solid(224..256 ↔ 144..176)와 방 배경 캐시를 동기화
   if (typeof v811SyncExtLayout === 'function') v811SyncExtLayout();
   // v7.5 [#86] 크기가 그대로면 캔버스 재할당·비네트 재굽기 생략 (매 층 enterFloor → resizeCanvas 비용 절감)
@@ -12294,6 +12299,7 @@ if (typeof meta !== 'undefined' && meta.bestFloor > MAX_FLOOR) meta.bestFloor = 
 function clearWorldLists() {
   G.enemies = []; G.bullets = []; G.shots = []; G.pickups = []; G.items = [];
   G.particles = []; G.texts = []; G.hazards = []; G.afterimages = []; G.effects = [];
+  if (typeof V78_FX !== 'undefined') V78_FX.length = 0;   // v8.1.2 (#134 P2) — 층 이동 시 이전 층/보스 v7.8 FX(광선·콘) 잔존 제거
   // v5.0 — 스킬 장판·잔상·타이머도 층 전환/재도전 때 깔끔히 정리
   G.skillZones = [];
   G.v63Zones = [];
@@ -13947,7 +13953,7 @@ function skillGeoOf(P, def, dir, radius, eKey) {
   const geo = { id: id, shape: g.shape, name: g.name, x: px, y: py, dir: dir, radius: R, dur: SKILL_FX_DUR[id] || 1.0 };
   if (g.shape === 'beam') {
     geo.len = g.len; geo.halfW = g.halfW;
-    geo.x1 = clamp(px + dx * g.len, -40, ROOM_PW + 40); geo.y1 = clamp(py + dy * g.len, -40, ROOM_PH + 40);
+    geo.x1 = clamp(px + dx * g.len, -40, IN_X1 + 40); geo.y1 = clamp(py + dy * g.len, -40, IN_Y1 + 40);   // v8.1.2 (#134 P1) — 확장 아레나(IN_Y1 448) 기준 클램프 (옛 ROOM_PH+40 고정 → 하단에서 빔이 짧아지거나 뒤집힘)
   } else if (g.shape === 'cross') {
     geo.armF = g.armF * rMul; geo.armB = g.armB * rMul; geo.armS = g.armS * rMul; geo.halfW = g.halfW;
   } else if (g.shape === 'dashX') {
@@ -17209,7 +17215,7 @@ function v5RunSkill(def, lv, A, dir, base, preview) {
   //   방 전체의 모든 적에게 6속성 연쇄 폭발 ×ABYSS_ART_MULT. 6종 도트 이펙트가 연쇄·동시에 터지고
   //   큰 네모칸 프레임은 없다(3번 요청). 발동 중 피해는 hit()로 한 번에 들어간다.
   if (id === 'abyss_art') {
-    const cx = ROOM_MIDX, cy = Math.round((IN_Y0 + IN_Y1_ROOM) / 2);   // v8.1.0 #126 — 연출 중심은 방 중앙(고정)
+    const cx = ROOM_MIDX, cy = Math.round((IN_Y0 + IN_Y1) / 2);   // v8.1.2 (#134 P2) — 현재 아레나 중심(확장 시 232)으로 동적 계산
     const list = alive();
     if (!preview) {
       for (let i = 0; i < list.length; i++) {
@@ -18637,11 +18643,12 @@ function drawHazard(ctx, h) {
     // v6.9 [#50] 붉은 위험 격자는 바깥 0.74× 완화 배율을 그대로 받고,
     //        [#52] 초록 안전지대에 남은 초 카운트다운(예: 1.8s) + 줄어드는 원형 게이지 표시
     ctx.save();
-    ctx.beginPath(); ctx.rect(0, 0, ROOM_PW, ROOM_PH); ctx.clip();
+    // v8.1.2 (#134 P0) — 클립·배경 채움을 옛 방 높이(ROOM_PH 352)가 아니라 현재 아레나(IN_Y1 448) 기준으로
+    ctx.beginPath(); ctx.rect(IN_X0, IN_Y0, IN_X1 - IN_X0, IN_Y1 - IN_Y0); ctx.clip();
     const gA0 = ctx.globalAlpha;   // 0.74 (완화 배율)
     const gA = 0.10 + 0.16 * p + Math.sin(h.t * 9) * 0.03;
     ctx.fillStyle = 'rgba(255,40,60,' + gA.toFixed(3) + ')';
-    ctx.fillRect(0, 0, ROOM_PW, ROOM_PH);
+    ctx.fillRect(IN_X0, IN_Y0, IN_X1 - IN_X0, IN_Y1 - IN_Y0);
     // 붉은 격자(도트) — 점점 진해지며 위험을 알린다
     ctx.fillStyle = 'rgba(255,110,120,' + (0.16 + 0.30 * p).toFixed(2) + ')';
     for (let gx = IN_X0; gx <= IN_X1; gx += 16) ctx.fillRect(gx - 1, IN_Y0, 2, IN_Y1 - IN_Y0);
@@ -21671,6 +21678,19 @@ function v58Glow136Of(glow, key) {
   }
   return cv;
 }
+// v8.1.2 렉③ — 68px 캔버스를 매 프레임 2× 스무딩 확대하던 비용 제거: 136px 로 한 번만 확대해 두고 1:1 blit (픽셀 동일 · 횃불 깜박임 유지)
+const _v58Glow136Up = {};
+function v58Glow136UpOf(glow, key) {
+  let cv = _v58Glow136Up[key];
+  if (!cv) {
+    const lo = v58Glow136Of(glow, key);
+    cv = document.createElement('canvas'); cv.width = 136; cv.height = 136;
+    const c = cv.getContext('2d'); c.imageSmoothingEnabled = true;
+    c.drawImage(lo, 0, 0, 136, 136);
+    _v58Glow136Up[key] = cv;
+  }
+  return cv;
+}
 function drawTorches(ctx, room) {
   if (!room.torches) return;
   const baked = !!room._v75GlowBaked;   // v7.5 [#86] 96px 정적 글로우는 백드롭에 합성됨 — 여기선 깜박임 1장(136px)만
@@ -21687,7 +21707,7 @@ function drawTorches(ctx, room) {
     // v3.4 — 한 겹 더 넓은 부드러운 빛 번짐 (깜박임 반영) · v7.5 [#86] 68px 절반 해상도 캔버스를 2× 확대 블릿
     ctx.globalAlpha = 0.20 + fl * 0.07;
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(v58Glow136Of(glow, t.glowCol || '#ffb347'), Math.round(t.x - 68), Math.round(t.y - 68), 136, 136);
+    ctx.drawImage(v58Glow136UpOf(glow, t.glowCol || '#ffb347'), Math.round(t.x - 68), Math.round(t.y - 68));   // v8.1.2 렉③ — 136px 프리베이크 1:1 blit
     ctx.restore();
     const fx = Math.round(t.x), fy = Math.round(t.y - 4);
     ctx.fillStyle = '#ff6a2b';
@@ -22038,17 +22058,45 @@ function drawSkillZones(ctx) {
     else if (z.kind === 'dark' && typeof drawSkDarkZone === 'function') drawSkDarkZone(ctx, z, clamp(z.t / z.dur, 0, 1));   // v7.7 — 흑야 장막 지속 영역
   }
 }
+// v8.1.2 렉② — 용암 장판 정적 4~5겹 타원을 1장 스프라이트로 합성 베이크 (drawImage 5회 → 1회, 알파 겹침 연산 절감)
+const _skvLavaBake = {}; let _skvLavaBakeN = 0;
+function skvLavaZoneSprite(rx, ry, dark, color, core, evo) {
+  const sr = Math.max(1, Math.round(rx * 0.025)), sq = Math.max(1, Math.round(ry * 0.025));
+  const Rx = Math.max(1, Math.round(rx / sr) * sr), Ry = Math.max(1, Math.round(ry / sq) * sq);
+  const ck = Rx + '|' + Ry + '|' + dark + '|' + color + '|' + core + '|' + (evo ? 1 : 0);
+  let o = _skvLavaBake[ck];
+  if (o) return o;
+  if (_skvLavaBakeN >= 160) return null;
+  const ox = Rx + 1, oy = Ry + 1;
+  const cv = skvOffscreen(ox * 2 + 1, oy * 2 + 1);
+  const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+  skvEllipseBlocks(c, ox, oy, rx, ry, dark);
+  skvEllipseBlocks(c, ox, oy, rx * 0.86, ry * 0.86, color);
+  skvEllipseBlocks(c, ox, oy, rx * 0.58, ry * 0.58, '#ffd15c', 0.85);
+  skvEllipseBlocks(c, ox, oy, rx * 0.3, ry * 0.3, core, 0.9);
+  if (evo) skvEllipseBlocks(c, ox, oy, rx * 0.94, ry * 0.94, '#ffd15c', 0.35);
+  o = { cv: cv, ox: ox, oy: oy };
+  _skvLavaBake[ck] = o; _skvLavaBakeN++;
+  return o;
+}
 function drawSkLavaZone(ctx, z, p) {
   const fadeIn = clamp(p / 0.07, 0, 1), fadeOut = clamp((1 - p) / 0.12, 0, 1);
   const a = Math.min(fadeIn, fadeOut);
+  if (a <= 0.005) return;
   const rx = z.r, ry = z.r * 0.62;
   ctx.save();
   ctx.globalAlpha = a;
-  skvEllipseBlocks(ctx, z.x, z.y, rx, ry, z.dark || '#7a2410');
-  skvEllipseBlocks(ctx, z.x, z.y, rx * 0.86, ry * 0.86, z.color || '#ff6a2b');
-  skvEllipseBlocks(ctx, z.x, z.y, rx * 0.58, ry * 0.58, '#ffd15c', 0.85);
-  skvEllipseBlocks(ctx, z.x, z.y, rx * 0.3, ry * 0.3, z.core || '#fff2a8', 0.9);
-  if (z.evo) skvEllipseBlocks(ctx, z.x, z.y, rx * 0.94, ry * 0.94, '#ffd15c', 0.35);
+  const spZone = skvLavaZoneSprite(rx, ry, z.dark || '#7a2410', z.color || '#ff6a2b', z.core || '#fff2a8', !!z.evo);
+  if (spZone) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(spZone.cv, Math.round(z.x) - spZone.ox, Math.round(z.y) - spZone.oy);
+  } else {
+    skvEllipseBlocks(ctx, z.x, z.y, rx, ry, z.dark || '#7a2410');
+    skvEllipseBlocks(ctx, z.x, z.y, rx * 0.86, ry * 0.86, z.color || '#ff6a2b');
+    skvEllipseBlocks(ctx, z.x, z.y, rx * 0.58, ry * 0.58, '#ffd15c', 0.85);
+    skvEllipseBlocks(ctx, z.x, z.y, rx * 0.3, ry * 0.3, z.core || '#fff2a8', 0.9);
+    if (z.evo) skvEllipseBlocks(ctx, z.x, z.y, rx * 0.94, ry * 0.94, '#ffd15c', 0.35);
+  }
   // 끓는 방울
   const t = z.t;
   const bn = 6 + (z.tier || 1);
@@ -27351,6 +27399,8 @@ function v69ShardShopBuy(defId) {
   if (G.state !== 'shardShop') return false;
   const def = equipDefOfId(defId);
   if (!def || def.hidden) return false;
+  // v8.1.2 (#134 P2) — 목록에 없는 장비(보유 필터로 제외된 미보유 장비)는 DOM 조작으로도 구매 불가
+  if (typeof v69ShardShopIds === 'function' && v69ShardShopIds().indexOf(defId) < 0) return false;
   const price = v69ShardShopPrice(defId);
   if (meta.wallet < price) {
     toast('🪙 골드가 부족해요 — ' + def.name + ' 조각 ' + price + '🪙 필요', 1200);
@@ -33541,25 +33591,28 @@ function buildRoomBackdrop(room, padT, padB, padX) {
 }
 
 // 구간별 횃불 불꽃 색 (drawTorches 교체 — 글로우/깜빡임 로직은 기존과 동일)
+// v8.1.2 렉③ — 횃불 글로우: 68px 소스를 매 프레임 2× 스무딩 확대(136×136)하던 것을 136px 프리베이크 1:1 blit 으로 교체 (같은 픽셀 · 깜박임 유지)
+//                 + 횃불마다 save/restore 하던 것을 속성 직접 지정으로 (불꽃은 기존과 같은 순서로 source-over)
 function drawTorches(ctx, room) {
   if (!room.torches) return;
   const tier = room.v77Tier || v77TierOfRoom(room);
   const P = V77_TIER[tier] || V77_TIER[1];
   const baked = !!room._v75GlowBaked;
+  const prevGco = ctx.globalCompositeOperation;
+  const prevA = ctx.globalAlpha;
   for (let i = 0; i < room.torches.length; i++) {
     const t = room.torches[i];
     const fl = Math.sin(G.t * 13 + t.ph) * 0.5 + Math.sin(G.t * 23 + t.ph * 2) * 0.5;
     const glow = SPR.glowFor ? SPR.glowFor(t.glowCol) : SPR.glow;
-    ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     if (!baked) {
       ctx.globalAlpha = 0.5 + fl * 0.1;
       ctx.drawImage(glow, Math.round(t.x - 48), Math.round(t.y - 48));
     }
     ctx.globalAlpha = 0.20 + fl * 0.07;
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(v58Glow136Of(glow, t.glowCol || '#ffb347'), Math.round(t.x - 68), Math.round(t.y - 68), 136, 136);
-    ctx.restore();
+    ctx.drawImage(v58Glow136UpOf(glow, t.glowCol || '#ffb347'), Math.round(t.x - 68), Math.round(t.y - 68));
+    ctx.globalCompositeOperation = prevGco;
+    ctx.globalAlpha = prevA;
     const fx = Math.round(t.x), fy = Math.round(t.y - 4);
     ctx.fillStyle = P.flameA;
     ctx.fillRect(fx - 2, fy - 3 + (fl > 0.3 ? -1 : 0), 4, 5);
@@ -33569,6 +33622,8 @@ function drawTorches(ctx, room) {
     ctx.fillRect(fx - 1, fy - 1, 1, 2);
     if (fl > 0.55) { ctx.fillStyle = P.flameB; ctx.fillRect(fx + (fl > 0.8 ? 1 : -2), fy - 7, 1, 2); }
   }
+  ctx.globalCompositeOperation = prevGco;
+  ctx.globalAlpha = prevA;
 }
 
 // 구간별 대기 입자 (spore / soulDust / ember / snow / voidMote) — 기존 drawAmbient 교체
@@ -34345,7 +34400,7 @@ function drawSkDarkZone(ctx, z, p) {
 
 // ---------- ⑩ 심연의 기술(abyss_art) 절제판 — 단일 2.5D 심연 균열 + 보라/금 참격 2줄 + 오라 1겹 + 불티 16 ----------
 function v77DrawAbyssArtUlt(ctx, e, p) {
-  const cx = ROOM_MIDX, cy = Math.round((IN_Y0 + IN_Y1_ROOM) / 2);   // 240 · 176 (v8.1.0 #126 — 연출 중심은 방 중앙 고정)
+  const cx = ROOM_MIDX, cy = Math.round((IN_Y0 + IN_Y1) / 2);   // v8.1.2 (#134 P2) — 현재 아레나 중심(확장 시 232)으로 동적 계산 (옛 176 고정)
   const act = Math.min(clamp(p / 0.10, 0, 1), clamp((1 - p) / 0.20, 0, 1));
   if (act <= 0.005) return;
   const openK = 1 - Math.pow(1 - clamp(p / 0.22, 0, 1), 2.2);       // 여닫힘: 0→1 (p 0~0.22)
@@ -36020,8 +36075,10 @@ function v78FxStrike(e, cause, windSt, now) {
     v78FxPush({ kind: 'nova', t0: now, dur: 0.55, x: e.x, y: e.y + 2, r0: 14 * fx, r1: 82 * fx, palKey: fam });
   } else if (kind === 'safe') {
     // 방 전체 폭발 — 안전지대(hole) 안쪽은 그리지 않는다 (안에 있으면 가짜 폭발 0)
+    // v8.1.2 (#134 P1) — 연출 중심/세로 반경을 옛 방(190·98) 고정값이 아니라 현재 아레나(IN_Y0..IN_Y1) 기준으로
     const sz = e._v78SafeZone;
-    if (sz && sz.r > 0) v78FxPush({ kind: 'burst', t0: now + delay, dur: 0.8, x: 240, y: 190, rx: 214, ry: 98, palKey: fam, waves: 2, embers: false, cracks: false, big: true, hole: { x: sz.x, y: sz.y, r: sz.r + 4 } });
+    const szCy = Math.round((IN_Y0 + IN_Y1) / 2), szRy = Math.round((IN_Y1 - IN_Y0) / 2 + 18);
+    if (sz && sz.r > 0) v78FxPush({ kind: 'burst', t0: now + delay, dur: 0.8, x: ROOM_MIDX, y: szCy, rx: 214, ry: szRy, palKey: fam, waves: 2, embers: false, cracks: false, big: true, hole: { x: sz.x, y: sz.y, r: sz.r + 4 } });
   } else if (kind === 'waveslam') {
     // pillarShock — 충격파가 플레이어에 실제로 닿는 시각에 폭발 (파동 사거리 밖이면 그리지 않음)
     const ps = (typeof projScale === 'function') ? projScale(G.floor) : 1;
@@ -36101,7 +36158,7 @@ function v78DrawBurstGround(ctx, f, age, pal) {
   if (f.hole) {
     ctx.save();
     ctx.beginPath();
-    ctx.rect(-60, -60, 640, 520);
+    ctx.rect(-60, -60, 640, 560);
     ctx.arc(f.hole.x, f.hole.y, Math.max(1, f.hole.r), 0, Math.PI * 2);
     ctx.clip('evenodd');
     v78DrawBurstGroundCore(ctx, f, age, pal);
@@ -36827,6 +36884,8 @@ const V710_BM_W = 9.8;         // 광선 최대 하프폭 (fx=1) — 82_v710.js 
 const V710_ARRIVE = 0.25;      // 스트림이 착탄점(바닥)에 닿는 시각
 const V710_RW = (typeof ROOM_PW === 'number') ? ROOM_PW : 480;
 const V710_RH = (typeof ROOM_PH === 'number') ? ROOM_PH : 352;
+// v8.1.2 (#134 P1) — v7.10 시절 "방 480×352" 고정값 대신 현재 아레나 하단(IN_Y1 · 확장 시 448)을 동적으로 쓴다
+function v710RH() { return (typeof IN_Y1 === 'number' && IN_Y1 > 0) ? IN_Y1 : V710_RH; }
 const V710_TWO_PI = Math.PI * 2;
 
 // ---------- 2) 스크래치 캔버스(1장 재사용) ----------
@@ -36878,19 +36937,27 @@ function v710PhaseOf(age) {
 }
 
 // ---------- 4) 도트 프리미티브 (정수 픽셀 · 블러 0) ----------
+// v8.1.2 렉① — 1px fillRect 루프 → 정수 사각형을 한 경로에 모아 fill 1회 (같은 픽셀 결과 · 네이티브 호출 수십 배 절감)
 function v710Line(ctx, x0, y0, x1, y1, thick, col, alpha) {
   if (alpha <= 0.01) return;
   const dx = x1 - x0, dy = y1 - y0;
   const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
   ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1); ctx.fillStyle = col;
   const th = Math.max(1, Math.round(thick));
+  ctx.beginPath();
+  let pxo = 1e9, pyo = 1e9;
   for (let i = 0; i <= n; i++) {
     const u = i / n;
-    ctx.fillRect(Math.round(x0 + dx * u - th / 2), Math.round(y0 + dy * u - th / 2), th, th);
+    const rx = Math.round(x0 + dx * u - th / 2), ry = Math.round(y0 + dy * u - th / 2);
+    if (rx === pxo && ry === pyo) continue;
+    pxo = rx; pyo = ry;
+    ctx.rect(rx, ry, th, th);
   }
+  ctx.fill();
   ctx.restore();
 }
 // 1px 톱니 전류 볼트 (tmp/skillfx/lib.py draw_bolt 이식) — 프레임마다 시드가 바뀐다
+// v8.1.2 렉① — 픽셀별 fillRect → 한 경로 fill 1회 (같은 픽셀 · 중복 픽셀 생략)
 function v710Bolt(ctx, x0, y0, x1, y1, segLen, jitter, seed, thick, col, alpha, phase) {
   if (alpha <= 0.02) return;
   const dx = x1 - x0, dy = y1 - y0;
@@ -36900,6 +36967,8 @@ function v710Bolt(ctx, x0, y0, x1, y1, segLen, jitter, seed, thick, col, alpha, 
   let px = x0, py = y0;
   ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1); ctx.fillStyle = col;
   const th = Math.max(1, Math.round(thick));
+  ctx.beginPath();
+  let pxo = 1e9, pyo = 1e9;
   for (let i = 1; i <= n; i++) {
     const u = i / n;
     let qx, qy;
@@ -36910,9 +36979,15 @@ function v710Bolt(ctx, x0, y0, x1, y1, segLen, jitter, seed, thick, col, alpha, 
     }
     const sx = qx - px, sy = qy - py;
     const m = Math.max(1, Math.ceil(Math.max(Math.abs(sx), Math.abs(sy))));
-    for (let k = 0; k <= m; k++) ctx.fillRect(Math.round(px + sx * k / m), Math.round(py + sy * k / m), th, th);
+    for (let k = 0; k <= m; k++) {
+      const rx = Math.round(px + sx * k / m), ry = Math.round(py + sy * k / m);
+      if (rx === pxo && ry === pyo) continue;
+      pxo = rx; pyo = ry;
+      ctx.rect(rx, ry, th, th);
+    }
     px = qx; py = qy;
   }
+  ctx.fill();
   ctx.restore();
 }
 // 회전하는 점선 룬 링 2겹 이상 (dash: 호 길이 period px 중 onFrac 비율만)
@@ -36938,7 +37013,7 @@ function v710DashRing(ctx, cx, cy, rx, ry, thick, cols, period, onFrac, phase, a
   ctx.restore();
 }
 function v710ClipBelow(ctx, ymin) {
-  ctx.beginPath(); ctx.rect(0, ymin, V710_RW, Math.max(1, V710_RH - ymin)); ctx.clip();
+  ctx.beginPath(); ctx.rect(0, ymin, V710_RW, Math.max(1, v710RH() - ymin)); ctx.clip();
 }
 
 // =====================================================================
@@ -36974,7 +37049,7 @@ function v710WindCharge(ctx, e, geo, k, pal, cfg, now) {
     for (let i = 0; i < 9; i++) {
       const h1 = v78Hash2(i, 23, 1), h2 = v78Hash2(i, 23, 2), h3 = v78Hash2(i, 23, 3);
       const ph = ((t * 2.0 + h3) % 1 + 1) % 1;
-      const sx_ = mx + (h1 * 2 - 1) * 54, sy_ = Math.min(V710_RH - 8, my + 46 + (h2 * 2 - 1) * 19);
+      const sx_ = mx + (h1 * 2 - 1) * 54, sy_ = Math.min(v710RH() - 8, my + 46 + (h2 * 2 - 1) * 19);
       const ex = sx_ + (mx - sx_) * ph, ey = sy_ + (my + 2 - sy_) * ph;
       if ((ymin !== null && ey < ymin) || ph < 0.08) continue;
       const col = pal.ember[i % 4];
@@ -37091,7 +37166,7 @@ function v710ConeTop(ctx, f, age, pal, now) {
   if (age < T.END) {
     const pad = w1 + 26;
     const rx0 = Math.max(0, Math.floor(Math.min(mx, tx) - pad)), rx1 = Math.min(V710_RW, Math.ceil(Math.max(mx, tx) + pad));
-    const ry0 = Math.max(0, Math.floor(Math.min(my, ty) - pad)), ry1 = Math.min(V710_RH, Math.ceil(Math.max(my, ty) + pad));
+    const ry0 = Math.max(0, Math.floor(Math.min(my, ty) - pad)), ry1 = Math.min(v710RH(), Math.ceil(Math.max(my, ty) + pad));
     if (rx1 > rx0 && ry1 > ry0) {
       const N = 128;
       const wcL = _v710Pool.wc, hwL = _v710Pool.hw;
@@ -37183,6 +37258,7 @@ function v710ConeTop(ctx, f, age, pal, now) {
     }
   }
   // ---------- 줄기 스파크 16개 (앞쪽으로 흐르며 꼬리 4px) ----------
+  ctx.save();
   for (let i = 0; i < 16; i++) {
     const h1 = v78Hash2(i, 51, 1), h2 = v78Hash2(i, 51, 2);
     const ph = ((t * 1.55 + h1) % 1 + 1) % 1;
@@ -37193,16 +37269,15 @@ function v710ConeTop(ctx, f, age, pal, now) {
     const vv = (h2 * 2 - 1) * 1.02 * hwu;
     const bx = mx + ux * L * uu + pxn * vv, by = my + uy * L * uu + pyn * vv;
     if (ymin !== null && by < ymin) continue;
-    const col = pal.ember[i % 4];
+    ctx.fillStyle = pal.ember[i % 4];
     const s_ = (i % 3 === 0) ? 2 : 1;
     const al = 0.9 * (1 - 0.5 * d);
-    ctx.save(); ctx.fillStyle = col;
     for (let kk = 0; kk < 4; kk++) {
       ctx.globalAlpha = clamp(al * (1 - 0.22 * kk), 0, 1);
       ctx.fillRect(Math.round(bx - ux * kk * 2.3), Math.round(by - uy * kk * 2.3), kk === 0 ? s_ : 1, kk === 0 ? s_ : 1);
     }
-    ctx.restore();
   }
+  ctx.restore();
   // ---------- 입 앞 하얀 열기 (턱선 아래로 클립) ----------
   const rjb = Math.max(2.2, w0 * 1.55 * (0.82 + 0.18 * Math.sin(t * 40)));
   const bjb = Math.max(2.0, w0 * 1.3);
@@ -37304,7 +37379,7 @@ function v710FireImpactTop(ctx, f, age, pal, now, ix, iy) {
       const by = iy - 4 - uu * 104 * fxs2 - ph * 16;
       const rr = (4.2 - 2.6 * ph) * (0.8 + 0.4 * h2) * fxs2;
       const al = (1 - ph) * 0.8 * (1 - 0.35 * d);
-      if (al > 0.05 && rr > 1.2 && by > V710_RH * 0.48) {
+      if (al > 0.05 && rr > 1.2 && by > v710RH() * 0.48) {
         v78Blob(ctx, bx, by, rr, rr * 0.95, pal.blob, al, 61 + k + (Math.floor(t * 15) % 2) * 3);
       }
     }
@@ -37333,6 +37408,18 @@ function v78DrawConeTop(ctx, f, age, pal) {
   if (age < cDly) return;                      // v8.1.0 #130-2 — 지연 전에는 그리지 않는다
   if (age - cDly > V710_FX_T.SMOKE * cTs) return;
   v710ConeTop(ctx, f, age, pal, v78Now());
+}
+
+// v8.1.2 렉① — 스윕 빔 a축(0.25px 격자) 테이블: sin/exp/prof/스파이럴 위상을 픽셀마다 계산하지 않는다
+const _v710SweepTable = { cap: 0, len: 0, w: null, inv: null, rim: null, wc: null, vh: null };
+function v710SweepTable(n) {
+  if (_v710SweepTable.cap < n) {
+    const c = Math.max(n, 256);
+    _v710SweepTable.cap = c;
+    _v710SweepTable.w = new Float32Array(c); _v710SweepTable.inv = new Float32Array(c);
+    _v710SweepTable.rim = new Float32Array(c); _v710SweepTable.wc = new Float32Array(c); _v710SweepTable.vh = new Float32Array(c);
+  }
+  return _v710SweepTable;
 }
 
 // =====================================================================
@@ -37381,11 +37468,12 @@ function v710DrawSweep(ctx, f, age, pal, now) {
   }
 
   // ---------- 광선 필드 (세그먼트 바운딩박스 → 스크래치 캔버스 1장) ----------
+  // v8.1.2 렉① — ① a축 0.25px 테이블로 sin/exp/prof/스파이럴 위상을 픽셀 밖으로 ② 행마다 빔이 지나는 x 구간만 스캔(대각 빔 대폭 절감)
   {
     const pad = Wmax * 1.8 + 8;
     const xe = ox + ca * len, ye = oy + sa * len;
     const rx0 = Math.max(0, Math.floor(Math.min(ox, xe) - pad)), rx1 = Math.min(V710_RW, Math.ceil(Math.max(ox, xe) + pad));
-    const ry0 = Math.max(0, Math.floor(Math.min(oy, ye) - pad)), ry1 = Math.min(V710_RH, Math.ceil(Math.max(oy, ye) + pad));
+    const ry0 = Math.max(0, Math.floor(Math.min(oy, ye) - pad)), ry1 = Math.min(v710RH(), Math.ceil(Math.max(oy, ye) + pad));
     if (rx1 > rx0 && ry1 > ry0) {
       const bw = rx1 - rx0, bh = ry1 - ry0;
       const B = v710Scratch(bw, bh);
@@ -37393,29 +37481,65 @@ function v710DrawSweep(ctx, f, age, pal, now) {
       const rgb = v710BandRgb(f.palKey, pal);
       const bands = pal.bands, nb = bands.length;
       const n3thr = 0.26 + 0.70 * d;
+      const AT = 4;                                  // 0.25px 격자
+      const nT = Math.round(len * AT) + 2;
+      const TB = v710SweepTable(nT + 2); TB.len = len;
+      const wT = TB.w, invT = TB.inv, rimT = TB.rim, wcT = TB.wc, vhT = TB.vh;
+      const useCore = (d < 0.8 && wfac > 0.5);
+      for (let q = 0; q < nT; q++) {
+        const a = q / AT, u = a / len;
+        const wc = 1.3 * Math.sin(V710_TWO_PI * (u * 1.7 - t * 2.3)) * clamp(u / 0.14, 0, 1);
+        const pr = v78Smooth(clamp(u / 0.24, 0, 1));
+        const prof = 0.50 + 0.50 * pr;
+        let W = Wmax * wfac * prof * (1.0 + 0.045 * Math.sin(V710_TWO_PI * (u * 3.0 - t * 5.0)));
+        const ee = (a - D) / 26.0;
+        W *= 1.0 + 0.10 * Math.exp(-ee * ee);
+        if (W < 0.9) W = 0.9;
+        wT[q] = W; invT[q] = 1.0 / W; rimT[q] = 1.0 + 0.22 / Math.max(W, 1);
+        wcT[q] = wc;
+        vhT[q] = useCore ? (0.56 * W * Math.sin(V710_TWO_PI * (u * 2.1 - t * 3.6))) : 0;
+      }
+      const rimRgb = rgb[Math.min(nb - 1, 6)];
+      const rimA = Math.round(255 * 0.20 * alpha * (1 - 0.6 * d));
+      const Bb = Wmax * wfac * 1.62 + 1.6;          // |b| 상한 (W 최대 ×1.15 + |wc| 1.3 + 림 여유)
+      const x0f = rx0 + 0.5 - ox;
       for (let j = 0; j < bh; j++) {
-        const py = ry0 + j + 0.5;
-        const dy = py - oy;
-        for (let i = 0; i < bw; i++) {
-          const dx = (rx0 + i + 0.5) - ox;
-          const a = dx * ca + dy * sa;
+        const dy = ry0 + j + 0.5 - oy;
+        let iLo = 0, iHi = bw - 1;
+        if (ca > 1e-6 || ca < -1e-6) {
+          let t0 = (-dy * sa) / ca, t1 = (len - dy * sa) / ca;
+          if (t0 > t1) { const tt = t0; t0 = t1; t1 = tt; }
+          const lo = Math.ceil(t0 - x0f) - 1, hi = Math.floor(t1 - x0f) + 1;
+          if (lo > iLo) iLo = lo; if (hi < iHi) iHi = hi;
+        } else {
+          const aRow = dy * sa; if (aRow < 0 || aRow > len) continue;
+        }
+        if (sa > 1e-6 || sa < -1e-6) {
+          let t0 = (dy * ca - Bb) / sa, t1 = (dy * ca + Bb) / sa;
+          if (t0 > t1) { const tt = t0; t0 = t1; t1 = tt; }
+          const lo = Math.ceil(t0 - x0f) - 1, hi = Math.floor(t1 - x0f) + 1;
+          if (lo > iLo) iLo = lo; if (hi < iHi) iHi = hi;
+        } else {
+          if (Math.abs(dy * ca) > Bb) continue;
+        }
+        if (iLo < 0) iLo = 0; if (iHi > bw - 1) iHi = bw - 1;
+        if (iLo > iHi) continue;
+        const dxLo = iLo + x0f;
+        let a = dxLo * ca + dy * sa;
+        let b = -dxLo * sa + dy * ca;
+        const rowOff = j * bw;
+        for (let i = iLo; i <= iHi; i++, a += ca, b -= sa) {
           if (a < 0 || a > len) continue;
-          const b = -dx * sa + dy * ca;
-          const u = a / len;
-          const wc = 1.3 * Math.sin(V710_TWO_PI * (u * 1.7 - t * 2.3)) * clamp(u / 0.14, 0, 1);
-          const pr = v78Smooth(clamp(u / 0.24, 0, 1));
-          const prof = 0.50 + 0.50 * pr;
-          let W = Wmax * wfac * prof * (1.0 + 0.045 * Math.sin(V710_TWO_PI * (u * 3.0 - t * 5.0)));
-          W *= 1.0 + 0.10 * Math.exp(-Math.pow((a - D) / 26.0, 2));
-          if (W < 0.9) W = 0.9;
-          const dv = b - wc;
-          const rv = Math.abs(dv) / W;
+          let q = (a * AT + 0.5) | 0; if (q > nT - 1) q = nT - 1;
+          const W = wT[q];
+          const dv = b - wcT[q];
+          const rv = Math.abs(dv) * invT[q];
           if (rv >= 1.0) {
             // 바깥 림(aurora 1~2px)
-            if (rv < 1.0 + 0.22 / Math.max(W, 1) && rv < 1.4) {
-              const k = (j * bw + i) * 4;
-              data[k] = rgb[Math.min(nb - 1, 6)][0]; data[k + 1] = rgb[Math.min(nb - 1, 6)][1]; data[k + 2] = rgb[Math.min(nb - 1, 6)][2];
-              data[k + 3] = Math.round(255 * 0.20 * alpha * (1 - 0.6 * d));
+            if (rv < rimT[q] && rv < 1.4) {
+              const k = (rowOff + i) * 4;
+              data[k] = rimRgb[0]; data[k + 1] = rimRgb[1]; data[k + 2] = rimRgb[2];
+              data[k + 3] = rimA;
             }
             continue;
           }
@@ -37425,17 +37549,17 @@ function v710DrawSweep(ctx, f, age, pal, now) {
           if (d > 0 && v78Noise(a * 0.085 + t * 15.0, 0.5 + b * 0.05, 808) <= n3thr) continue;
           let bi = 0;
           for (let bb = nb - 1; bb >= 0; bb--) { if (field >= bands[bb][0]) { bi = bb; break; } }
-          const k = (j * bw + i) * 4;
+          const k = (rowOff + i) * 4;
           let cr = rgb[bi][0], cg = rgb[bi][1], cb = rgb[bi][2], ca2 = 0.96 * alpha;
-          // 나선 코어 — 위상 π 다른 밝은 띠 2개가 빔을 따라 흐른다
-          if (d < 0.8 && wfac > 0.5) {
-            const A = 0.56 * W;
-            const vh1 = A * Math.sin(V710_TWO_PI * (u * 2.1 - t * 3.6));
-            if (Math.abs(dv - vh1) < 1.8 && rv < 0.94) { cr = 255; cg = 248; cb = 204; ca2 = 0.70 * alpha; }
-            if (Math.abs(dv - vh1) < 0.8 && rv < 0.90) { cr = 255; cg = 255; cb = 255; ca2 = 0.85 * alpha; }
-            if (Math.abs(dv + vh1) < 1.4 && rv < 0.90) { cr = 255; cg = 226; cb = 122; ca2 = 0.62 * alpha; }
+          // 나선 코어 — 위상 π 다른 밝은 띠 2개가 빔을 따라 흐른다 (vh1 은 a축 테이블)
+          if (useCore) {
+            const vh1 = vhT[q];
+            const d1 = dv - vh1, d2 = dv + vh1;
+            if (d1 > -1.8 && d1 < 1.8 && rv < 0.94) { cr = 255; cg = 248; cb = 204; ca2 = 0.70 * alpha; }
+            if (d1 > -0.8 && d1 < 0.8 && rv < 0.90) { cr = 255; cg = 255; cb = 255; ca2 = 0.85 * alpha; }
+            if (d2 > -1.4 && d2 < 1.4 && rv < 0.90) { cr = 255; cg = 226; cb = 122; ca2 = 0.62 * alpha; }
           }
-          data[k] = cr; data[k + 1] = cg; data[k + 2] = cb; data[k + 3] = Math.round(255 * clamp(ca2, 0, 1));
+          data[k] = cr; data[k + 1] = cg; data[k + 2] = cb; data[k + 3] = Math.round(255 * (ca2 > 1 ? 1 : ca2));
         }
       }
       B.ctx.putImageData(B.img, 0, 0);
@@ -37460,7 +37584,8 @@ function v710DrawSweep(ctx, f, age, pal, now) {
       if (j === 0) v710Bolt(ctx, p0x, p0y, p1x, p1y, 9.0, 4.0, (frame * 11 + j * 3) % 89, 1, pal.main, 0.55 * alpha * (1 - d), frame * 0.53 + 0.4);
     }
   }
-  // ---------- 빔을 따라 바깥으로 흐르는 스파크 18개 ----------
+  // ---------- 빔을 따라 바깥으로 흐르는 스파크 18개 ---------- (v8.1.2 렉① — 파티클별 save/restore 제거)
+  ctx.save();
   for (let i = 0; i < 18; i++) {
     const h1 = v78Hash2(i, 61, 1), h2 = v78Hash2(i, 61, 2);
     const ph = ((t * 1.7 + h1) % 1 + 1) % 1;
@@ -37468,17 +37593,17 @@ function v710DrawSweep(ctx, f, age, pal, now) {
     const aa = ph * len;
     const vv = (h2 * 2 - 1) * 1.35 * Wmax * wfac;
     const bx = ox + ca * aa + pxn * vv, by = oy + sa * aa + pyn * vv;
-    const col = pal.ember[i % 4];
+    ctx.fillStyle = pal.ember[i % 4];
     const al = 0.9 * alpha * (1 - 0.55 * d);
     const sz = (i % 3 === 0) ? 2 : 1;
-    ctx.save(); ctx.fillStyle = col;
-    ctx.globalAlpha = clamp(al, 0, 1); ctx.fillRect(Math.round(bx), Math.round(by), sz, sz);
+    ctx.globalAlpha = al > 1 ? 1 : (al < 0 ? 0 : al); ctx.fillRect(Math.round(bx), Math.round(by), sz, sz);
     for (let kk = 1; kk <= 2; kk++) {
-      ctx.globalAlpha = clamp(al * (0.6 - 0.2 * kk), 0, 1);
+      const ak = al * (0.6 - 0.2 * kk);
+      ctx.globalAlpha = ak > 1 ? 1 : (ak < 0 ? 0 : ak);
       ctx.fillRect(Math.round(bx - ca * 2.4 * kk), Math.round(by - sa * 2.4 * kk), 1, 1);
     }
-    ctx.restore();
   }
+  ctx.restore();
   // ---------- 무기 끝 발광 (발사 중) ----------
   if (age < T.PULSE) {
     const fl = 0.86 + 0.14 * Math.sin(t * 30);
@@ -37518,7 +37643,8 @@ function v710BeamImpact(ctx, ix, iy, now, age, pal, fxs, d, alpha) {
     const rx = (5 + 20 * ph) * fxs;
     v78Ring(ctx, ix, iy + 6, rx, rx * 0.40, 2.6 * (1 - 0.55 * ph), [[pal.main, 1.0], [pal.hot, 0.4]], (1 - ph) * 0.8 * power * (1 - 0.5 * d));
   }
-  // 스파크 분수 22개
+  // 스파크 분수 22개 (v8.1.2 렉① — 공통 save/restore 1회)
+  ctx.save();
   const life = 0.46;
   for (let i = 0; i < 22; i++) {
     const ph = (((t + i * 0.137) % life) / life + 1) % 1;
@@ -37529,13 +37655,13 @@ function v710BeamImpact(ctx, ix, iy, now, age, pal, fxs, d, alpha) {
     const by = iy + Math.sin(ang) * sp * ph * life * 1.3 + 58 * Math.pow(ph * life * 1.9, 2);
     const al = Math.pow(1 - ph, 0.8) * 0.95 * power * (1 - 0.5 * d);
     if (al < 0.03) continue;
-    const col = pal.ember[i % 4];
-    ctx.save(); ctx.fillStyle = col;
+    ctx.fillStyle = pal.ember[i % 4];
     ctx.globalAlpha = clamp(al, 0, 1); ctx.fillRect(Math.round(bx), Math.round(by), 2, 2);
     ctx.globalAlpha = clamp(al * 0.6, 0, 1); ctx.fillRect(Math.round(bx - Math.cos(ang) * 2.2), Math.round(by - Math.sin(ang) * 2.2), 1, 1);
-    ctx.restore();
   }
+  ctx.restore();
   // 상승 불티 12개
+  ctx.save();
   for (let i = 0; i < 12; i++) {
     const ph = ((t * 0.85 + i * 0.097) % 1 + 1) % 1;
     const h1 = v78Hash2(i, 47, 1), h2 = v78Hash2(i, 47, 2);
@@ -37543,9 +37669,10 @@ function v710BeamImpact(ctx, ix, iy, now, age, pal, fxs, d, alpha) {
     const bx = ix + (h1 * 2 - 1) * 26 * fxs + Math.sin(t * 5 + i) * 3;
     const by = iy - 3 - ph * 44 * fxs * (0.6 + 0.4 * h2);
     const sz = (i % 5 === 0) ? 2 : 1;
-    ctx.save(); ctx.globalAlpha = clamp((1 - ph) * 0.88 * power * (1 - 0.5 * d), 0, 1); ctx.fillStyle = pal.ember[i % 2 ? 3 : 1];
-    ctx.fillRect(Math.round(bx), Math.round(by), sz, sz); ctx.restore();
+    ctx.globalAlpha = clamp((1 - ph) * 0.88 * power * (1 - 0.5 * d), 0, 1); ctx.fillStyle = pal.ember[i % 2 ? 3 : 1];
+    ctx.fillRect(Math.round(bx), Math.round(by), sz, sz);
   }
+  ctx.restore();
 }
 
 // v7.10 — 80_v78.js 의 v78Beam(스티커식 5px 계단 빔)은 이제 쓰지 않는다. 호환을 위해 이름만 남겨 둔다
@@ -41029,7 +41156,7 @@ if (typeof window !== 'undefined') {
       v804SetVb(S, W, H);
       const hb = (typeof measureHudBottom === 'function') ? measureHudBottom() : 0;
       const ct = (typeof measureControlTop === 'function') ? measureControlTop(H) : (H - 120);
-      const rc = v804WorldToScreen(ROOM_MIDX, ROOM_PH / 2, appR);
+      const rc = v804WorldToScreen(ROOM_MIDX, (IN_Y0 + IN_Y1) / 2, appR);   // v8.1.2 (#134 P2) — 옛 ROOM_PH/2(176) 대신 현재 아레나 중심
       const cx = Math.round(W / 2);
       v804PlacePill(S, hb + 8 + v805PillBadgeGap(), W, H);   // 필을 먼저 배치 → 버튼 아래로 더블탭 지점을 내려 터치 보정 오탭 방지
       const navB = (S.nav.getBoundingClientRect().bottom - appR.top) || (hb + 160);
@@ -42838,6 +42965,41 @@ if (!v811AttachHooks()) {
   window.addEventListener('load', v811AttachHooks);
 }
 if (typeof window !== 'undefined') window.__v811 = { version: V811_VERSION, info: v811Info };
+
+/* =====================================================================
+   v8.1.2 — #134 (P0/P1/P2) + 모바일 CPU 4× 렉 Top 3 최적화
+     · P0 #134: safezone(전멸기) 붉은 위험구역 클립·배경 채움을 현재 아레나(IN_Y1 448) 기준으로
+     · P1: v710 콘·스윕 하한 V710_RH → v710RH()(IN_Y1 동적) · safe 폭발 FX 아레나 중심/반경 · beam 스킬 geo IN_Y1+40 클램프
+     · P2: 화면 전환 시 G.abyssY 재동기 · clearWorldLists 에서 V78_FX 정리 · skRoomUlt/v804 중심 아레나 중심(동적) · 조각 상인 구매 필터 재검사
+     · 렉 Top3: v710DrawSweep 테이블·행 범위 컬링·경로 배치 볼트 / 스킬 장판·링 합성 캐시 / 엔티티 draw 경로 절감
+     · 새 세이브 키 0
+   ===================================================================== */
+const V812_VERSION = '8.1.2';
+
+function v812Info() {
+  return {
+    version: V812_VERSION,
+    inY1: (typeof IN_Y1 === 'number') ? IN_Y1 : null,
+    abyssY: (typeof G !== 'undefined' && G) ? G.abyssY : null,
+    sweep: (typeof _v710SweepTable !== 'undefined') ? { tabLen: _v710SweepTable.len || 0 } : null,
+    zoneBake: (typeof _skvLavaBakeN === 'number') ? _skvLavaBakeN : 0,
+    ringDir: (typeof _skvRingDirectN === 'number') ? _skvRingDirectN : 0
+  };
+}
+
+function v812AttachHooks() {
+  try {
+    if (!window.__pd) return false;
+    window.__pd.V812_VERSION = V812_VERSION;
+    window.__pd.v812 = v812Info;
+    return true;
+  } catch (e) { return false; }
+}
+if (!v812AttachHooks()) {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', v812AttachHooks);
+  window.addEventListener('load', v812AttachHooks);
+}
+if (typeof window !== 'undefined') window.__v812 = { version: V812_VERSION, info: v812Info };
 
 </script>
 </body>
